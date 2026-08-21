@@ -21,8 +21,10 @@ screenGui.Name = "UniversalUI"
 screenGui.ResetOnSpawn = false
 screenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
 
--- 获取游戏名称
-local gameName = MarketplaceService:GetProductInfo(game.PlaceId).Name
+-- 获取游戏名称（安全处理异步）
+local gameName = pcall(function()
+    return MarketplaceService:GetProductInfo(game.PlaceId).Name
+end) and MarketplaceService:GetProductInfo(game.PlaceId).Name or "Unknown Game"
 
 -- 初始化UI通知
 StarterGui:SetCore("SendNotification", {
@@ -104,12 +106,10 @@ local function startAutoSlider()
         
         local deltaX = areaCenterX - cursorCenterX
         
-        -- 如果误差小于1像素，不再调整
         if math.abs(deltaX) < 1 then
             return true
         end
         
-        -- 更新Cursor位置（保持Y不变）
         pcall(function()
             cursor.Position = UDim2.new(
                 cursor.Position.X.Scale,
@@ -121,11 +121,11 @@ local function startAutoSlider()
         return true
     end
     
-    -- 使用RunService逐帧检查并执行
     autoSliderConnection = RunService.Heartbeat:Connect(function()
         if not autoSliderEnabled then return end
         
-        local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+        local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+        if not playerGui then return end
         local main = playerGui:FindFirstChild("Main")
         if not main then return end
         
@@ -136,7 +136,6 @@ local function startAutoSlider()
         local area = digMinigame:FindFirstChild("Area")
         if not cursor or not area then return end
         
-        -- 尝试对齐滑块
         alignCursorToArea(cursor, area)
     end)
 end
@@ -185,11 +184,17 @@ local function startAutoDig()
         return
     end
     
+    -- 安全获取远程对象
+    local diggingRemote = game:GetService("ReplicatedStorage").RemoteFunctions.Digging
+    if not diggingRemote then
+        warn("自动挖掘: 未找到远程事件 'Digging'，功能已禁用")
+        return
+    end
+    
     autoDigRunning = true
     
     local player = Players.LocalPlayer
     local character = player.Character or player.CharacterAdded:Wait()
-    local diggingRemote = ReplicatedStorage:WaitForChild("Source"):WaitForChild("Network"):WaitForChild("RemoteFunctions"):WaitForChild("Digging")
     
     autoDigThread = coroutine.create(function()
         while autoDigRunning and autoDigEnabled do
@@ -239,9 +244,8 @@ local function startAutoCreatePile()
         return
     end
     
-    autoCreatePileRunning = true
     
-    local DiggingRemote = ReplicatedStorage:WaitForChild("Source"):WaitForChild("Network"):WaitForChild("RemoteFunctions"):WaitForChild("Digging")
+    autoCreatePileRunning = true
     
     autoCreatePileThread = coroutine.create(function()
         while autoCreatePileRunning and autoCreatePileEnabled do
@@ -251,7 +255,7 @@ local function startAutoCreatePile()
                         Command = "CreatePile"
                     }
                 }
-                DiggingRemote:InvokeServer(unpack(args))
+                game:GetService("ReplicatedStorage").RemoteFunctions.Digging:InvokeServer(unpack(args))
             end)
             task.wait(0.2)
         end
@@ -307,7 +311,7 @@ local function startLankersTeleport()
     end
     
     lankersTeleportRunning = true
-    local player = game.Players.LocalPlayer
+    local player = Players.LocalPlayer
     
     lankersTeleportThread = coroutine.create(function()
         while lankersTeleportRunning and lankersHuntEnabled do
@@ -378,7 +382,7 @@ local function startFallingStarTeleport()
     end
     
     fallingStarTeleportRunning = true
-    local player = game.Players.LocalPlayer
+    local player = Players.LocalPlayer
     
     fallingStarTeleportThread = coroutine.create(function()
         while fallingStarTeleportRunning and fallingStarEnabled do
@@ -402,10 +406,6 @@ end
 -- ===================== 外星人传送功能 =====================
 local alienTeleportRunning = false
 local alienTeleportThread = nil
-local DepositGooEvent = ReplicatedStorage:WaitForChild("Source")
-    :WaitForChild("Network")
-    :WaitForChild("RemoteEvents")
-    :WaitForChild("DepositGoo")
 
 local function stopAlienTeleport()
     if alienTeleportRunning then
@@ -418,8 +418,19 @@ local function stopAlienTeleport()
 end
 
 local function setupBackpackMonitor()
-    local player = game.Players.LocalPlayer
-    local backpack = player:WaitForChild("Backpack")
+    local player = Players.LocalPlayer
+    local backpack = player:FindFirstChild("Backpack")
+    if not backpack then return end
+    
+    -- 安全获取 DepositGoo 事件
+    local DepositGooEvent = ReplicatedStorage:FindFirstChild("Source")
+        and ReplicatedStorage.Source:FindFirstChild("Network")
+        and ReplicatedStorage.Source.Network:FindFirstChild("RemoteEvents")
+        and ReplicatedStorage.Source.Network.RemoteEvents:FindFirstChild("DepositGoo")
+    if not DepositGooEvent then
+        warn("外星人狩猎: 未找到远程事件 'DepositGoo'，自动存入功能已禁用")
+        return
+    end
     
     while alienTeleportRunning and alienHuntEnabled do
         local alienGoo = backpack:FindFirstChild("Alien Goo")
@@ -460,7 +471,7 @@ local function startAlienTeleport()
     end
     
     alienTeleportRunning = true
-    local player = game.Players.LocalPlayer
+    local player = Players.LocalPlayer
     
     coroutine.wrap(setupBackpackMonitor)()
     
@@ -483,7 +494,7 @@ local function startAlienTeleport()
     coroutine.resume(alienTeleportThread)
 end
 
--- ===================== 半自动里德利功能=====================
+-- ===================== 半自动里德利功能 =====================
 local ridleyTeleportRunning = false
 local ridleyTeleportThread = nil
 
@@ -498,9 +509,9 @@ local function stopRidleyTeleport()
 end
 
 local function removeDangerParts()
-    local ridleysCave = workspace.Map.Islands["Ridley's Cave"]
-    if ridleysCave then
-        for _, child in ipairs(ridleysCave:GetChildren()) do
+    local cave = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Islands") and workspace.Map.Islands:FindFirstChild("Ridley's Cave")
+    if cave then
+        for _, child in ipairs(cave:GetChildren()) do
             local hasTouchInterest = false
             local hasTexture = false
             
@@ -522,9 +533,12 @@ local function removeDangerParts()
         end
     end
     
-    local acidPool = workspace.Camera:FindFirstChild("AcidPool")
-    if acidPool then
-        acidPool:Destroy()
+    local camera = workspace:FindFirstChild("Camera")
+    if camera then
+        local acidPool = camera:FindFirstChild("AcidPool")
+        if acidPool then
+            acidPool:Destroy()
+        end
     end
 end
 
@@ -535,16 +549,21 @@ local function findNearestBomb(character)
     local nearestBomb = nil
     local minDistance = math.huge
     
-    local bombSpawnPoints = workspace.Map.DinoArena.BombSpawnPoints:GetChildren()
-    for _, spawnPoint in ipairs(bombSpawnPoints) do
-        for _, child in ipairs(spawnPoint:GetChildren()) do
-            if child:IsA("Model") and child.Name == "Bomb" then
-                local targetPart = child:FindFirstChild("HumanoidRootPart") or child.PrimaryPart
-                if targetPart then
-                    local distance = (humanoidRootPart.Position - targetPart.Position).Magnitude
-                    if distance < minDistance then
-                        minDistance = distance
-                        nearestBomb = targetPart
+    local arena = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("DinoArena")
+    if arena then
+        local bombSpawnPoints = arena:FindFirstChild("BombSpawnPoints")
+        if bombSpawnPoints then
+            for _, spawnPoint in ipairs(bombSpawnPoints:GetChildren()) do
+                for _, child in ipairs(spawnPoint:GetChildren()) do
+                    if child:IsA("Model") and child.Name == "Bomb" then
+                        local targetPart = child:FindFirstChild("HumanoidRootPart") or child.PrimaryPart
+                        if targetPart then
+                            local distance = (humanoidRootPart.Position - targetPart.Position).Magnitude
+                            if distance < minDistance then
+                                minDistance = distance
+                                nearestBomb = targetPart
+                            end
+                        end
                     end
                 end
             end
@@ -560,7 +579,7 @@ local function startRidleyTeleport()
     end
     
     ridleyTeleportRunning = true
-    local player = game.Players.LocalPlayer
+    local player = Players.LocalPlayer
     
     removeDangerParts()
     
@@ -590,7 +609,6 @@ local hideButton = createButton("隐藏UI", UDim2.new(0, 10, 0, 10), Color3.new(
 local isHidden = false
 
 createButton("关闭UI", UDim2.new(0, 10, 0, 50), Color3.new(1, 0, 0), function()
-    -- 停止所有正在运行的功能
     stopAutoSlider()
     stopAutoDig()
     stopAutoCreatePile()
@@ -598,7 +616,6 @@ createButton("关闭UI", UDim2.new(0, 10, 0, 50), Color3.new(1, 0, 0), function(
     stopFallingStarTeleport()
     stopAlienTeleport()
     stopRidleyTeleport()
-    
     screenGui:Destroy()
     print("✅ "..gameName.." - 面板: 关闭")
 end)
@@ -650,7 +667,7 @@ autoCreatePileButton.MouseButton1Click:Connect(function()
     end
 end)
 
--- 自动朗克斯按钮
+-- 半自动朗克斯按钮
 local lankersHuntButton = createButton("半自动朗克斯: 关", UDim2.new(0, 140, 0, 10), Color3.new(0.8, 0.5, 1))
 lankersHuntButton.MouseButton1Click:Connect(function()
     lankersHuntEnabled = not lankersHuntEnabled
@@ -712,7 +729,6 @@ local dragInput
 local dragStart = nil 
 local startPositions = {}
 
--- 初始化记录所有按钮位置
 for _, child in ipairs(screenGui:GetChildren()) do
     if child:IsA("TextButton") then
         startPositions[child] = child.Position
@@ -785,4 +801,4 @@ StarterGui:SetCore("SendNotification", {
     Duration = 3
 })
 
-warn("\n"..(("="):rep(40).."\n- 脚本名称: "..gameName.."\n- 描述: 包含自动挖掘、自动创建堆、自动滑块及多种半自动狩猎功能\n- 版本: 1.6.1\n- 作者: inltree｜Lin×DeepSeek\n"..("="):rep(40)))
+warn("\n"..(("="):rep(40).."\n- 脚本名称: "..gameName.."\n- 描述: 包含自动挖掘、自动创建堆、自动滑块及多种半自动狩猎功能\n- 版本: 1.6.2 (修复无限等待)\n- 作者: inltree｜Lin×DeepSeek\n"..("="):rep(40)))
