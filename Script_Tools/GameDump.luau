@@ -121,7 +121,7 @@ local function copyToClipboard(text)
 end
 
 if not capabilities.writeFile or not capabilities.appendFile then
-    logLine("缺少 writefile / appendfile，无法导出")
+    logLine("error | writefile and appendfile are required")
     return
 end
 
@@ -454,12 +454,7 @@ pcall(capabilities.makeFolder, CONFIG.outputDir)
 pcall(capabilities.writeFile, mapPath, "")
 pcall(capabilities.writeFile, treePath, "")
 
-logLine(DIVIDER)
-logLine(CONFIG.title .. " · 场景导出")
-logLine(padRight("  place", CONFIG.headerLabelWidth) .. placeId)
-logLine(padRight("  job", CONFIG.headerLabelWidth) .. jobId)
-logLine(padRight("  time", CONFIG.headerLabelWidth) .. timestamp)
-logLine(DIVIDER)
+logLine(("place %s | job %s | %s"):format(placeId, jobId, timestamp))
 
 appendJson('{"placeId":' .. encodeNumber(game.PlaceId)
     .. ',"jobId":' .. encodeString(jobId) .. ',"nodes":[')
@@ -560,7 +555,7 @@ local function traverse(rootInstance)
 
         if CONFIG.progressInterval > 0 and nodeCount % CONFIG.progressInterval == 0 then
             local elapsed = os.clock() - startedAt
-            logLine(("  %s 节点   %s   %s 节点/秒"):format(
+            logLine(("%s nodes | %s | %s nodes/s"):format(
                 formatCount(nodeCount),
                 formatDuration(elapsed),
                 formatCount(nodeCount / math.max(elapsed, 0.001))))
@@ -824,6 +819,17 @@ rows[#rows + 1] = DIVIDER
 local report = table.concat(rows, "\n")
 pcall(capabilities.writeFile, CONFIG.outputDir .. "/" .. CONFIG.summaryFileName, report)
 
-logLine("")
-logLine(report)
+logLine(("done | nodes %s%s | depth %s | scripts %s (ok %s, fail %s) | %s"):format(
+    formatCount(nodeCount),
+    truncated and " (truncated)" or "",
+    tostring(maxDepth),
+    formatCount(#sourceContainers),
+    formatCount(writtenScripts),
+    formatCount(failedScripts),
+    formatDuration(elapsed)))
+logLine(("out | map %s | tree %s | scripts %s | summary %s"):format(
+    formatBytes(jsonByteCount),
+    formatBytes(treeByteCount),
+    formatCount(#sourceContainers),
+    CONFIG.summaryFileName))
 copyToClipboard(report)
