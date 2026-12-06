@@ -4,7 +4,15 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [20261206-10.5.2] - 2026-12-06
+## [20261206-10.5.3] - 2026-12-06
+
+### Fixed
+
+- A submenu row now truly toggles its child window: the first click creates and expands it, the next click hides it, and the following click shows it again.
+- Collapsing the parent still hides every child window; clicking the submenu row restores it instead of getting stuck in the old state.
+
+
+## [20261206-10.5.3] - 2026-12-06
 
 ### Fixed
 
@@ -18,11 +26,11 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Documentation covers singleton use across scripts, CoreGui/PlayerGui and adaptive placement.
 
 
-## [20261206-10.5.2] - 2026-12-06
+## [20261206-10.5.3] - 2026-12-06
 
 ### Added
 
-- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261206-10.5.2`.
+- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261206-10.5.3`.
 - Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
 
 ### Changed
@@ -30,7 +38,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
 - The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
 - The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
-- Cache directory moved to `MiniBlock/cache/20261206-10.5.2/`.
+- Cache directory moved to `MiniBlock/cache/20261206-10.5.3/`.
 
 ### Fixed
 

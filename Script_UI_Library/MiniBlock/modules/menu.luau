@@ -1806,8 +1806,14 @@ return function(MiniBlock)
                     end
                 elseif optionType == "submenu" then
                     local child = menu.children[name]
-                    if child then
-                        child:Toggle()
+                    if child and not child.destroyed then
+                        -- The parent row is a show/hide switch for the child window,
+                        -- not just an expand/collapse control for its header.
+                        if child.frame.Visible == false then
+                            child:Show(true)
+                        else
+                            child:Show(false)
+                        end
                     else
                         child = MiniBlock:Menu(
                             name,

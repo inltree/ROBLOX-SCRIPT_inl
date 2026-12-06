@@ -1,4 +1,4 @@
-# MiniBlock 20261206-10.5.2 Testing Checklist
+# MiniBlock 20261206-10.5.3 Testing Checklist
 
 ## Launch
 
@@ -29,7 +29,8 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Color: expands swatches and returns a Color3.
 - [ ] Input: Enter submits; switching theme/language does not replace a focused draft.
 - [ ] Button and submenu: callback runs; submenu drags, folds and scrolls.
-- [ ] Collapsing the parent hides an open submenu and closes its list/details; re-expanding does not reveal it again.
+- [ ] The first submenu-row click creates and expands the child; the second hides it; the third shows it again.
+- [ ] Collapsing the parent hides an open submenu and closes its list/details; clicking the row after re-expanding restores it.
 - [ ] Checkbox tick clips open from the left (Tora-style), not a text glyph.
 - [ ] Detail sliders: live, stepped and release-only modes fire as expected.
 
@@ -88,7 +89,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.2/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.3/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

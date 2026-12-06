@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.2
+版本：20261206-10.5.3
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.2` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.3` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.2 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.3 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.2/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.3/`。
 
 ### 本地加载
 
@@ -102,7 +102,7 @@ menu:SetPosition(24, 90)
 menu:Show(false)
 ```
 
-菜单配置支持 `TitleKey`（语言目录键）和 `Icon`（标题图标）。相同标题再次创建会销毁旧窗口；同名选项只创建第一项。折叠父菜单会隐藏它已打开的子菜单，并关闭子菜单的列表与详情；再次展开父菜单时子菜单保持隐藏，需要重新点击。
+菜单配置支持 `TitleKey`（语言目录键）和 `Icon`（标题图标）。相同标题再次创建会销毁旧窗口；同名选项只创建第一项。子菜单行是子窗口的显示/隐藏开关：第一次点击创建并展开，第二次点击隐藏，第三次点击重新显示；父菜单折叠时也会隐藏所有子窗口，展开父菜单后点击子菜单行即可恢复。
 
 菜单方法：
 
@@ -337,7 +337,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.2
+Version: 20261206-10.5.3
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
