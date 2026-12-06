@@ -121,6 +121,24 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 ---
 
+### Pixel Zombie Arena (像素僵尸竞技场) · 塔
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"))()
+```
+
+**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；界面由 GitHub 上的 MiniBlock 链接加载，配置按地图单独保存。
+
+**更新记录:**
+
+> 2026-12-06 - 使用 MiniBlock 链接菜单，保留原 TowerX 爬塔逻辑
+
+**使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示楼层和状态
+
+**注意事项:** 传送类操作可能被服务端纠正；优先使用“开始 / 暂停”的真跳跃模式，传送前确认目标楼层
+
+---
+
 ### MiniBlock UI Library
 
 ```lua

@@ -38,6 +38,10 @@ local Config = {
     [79268393072444] = {
         Name = "出售柠檬｜(Sell Lemons",
         ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Sell_Lemon.luau"
+    },
+    [133429828096108] = {
+        Name = "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
+        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"
     }
 }
 
