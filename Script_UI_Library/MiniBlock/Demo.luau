@@ -3,9 +3,6 @@
 local function loadMiniBlock()
     local candidates = {
         "MiniBlock/MiniBlock.lua",
-        "Delta/Workspace/MiniBlock/MiniBlock.lua",
-        "/storage/emulated/0/Delta/Workspace/MiniBlock/MiniBlock.lua",
-        "/sdcard/Delta/Workspace/MiniBlock/MiniBlock.lua",
         "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau",
     }
     local dataModel
