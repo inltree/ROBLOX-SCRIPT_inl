@@ -1,6 +1,8 @@
 # MiniBlock
 
-模块化 Roblox Luau 浮窗 UI 库，当前版本 **3.10.2**。
+模块化 Roblox Luau 浮窗 UI 库，当前版本 **20261206-5**。
+
+版本号规则：`YYYYMMDD-N`，N 为当天第 N 次更新，跨天重新计数。
 
 - 菜单、子菜单、长按详情窗、快捷收藏、通知和顶部状态栏
 - 开关、复选框、按钮、输入框、下拉、颜色、滑块七类控件
@@ -83,12 +85,13 @@ local menu = MiniBlock:Menu("工具", {
 MiniBlock:Notify("完成", "操作成功", true, { Icon = "lucide:check" })
 ```
 
-内置名称见 [开发文档](DEVELOPMENT_ZH.md#图标)。
+内置名称见[中文开发文档](docs/DEVELOPMENT_ZH.md#图标)或 [English development guide](docs/DEVELOPMENT.md#icons)。
 
 ## 文档
 
-- [开发文档](DEVELOPMENT_ZH.md)
-- [验收清单](TESTING_ZH.md)
-- [更新日志](CHANGELOG.md)
+- 中文：[开发文档](docs/DEVELOPMENT_ZH.md) · [验收清单](docs/TESTING_ZH.md)
+- English: [Development](docs/DEVELOPMENT.md) · [Testing](docs/TESTING.md)
+- 中文：[更新日志](changelog/CHANGELOG_ZH.md)
+- English: [README](README_EN.md) · [Changelog](changelog/CHANGELOG.md)
 
 GitHub 部署路径：`Script_UI_Library/MiniBlock/`。网页入口只从仓库读取核心和模块，不读取本地旧版本；首次加载约 9 个请求，支持 `writefile` 时会缓存模块。

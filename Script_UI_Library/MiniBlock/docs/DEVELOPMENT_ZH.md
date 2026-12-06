@@ -1,8 +1,10 @@
 # MiniBlock 开发文档
 
-版本：3.10.2
+版本：20261206-5
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；3.10.2 精简 Demo、加入文本图标并统一文档结构。
+版本号规则：`YYYYMMDD-N`，N 为当天第 N 次更新，跨天重新从 1 开始。
+
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-5 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -24,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/3.10.2/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-5/`。
 
 ### 本地加载
 
@@ -32,7 +34,7 @@ assert(MiniBlock, "MiniBlock 加载失败")
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-本地加载先找 `MiniBlock/modules/`，再找历史手机项目目录，最后才尝试网站模块。修改源码后先销毁旧实例：
+本地加载先找 `MiniBlock/loader/MiniBlock.lua`（兼容入口会自动跳转），模块按 `MiniBlock/modules/`、`modules/`、历史手机目录、网站顺序查找。修改源码后先销毁旧实例：
 
 ```lua
 local environment = type(getgenv) == "function" and getgenv() or _G
@@ -65,7 +67,7 @@ MiniBlock/
 └── CHANGELOG.md
 ```
 
-执行器需要 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。`writefile` 与 `makefolder` 只影响设置和缓存，缺失时界面仍可使用。
+`MiniBlock.lua` 只负责定位并执行 `loader/MiniBlock.lua`，旧加载地址和旧本地路径继续有效。执行器需要 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。`writefile` 与 `makefolder` 只影响设置和缓存，缺失时界面仍可使用。
 
 ## 菜单
 
@@ -334,7 +336,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 3.10.2
+Version: 20261206-5
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

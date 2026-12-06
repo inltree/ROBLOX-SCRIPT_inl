@@ -1,4 +1,4 @@
-# MiniBlock 3.10.2 预览与验收
+# MiniBlock 20261206-5 预览与验收
 
 ## 启动
 
@@ -78,14 +78,14 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 
 - [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` 能正常出现界面。
 - [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有回落到本地目录。
-- [ ] 首次加载后存在 `MiniBlock/cache/3.10.2/` 缓存（支持 `writefile` 时）；断网后仍能启动。
+- [ ] 首次加载后存在 `MiniBlock/cache/20261206-5/` 缓存（支持 `writefile` 时）；断网后仍能启动。
 - [ ] 网页 Demo 地址能打开完整演示。
 - [ ] 网页入口加载后，修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
 
 ## 自动检查
 
 ```sh
-lua regression.lua
+lua tests/regression.lua
 ```
 
 在开发副本目录运行；网页部署目录不包含测试脚本。检查使用轻量 Roblox API 模型，不能证明真实执行器中的触控手感、字体回退和文件权限；上述真机步骤仍需在 Roblox 中验收。

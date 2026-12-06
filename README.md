@@ -127,9 +127,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
 ```
 
-**简介:** 模块化浮窗 UI 库，支持开关、复选框、下拉、颜色、输入、滑块、快捷收藏、通知、顶部状态栏（本地时间/运行时间/报错数/工作编号/地图编号）和文本图标等。
+**简介:** 模块化浮窗 UI 库，支持开关、复选框、下拉、颜色、输入、滑块、快捷收藏、通知、顶部状态栏（本地时间/运行时间/报错数/工作编号/地图编号）和文本图标等；版本采用 `YYYYMMDD-N` 日期序列。
 
-**版本:** 3.10.2
+**版本:** 20261206-5
 
 **文档:** [Script_UI_Library/MiniBlock](Script_UI_Library/MiniBlock/README.md)
 

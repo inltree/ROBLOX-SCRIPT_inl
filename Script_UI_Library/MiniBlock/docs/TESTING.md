@@ -1,0 +1,91 @@
+# MiniBlock 20261206-5 Testing Checklist
+
+## Launch
+
+Run `MiniBlock/Demo.lua` from the project root. The demo replaces a running older version automatically by comparing `VERSION`.
+
+```lua
+local environment = type(getgenv) == "function" and getgenv() or _G
+if environment.MiniBlock then
+    environment.MiniBlock:Destroy()
+end
+loadstring(readfile("MiniBlock/Demo.lua"))()
+```
+
+Web demo:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
+```
+
+The demo has three top-level menus: Showcase, Settings and Utilities. Only Showcase opens on startup. Behavior, Colors, Status bar, Notifications and Diagnostics are created lazily.
+
+## Controls
+
+- [ ] Toggle: row or thumb changes state; callback fires once.
+- [ ] Hold a toggle for about 0.5 s: a shortcut is created without toggling.
+- [ ] Checkbox: mark and callback stay in sync with programmatic `Set`.
+- [ ] Dropdown: expands, commits only on a specific option, and collapses again.
+- [ ] Color: expands swatches and returns a Color3.
+- [ ] Input: Enter submits; switching theme/language does not replace a focused draft.
+- [ ] Button and submenu: callback runs; submenu drags, folds and scrolls.
+- [ ] Detail sliders: live, stepped and release-only modes fire as expected.
+
+## Icons
+
+- [ ] Showcase / Settings / Utilities titles show icons.
+- [ ] Control icons do not overlap state text or buttons.
+- [ ] Notification title shows the `lucide:bell` icon.
+- [ ] `RegisterIcon("brand", "▰")` works with `Icon = "brand"`.
+- [ ] Unknown icon names do not produce broken glyphs.
+
+## Layout and appearance
+
+- [ ] Settings → Layout adjusts scale, radii, sizes, row height, spacing and text size; changes apply on release.
+- [ ] Settings → Surface adjusts opacity, outline and marquee speed.
+- [ ] Settings → Shortcut layout adjusts columns, width and max height.
+- [ ] Menus, details, notifications and the status capsule refresh after appearance changes.
+- [ ] Narrow screens keep windows on screen and move detail buttons to a new row.
+
+## Theme and behavior
+
+- [ ] Settings → Theme switches built-in themes; Mint and custom themes work.
+- [ ] Settings → Colors changes one color without resetting the others; saving persists them.
+- [ ] Settings → Behavior toggles status panel, notifications, outline, reduced motion, press feedback and auto-copy.
+- [ ] Disabling press feedback stops the flash.
+- [ ] Switching Chinese/English refreshes menu titles, submenu titles and control labels.
+
+## Status capsule
+
+- [ ] The button and status text share one rounded background, with no text outside the capsule.
+- [ ] The capsule stays centered at the top and does not move when dragged.
+- [ ] Local time, runtime and error count update every second.
+- [ ] Console errors increase the count; the status panel can clear it.
+- [ ] Settings → Status bar toggles Job ID, Place ID and players, and accepts template/custom text.
+- [ ] A template such as `{time} · E{errors} · {job}` overrides field switches; clearing it restores fields.
+- [ ] With all fields off a small entry remains; reset position still centers the capsule.
+
+## Shortcuts, notifications and lifecycle
+
+- [ ] Showcase pins survive into the shared shortcut panel; Utilities → Pin examples creates a shortcut.
+- [ ] Shortcut buttons stay in sync with their toggles; holding one only removes it.
+- [ ] Shortcuts from two menus share one panel and scroll on small screens.
+- [ ] Utilities → Notifications: four corners, keyed update, capacity and long text work.
+- [ ] Utilities → Diagnostics: generate, read and copy errors work.
+- [ ] Temporary windows destroy cleanly; hide-for-two-seconds restores; destroy leaves no UI.
+
+## GitHub deployment
+
+- [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
+- [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-5/` is created; offline reload still starts.
+- [ ] The web demo URL opens the complete demo.
+- [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
+
+## Automated checks
+
+```sh
+lua tests/regression.lua
+```
+
+Run from the development copy; the deployed web folder does not include tests. The harness uses a lightweight Roblox API model and cannot replace in-game touch, font fallback or file-permission testing.

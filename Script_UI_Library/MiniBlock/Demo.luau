@@ -1,9 +1,10 @@
---[[ Demo.lua · MiniBlock 3.10.2 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 20261206-5 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local candidates = {
-        "MiniBlock/MiniBlock.lua",
-        "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau",
+        "MiniBlock/loader/MiniBlock.lua",
+        "loader/MiniBlock.lua",
+        "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
     }
     local dataModel
     local okGame, value = pcall(function()
@@ -79,7 +80,7 @@ local function loadMiniBlock()
         end
     end
     local report =
-        "[MiniBlock][ERROR][MiniBlock-E1002] Module source is empty or missing.\nContext: Demo.bootstrap\nDetails: MiniBlock/MiniBlock.lua was not found or could not compile"
+        "[MiniBlock][ERROR][MiniBlock-E1002] Module source is empty or missing.\nContext: Demo.bootstrap\nDetails: loader/MiniBlock.lua was not found or could not compile"
     if type(warn) == "function" then
         pcall(warn, report)
     end
@@ -247,7 +248,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 3.10.2",
+                "MiniBlock 20261206-5",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -405,7 +406,12 @@ local showcase = MiniBlock:Menu("Showcase", {
         Icon = "lucide:bell",
         Type = "button",
         Callback = function()
-            MiniBlock:Notify("MiniBlock 3.10.2", MiniBlock:T("ready"), true, { Key = "preview" })
+            MiniBlock:Notify(
+                "MiniBlock 20261206-5",
+                MiniBlock:T("ready"),
+                true,
+                { Key = "preview" }
+            )
         end,
     },
 }, { TitleKey = "showcase", Icon = "miniblock" })
@@ -852,7 +858,7 @@ MiniBlock:Menu("Utilities", {
 -- Localize lazily-created submenu headers as well.
 showcase:Toggle()
 MiniBlock:Notify(
-    "MiniBlock 3.10.2",
+    "MiniBlock 20261206-5",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

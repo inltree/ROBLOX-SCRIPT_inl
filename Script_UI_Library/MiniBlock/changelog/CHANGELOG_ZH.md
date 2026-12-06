@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [20261206-5] - 2026-12-06
+
+### 新增
+
+- 版本号改为日期序列 `YYYYMMDD-N`：N 为当天第 N 次更新，跨天重新从 1 计数。
+- 中英文双语文档：README、开发文档、验收清单和更新日志均提供中文与 English 版本。
+
+### 变更
+
+- 目录重组：`loader/` 放加载器，`modules/` 放模块，`docs/` 放开发与验收文档，`changelog/` 放更新日志，`tests/` 放回归测试。
+- 根目录 `MiniBlock.lua` 保留为兼容入口，旧本地路径与旧网页地址继续可用；实际加载器移动到 `loader/MiniBlock.lua`。
+- Demo 仍位于根目录，加载路径改为 `loader/MiniBlock.lua` / 网页 `loader/MiniBlock.luau`。
+- 缓存目录改为 `MiniBlock/cache/20261206-5/`。
+
+### 修复
+
+- 文档中的目录、测试与日志链接同步到新结构。
+
 ## [3.10.2] - 2026-12-06
 
 ### 新增
@@ -18,7 +36,7 @@
 - Demo 从 7 个顶层菜单精简为 3 个：Showcase、Settings、Utilities；Colors、Status bar、Behavior、Notifications、Diagnostics 收进按需创建的子菜单。
 - 子菜单标题继承 `NameKey`，切换语言时正确刷新。
 - 重写 README 与开发文档，统一术语、API 索引、部署和图标说明。
-- 更新日志合并为单一 `CHANGELOG.md`，按 Added/Changed/Fixed 分类。
+- 更新日志合并为单一更新日志，按 Added/Changed/Fixed 分类。
 - 版本号与缓存目录更新为 3.10.2。
 
 ### 修复

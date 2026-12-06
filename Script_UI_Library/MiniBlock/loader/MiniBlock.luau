@@ -3,6 +3,7 @@
 local MODULE_ORDER = { "messages", "theme", "util", "text", "status", "notify", "detail", "menu" }
 local LOCAL_BASE_CANDIDATES = {
     "MiniBlock/modules/",
+    "modules/",
     "/storage/emulated/0/Delta/Workspace/MiniBlock/modules/",
     "Download/DSH-Go/MiniBlock/modules/",
     "/sdcard/Download/DSH-Go/MiniBlock/modules/",
@@ -11,7 +12,7 @@ local LOCAL_BASE_CANDIDATES = {
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "3.10.2"
+local VERSION = "20261206-5"
 local CACHE_DIR = "MiniBlock/cache/" .. VERSION .. "/"
 local LOCAL_EXTENSIONS = { ".lua", ".luau" }
 local WEB_EXTENSIONS = { ".luau", ".lua" }

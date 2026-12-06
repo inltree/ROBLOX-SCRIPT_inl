@@ -1,0 +1,377 @@
+# MiniBlock Developer Guide
+
+Version: 20261206-5
+
+Versioning: `YYYYMMDD-N`, where N is the nth update that day and resets on a new date.
+
+MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-5 refines the demo, adds text icons and reorganizes the documentation.
+
+## Features
+
+- Menus, draggable submenus, detail windows and a shared shortcut panel
+- Toggle, checkbox, button, input, dropdown, color and slider controls
+- Adjustable scale, radii, sizes, text size, spacing, opacity, outline and scroll speed
+- Nine editable theme colors plus custom themes
+- Top status capsule with local time, runtime, console errors, Job ID, Place ID, players, templates and custom text
+- Text icons: `lucide:`/`geist:`/`craft:`-style names, built-in glyphs and `RegisterIcon`
+- Chinese / English UI, diagnostics, persistent settings and independent notifications
+- Local and GitHub raw module loading
+
+## Quick start
+
+Web:
+
+```lua
+local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
+assert(MiniBlock, "MiniBlock failed to load")
+```
+
+Local:
+
+```lua
+local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+```
+
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-5/` when `writefile` exists.
+
+Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
+
+```lua
+local environment = type(getgenv) == "function" and getgenv() or _G
+if environment.MiniBlock then
+    environment.MiniBlock:Destroy()
+end
+loadstring(readfile("MiniBlock/Demo.lua"))()
+```
+
+The Demo reads `VERSION` from the loader source and replaces a running older instance automatically.
+
+## Structure
+
+```text
+MiniBlock/
+├── MiniBlock.lua          compatibility entry (old paths still work)
+├── Demo.lua
+├── loader/
+│   └── MiniBlock.lua      real loader and module resolution
+├── modules/
+│   ├── messages.lua       text, errors, localization
+│   ├── theme.lua          themes, appearance, persistence
+│   ├── util.lua           utilities, gestures, icons, scopes
+│   ├── text.lua           marquee
+│   ├── status.lua         feature status panel
+│   ├── notify.lua         notifications
+│   ├── detail.lua         detail windows and sliders
+│   └── menu.lua           menus, controls, shortcuts, status capsule
+├── docs/
+├── changelog/
+├── tests/
+└── README.md
+```
+
+Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web mode. `writefile`/`makefolder` only affect settings and cache.
+
+## Menus
+
+```lua
+local menu = MiniBlock:Menu("Players", {
+    {
+        Name = "Enabled",
+        Type = "toggle",
+        Default = false,
+        Icon = "lucide:zap",
+        Callback = function(value)
+            print(value)
+        end,
+    },
+    { Name = "Mode", Type = "dropdown", Options = { "Light", "Standard" } },
+    { Name = "Note", Type = "input", Placeholder = "Press Enter" },
+    {
+        Name = "Run",
+        Type = "button",
+        Icon = "lucide:play",
+        Callback = function()
+            MiniBlock:Notify("Done", "Clicked", true)
+        end,
+    },
+}, { TitleKey = "features", Icon = "lucide:home" })
+
+menu:Set("Enabled", true)
+print(menu:Get("Enabled"))
+menu:Pin("Enabled")
+menu:Unpin("Enabled")
+menu:SetPosition(24, 90)
+menu:Show(false)
+```
+
+Menu config accepts `TitleKey` and `Icon`. Creating the same title again destroys the old window; duplicate option names register only the first.
+
+| Method | Description |
+|---|---|
+| `menu:Show(value)` | Show or hide the window |
+| `menu:Toggle()` | Expand or collapse |
+| `menu:Set(name, value)` | Set a value and fire its callback |
+| `menu:Get(name)` | Read the current value |
+| `menu:Pin(name)` | Pin a toggle to the shortcut panel |
+| `menu:Unpin(name)` | Remove a shortcut |
+| `menu:SetPosition(x, y)` | Move and persist the window |
+| `menu:Destroy()` | Destroy window, submenus, details and shortcuts |
+
+## Controls
+
+| Type | Behavior |
+|---|---|
+| toggle | Capsule track and round thumb; supports pin, Details and Icon |
+| checkbox | Square checkbox; boolean Default; not part of feature status or pins |
+| button | Runs Callback; with Details only, clicking the row also opens details |
+| submenu | Lazily creates a draggable, collapsible, scrollable child menu |
+| dropdown | Expands a list; clicking a specific option commits |
+| input | Text field, Enter submits; `Placeholder` / `PlaceholderKey` |
+| color | Expands swatches; Options accept Color3 or six-digit hex |
+
+Shared fields: `Name`, `NameKey`, `Type`, `Default`, `Status`, `Icon`, `GetValue`, `Callback`, `Details`. `Status = false` keeps a toggle out of the feature status panel.
+
+`GetValue` is read during init, language changes and appearance refreshes without firing Callback. Programmatic `Set` and user actions fire Callback; initial toggle/checkbox values do not.
+
+### Details sliders
+
+```lua
+Details = {
+    {
+        Name = "Scale",
+        NameKey = "scale",
+        Min = 65,
+        Max = 150,
+        Step = 1,
+        Default = 100,
+        CommitOnRelease = true,
+        GetValue = function()
+            return MiniBlock.Config.UIScale * 100
+        end,
+        Format = function(value)
+            return string.format("%.0f%%", value)
+        end,
+        Callback = function(value)
+            MiniBlock:SetAppearance({ UIScale = value / 100 }, false)
+        end,
+    },
+}
+```
+
+`Step > 0` quantizes from Min and keeps both endpoints. `CommitOnRelease = true` previews while dragging and commits once on the matching mouse/touch release. Cancellation, hiding, theme changes or destroying details never commit a pending value.
+
+## Icons
+
+Icons are text glyphs: no image resources, no network icon requests. `Icon` works on menu titles, options and notifications:
+
+```lua
+local menu = MiniBlock:Menu("Tools", {
+    { Name = "Home", Type = "button", Icon = "lucide:home" },
+    { Name = "Settings", Type = "button", Icon = "lucide:settings" },
+}, { TitleKey = "utilities", Icon = "lucide:wrench" })
+
+MiniBlock:Notify("Done", "Saved", true, { Icon = "lucide:check" })
+
+MiniBlock:RegisterIcon("brand", "▰")
+local custom = { Name = "Brand", Type = "button", Icon = "brand" }
+local star = { Name = "Favorite", Type = "button", Icon = "★" }
+```
+
+Names may carry `lucide:`, `geist:` or `craft:` prefixes; only the suffix is matched. Bare names work too. Unknown names are ignored, so no broken glyph is shown.
+
+Built-in names: home, settings, gear, user, users, search, bell, star, heart, shield, map, clock, warning, alert, check, x, close, info, download, upload, play, pause, trash, edit, lock, unlock, refresh, link, code, terminal, palette, color, sliders, toggle, list, grid, folder, file, mail, calendar, camera, image, music, volume, wifi, server, database, globe, gamepad, wrench, eye, eye-off, plus, minus, chevron-right, arrow-right, zap, sparkles, rocket, fire, bug, key, tag, filter, sort, copy, save, power, logout, login, moon, sun, bookmark, flag, help, question, activity, hash, at, percent, dollar, mail-open.
+
+| Method | Description |
+|---|---|
+| `MiniBlock:RegisterIcon(name, glyph)` | Register or override a name; prefixed names also register the suffix |
+| `MiniBlock:GetIcon(name)` | Return the glyph or nil |
+| `MiniBlock:IconText(name, text)` | Return `glyph + two spaces + text`, or the text unchanged |
+
+Glyphs inherit font, text size and theme color.
+
+## Status capsule
+
+The capsule is fixed at the top center. Its left segment hides/restores the UI and its right segment shows status; both share one background and outline. Status refreshes once per second.
+
+```lua
+MiniBlock:SetToggleStatus({
+    Time = true,
+    Uptime = true,
+    Errors = true,
+    Job = true,
+    Place = true,
+    Players = false,
+    Extra = "",
+}, false)
+
+MiniBlock:SetToggleStatus({
+    Template = "{time} · {uptime} · E{errors} · {job} · {place}",
+}, false)
+
+MiniBlock:ResetTogglePosition()
+MiniBlock:SetTogglePosition(24, 6)
+MiniBlock:GetToggleStatus()
+MiniBlock:RefreshToggleStatus()
+MiniBlock:ToggleStatusPanel()
+```
+
+Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{players}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
+
+Clicking the status area opens a compact panel: six field switches, reset position, clear error count and close. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
+
+## Shortcuts and notifications
+
+Hold a toggle for about 0.5 s to pin it; the hold itself never toggles. Hold a shortcut to remove it. All menus share one ordered, draggable, collapsible shortcut panel.
+
+```lua
+MiniBlock:SetShortcutsCollapsed(false, false)
+MiniBlock:SetShortcutPosition(24, 200, false)
+MiniBlock:ClearShortcuts()
+```
+
+```lua
+MiniBlock:Notify("Title", "Body", true, {
+    Key = "unique-key",
+    Position = "top-right",
+    Width = 260,
+    Height = 64,
+    Duration = 3,
+    Icon = "lucide:bell",
+})
+```
+
+At most five notifications are kept; the oldest is removed when space is short. Hiding the UI only pauses marquees.
+
+## Appearance, themes and settings
+
+```lua
+MiniBlock:SetTheme("Ocean")
+MiniBlock:SetStylePreset("Soft") -- Soft / Compact / Square
+MiniBlock:SetAppearance({
+    UIScale = 1.05,
+    WindowWidth = 200,
+    WindowMaxHeight = 420,
+    ItemHeight = 34,
+    Opacity = 0.08,
+}, false)
+MiniBlock:SaveSettings()
+```
+
+Defaults: width 196, row height 34, window radius 10, control radius 6, padding 8, spacing 6, text size 12, header 36, scale 1, opacity 0.08.
+
+| Field | Range / meaning |
+|---|---|
+| UIScale | 0.65–1.5 |
+| WindowWidth / WindowMaxHeight | 120–280 / 180–640 |
+| CornerRadius / ControlRadius | 0–24 / 0–20; 0 is square |
+| ItemHeight / HeaderHeight | 24–48 / 28–56 |
+| WindowPadding / ItemSpacing | 4–16 / 2–14 |
+| TextSize | 10–18 |
+| StrokeThickness / UseStroke | 0–3 / show outline |
+| Opacity | 0–0.6 |
+| MarqueeSpeed | 10–80 |
+| ShortcutColumns / ShortcutWidth / ShortcutMaxHeight | 1–4 / 160–560 / 100–640 |
+| HoverEffects / ReducedMotion | press feedback / reduced animation |
+| ShowStatus / ShowNotifications | status panel / notifications |
+| ToggleShowTime / ToggleShowUptime / ToggleShowErrors | status fields |
+| ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | identifier fields |
+| ToggleTemplate / ToggleExtra | template / custom text |
+| ToggleOffsetX / ToggleOffsetY | capsule offset |
+
+`SetAppearance` validates the whole numeric batch and rejects invalid values without partial writes. `LoadSettings` reads `MiniBlock/settings.json` (change with `SetConfigPath`); `ResetSettings` restores defaults while keeping the path; `SaveSettings` returns success and an error.
+
+```lua
+MiniBlock:RegisterTheme("Mint", {
+    accent = "#5ED2BE",
+    accentWarm = "#7DB4DC",
+    bg = "#121A1E",
+    bgSoft = "#263236",
+    panel = "#1A262A",
+    stroke = "#527876",
+    text = "#EEF6F4",
+    subtext = "#AAC0BC",
+    danger = "#E66469",
+})
+MiniBlock:SetTheme("Mint", false)
+```
+
+Colors accept Color3 or six-digit hex strings. Custom themes persist in `Config.CustomThemes`.
+
+## Lifecycle and layout
+
+```lua
+MiniBlock:SetFeatureStatus("Example", true)
+MiniBlock:SetStatusVisible(true)
+MiniBlock:SetStatusPosition("bottom-right")
+MiniBlock:SetVisible(false)
+MiniBlock:ToggleVisible()
+MiniBlock:Destroy()
+```
+
+The feature status panel keeps first-enable order and supports four corners; a name stays visible while any source still enables it. Hiding keeps control state; `Destroy` clears GUI, scopes, delayed tasks, events and shortcuts.
+
+The main UI uses a Frame with UIScale. Effective scale is computed from the viewport and requested size; orientation, camera and appearance changes trigger relayout and clamping. Menus, details, status and shortcut panels scroll when content overflows.
+
+## Text and language
+
+Overflowing titles, buttons, status rows, detail labels and notifications scroll horizontally; short text stays still. All overflowing labels share one Heartbeat connection, removed on hide or destroy. `MarqueeSpeed` controls speed and `ReducedMotion` disables transitions and automatic marquee.
+
+```lua
+MiniBlock:SetLanguage("zh")
+MiniBlock:SetLanguage("en", false)
+```
+
+Default is `en`. Strings live in `modules/messages.lua`; extend with `MiniBlock.Messages[key] = { en = "...", zh = "..." }` and read with `MiniBlock:T(key)`. `NameKey`, detail `NameKey` and menu `TitleKey` refresh with language changes; lazily created submenus inherit `NameKey`.
+
+## Errors and diagnostics
+
+Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` settings, `E9001` diagnostic example, `E9999` uncategorized.
+
+```text
+[MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
+Version: 20261206-5
+
+Versioning: `YYYYMMDD-N`, where N is the nth update that day and resets on a new date.
+Time: 2026-12-06T00:00:00Z
+Context: toggle.Sample
+Details: original executor exception
+Traceback: original call stack
+```
+
+`ReportError` records history, warns and copies according to settings; identical errors merge within two seconds and history keeps at most 50 entries. `GetErrors` returns copies; `CopyError` copies the latest. The status capsule error count listens to every `LogService` `MessageError` after startup; it is separate from the library history.
+
+## Demo
+
+The demo has three top-level menus:
+
+| Menu | Contents |
+|---|---|
+| Showcase | Instructions, toggle with Details, checkbox, dropdown, color, input, sliders, submenu, notification |
+| Settings | Language, Theme, presets, Layout, Surface, shortcut layout, Behavior, Colors, Status bar, Save |
+| Utilities | Pin examples, clear shortcuts, reload, defaults, temporary window, hide for two seconds, Notifications, Diagnostics, destroy |
+
+Behavior, Colors, Status bar, Notifications and Diagnostics are lazily created submenus. Only Showcase opens on startup.
+
+## Limitations
+
+- Executors must provide `loadstring`; local mode needs `readfile`, web mode needs `game:HttpGet`.
+- Web deployment makes about nine requests on first load. Without `writefile` there is no cache, but the UI still works.
+- Text glyph rendering depends on the executor font fallback, so a few symbols may look different.
+- Real touch timing, font rendering and safe-area behavior still need device verification.
+- The regression harness uses a lightweight Roblox API model; it does not replace in-game testing.
+
+## API index
+
+| Area | Methods |
+|---|---|
+| Entry | `Init`, `Destroy`, `Menu`, `Notify` |
+| Visibility | `SetVisible`, `ToggleVisible` |
+| Status panel | `SetFeatureStatus`, `SetStatusVisible`, `SetStatusPosition` |
+| Top capsule | `SetToggleStatus`, `GetToggleStatus`, `SetTogglePosition`, `ResetTogglePosition`, `RefreshToggleStatus`, `ToggleStatusPanel`, `CloseStatusPanel` |
+| Appearance | `SetTheme`, `RegisterTheme`, `SetAppearance`, `SetStylePreset` |
+| Icons | `RegisterIcon`, `GetIcon`, `IconText` |
+| Shortcuts | `SetShortcutsCollapsed`, `SetShortcutPosition`, `ClearShortcuts` |
+| Notifications | `SetNotificationLayout` |
+| Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath` |
+| Language | `SetLanguage`, `T`, `BindText` |
+| Diagnostics | `ReportError`, `GetErrors`, `CopyError` |

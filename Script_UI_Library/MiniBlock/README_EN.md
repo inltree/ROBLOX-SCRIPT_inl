@@ -1,0 +1,106 @@
+# MiniBlock
+
+Modular floating UI library for Roblox Luau. Current version: **20261206-5**.
+
+Versioning: `YYYYMMDD-N`, where N is the nth update that day and resets on a new date.
+
+- Menus, submenus, detail windows, pinned shortcuts, notifications and a top status capsule
+- Toggle, checkbox, button, input, dropdown, color and slider controls
+- Adjustable scale, radii, sizes, spacing, opacity, outline and theme colors
+- Status capsule: local time, runtime, console errors, Job ID, Place ID and custom text
+- Text icons with lucide-style names and `RegisterIcon`; no image assets or network icons
+- Chinese / English UI, diagnostics and persistent settings
+- Local module loading and GitHub raw loading
+
+## Quick start
+
+Web:
+
+```lua
+local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
+assert(MiniBlock, "MiniBlock failed to load")
+```
+
+Local:
+
+```lua
+local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+```
+
+Demo:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
+```
+
+## Minimal example
+
+```lua
+local menu = MiniBlock:Menu("Example", {
+    {
+        Name = "Enabled",
+        Type = "toggle",
+        Default = false,
+        Icon = "lucide:zap",
+        Callback = function(value)
+            print("toggle", value)
+        end,
+    },
+    {
+        Name = "Run",
+        Type = "button",
+        Icon = "lucide:play",
+        Callback = function()
+            MiniBlock:Notify("Done", "Action completed", true, { Icon = "lucide:check" })
+        end,
+    },
+})
+
+menu:Set("Enabled", true)
+```
+
+## Icons
+
+Icons are text glyphs, so no ImageLabel or sprite sheet is required:
+
+```lua
+local home = { Name = "Home", Type = "button", Icon = "lucide:home" }
+
+MiniBlock:RegisterIcon("brand", "▰")
+local custom = { Name = "Brand", Type = "button", Icon = "brand" }
+
+local star = { Name = "Favorite", Type = "button", Icon = "★" }
+```
+
+Menu titles and notifications also accept `Icon`:
+
+```lua
+local menu = MiniBlock:Menu("Tools", {
+    { Name = "Settings", Type = "button", Icon = "lucide:settings" },
+}, { TitleKey = "settings", Icon = "lucide:wrench" })
+
+MiniBlock:Notify("Done", "Saved", true, { Icon = "lucide:check" })
+```
+
+## Documentation
+
+- [Development guide](docs/DEVELOPMENT.md)
+- [Testing checklist](docs/TESTING.md)
+- [Changelog](changelog/CHANGELOG.md)
+- [中文说明](README.md)
+
+## Structure
+
+```text
+MiniBlock/
+├── MiniBlock.lua        compatibility entry
+├── Demo.lua
+├── loader/MiniBlock.lua real loader
+├── modules/
+├── docs/
+├── changelog/
+├── tests/
+└── README.md / README_EN.md
+```
+
+Web deployment lives in `Script_UI_Library/MiniBlock/`. The web entry loads the loader and modules only from the repository, with a versioned cache when `writefile` is available.

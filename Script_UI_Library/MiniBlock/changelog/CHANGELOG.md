@@ -1,0 +1,102 @@
+# Changelog
+
+Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow semantic versioning.
+
+## [Unreleased]
+
+## [20261206-5] - 2026-12-06
+
+### Added
+
+- Date-based versioning `YYYYMMDD-N`, where N is the nth update that day and resets on a new date.
+- Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
+
+### Changed
+
+- Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
+- The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
+- The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
+- Cache directory moved to `MiniBlock/cache/20261206-5/`.
+
+### Fixed
+
+- Documentation links now point at the reorganized folders.
+
+## [3.10.2] - 2026-12-06
+
+### Added
+
+- Text icon system: `Icon` on menu titles, options and notifications; accepts `lucide:`/`geist:`/`craft:` prefixes and bare names.
+- `RegisterIcon`, `GetIcon` and `IconText` APIs with built-in glyph names; no image assets or network icon requests.
+- Demo examples for built-in and custom icons.
+- GitHub raw deployment: entry, loader and eight modules load from raw URLs with a versioned cache fallback.
+
+### Changed
+
+- Demo reduced from seven top-level menus to three: Showcase, Settings and Utilities. Colors, Status bar, Behavior, Notifications and Diagnostics live in lazily created submenus.
+- Submenu headers inherit `NameKey` and refresh with language changes.
+- Rewrote README and developer documentation; added English and Chinese editions.
+- Consolidated versioned changelog files into one changelog per language.
+- Version and cache directory moved to 3.10.2.
+
+### Fixed
+
+- Input captions keep their icon after a language refresh.
+- Menu titles keep their icon after a language refresh.
+
+## [3.10.1] - 2026-12-06
+
+### Added
+
+- Top status capsule: local time, runtime, console error count, Job ID, Place ID, player count, template and custom text.
+- Status settings panel: field switches, reset position and clear error count.
+
+### Changed
+
+- The top toggle is now one capsule: button and status share a single background and outline.
+- Capsule is fixed at the top center and no longer draggable; old drag offsets reset once.
+- Local time uses `DateTime:ToLocalTime()`; dragging and click thresholds are aligned at 8 px.
+- Status panel stays in sync with the Status bar menu switches.
+- `SettingsVersion` bumped to 5; older settings load directly.
+- Demo replaces a running older instance automatically.
+
+### Fixed
+
+- Press feedback no longer flashes when disabled.
+- Mouse gesture edge cases could block later clicks.
+- Control characters in custom status text could break the single-line capsule.
+
+## [3.10.0] - 2026-12-06
+
+### Added
+
+- Top toggle information: local time, runtime, errors, Job ID, Place ID and players.
+- Template tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{players}`, `{version}`, `{extra}`.
+
+### Fixed
+
+- Clicks were dropped on executors that emit `GuiButton.Activated` before the global `InputEnded`; both orders now click exactly once, with a release fallback.
+- Long press, drag, scroll movement, cancellation, focus loss and multi-touch are isolated.
+- Transparent buttons show press feedback via background and outline.
+
+### Changed
+
+- Added the top status menu and complete control gallery to the Demo.
+
+## [3.9.0] - 2026-12-06
+
+### Added
+
+- Real capsule switches, checkboxes, expanded dropdown and color lists.
+- `CommitOnRelease` and `Step` slider options with circular handles.
+- Window/control radius, text size, spacing, opacity, outline and nine theme colors.
+- Input captions, draft protection and cross-menu shortcut pins.
+
+### Fixed
+
+- Resource leaks after external menu/control/picker destruction.
+- Multi-touch gesture isolation.
+
+### Changed
+
+- Source uses the MiniBlock prefix, `MiniBlock-E` error codes and StyLua formatting.
