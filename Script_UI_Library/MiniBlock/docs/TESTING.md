@@ -1,4 +1,4 @@
-# MiniBlock 20261206-10.5.1 Testing Checklist
+# MiniBlock 20261206-10.5.2 Testing Checklist
 
 ## Launch
 
@@ -29,6 +29,8 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Color: expands swatches and returns a Color3.
 - [ ] Input: Enter submits; switching theme/language does not replace a focused draft.
 - [ ] Button and submenu: callback runs; submenu drags, folds and scrolls.
+- [ ] Collapsing the parent hides an open submenu and closes its list/details; re-expanding does not reveal it again.
+- [ ] Checkbox tick clips open from the left (Tora-style), not a text glyph.
 - [ ] Detail sliders: live, stepped and release-only modes fire as expected.
 
 ## Icons
@@ -46,6 +48,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Settings → Shortcut layout adjusts columns, width and max height.
 - [ ] Menus, details, notifications and the status capsule refresh after appearance changes.
 - [ ] Narrow screens keep windows on screen and move detail buttons to a new row.
+- [ ] On first launch Showcase, Settings and Utilities do not overlap; saved positions still win.
 
 ## Theme and behavior
 
@@ -74,11 +77,18 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Utilities → Diagnostics: generate, read and copy errors work.
 - [ ] Temporary windows destroy cleanly; hide-for-two-seconds restores; destroy leaves no UI.
 
+## Multiple scripts and UI parent
+
+- [ ] The UI appears in CoreGui by default; if the executor rejects it, it falls back to PlayerGui without errors.
+- [ ] Setting `GuiParent = "player"` places the next load in PlayerGui.
+- [ ] Script A and script B share one instance; menus with different titles both appear.
+- [ ] The same menu title replaces the earlier window; `Destroy` from either script clears the whole UI (expected for a singleton).
+
 ## GitHub deployment
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.1/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.2/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

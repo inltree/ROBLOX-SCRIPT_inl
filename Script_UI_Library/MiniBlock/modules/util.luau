@@ -841,17 +841,59 @@ return function(MiniBlock)
         return state
     end
 
-    function Utilities.playerGui()
+    local function playerGuiParent()
         local player = Players.LocalPlayer
         if player then
-            local playerGui = player:FindFirstChildOfClass("PlayerGui")
-            if playerGui then
-                return playerGui
-            end
+            return player:FindFirstChildOfClass("PlayerGui")
         end
-        local ok, coreGui = pcall(game.GetService, game, "CoreGui")
-        return ok and coreGui or nil
+        return nil
     end
+
+    local function coreGuiParent(probe)
+        local ok, coreGui = pcall(game.GetService, game, "CoreGui")
+        if not ok or not coreGui then
+            return nil
+        end
+        if not probe then
+            return coreGui
+        end
+        -- Some anti-cheats reject ScreenGui creation under CoreGui even though the
+        -- service exists; probe once so the caller can fall back to PlayerGui.
+        local test = Instance.new("ScreenGui")
+        local parented = pcall(function()
+            test.Parent = coreGui
+        end)
+        local accepted = parented and test.Parent == coreGui
+        pcall(function()
+            test:Destroy()
+        end)
+        return accepted and coreGui or nil
+    end
+
+    function Utilities.uiParents()
+        local list = {}
+        local coreGui = coreGuiParent(false)
+        local playerGui = playerGuiParent()
+        if coreGui then
+            list[#list + 1] = coreGui
+        end
+        if playerGui then
+            list[#list + 1] = playerGui
+        end
+        return list
+    end
+
+    function Utilities.uiParent()
+        local prefer = MiniBlock.Config and MiniBlock.Config.GuiParent or "core"
+        local coreGui = coreGuiParent(true)
+        local playerGui = playerGuiParent()
+        if prefer == "player" then
+            return playerGui or coreGui
+        end
+        return coreGui or playerGui
+    end
+
+    Utilities.playerGui = Utilities.uiParent -- Compatibility with the previous helper name.
 
     function Utilities.viewport()
         local camera = workspace.CurrentCamera

@@ -57,6 +57,7 @@ return function(MiniBlock)
         ToggleExtra = "",
         ToggleOffsetX = 0,
         ToggleOffsetY = 0,
+        GuiParent = "core",
     }
 
     local themes = {
@@ -533,6 +534,7 @@ return function(MiniBlock)
             self.Config.Theme = defaults.Theme
         end
         self.Config.Language = self.Config.Language == "zh" and "zh" or "en"
+        self.Config.GuiParent = self.Config.GuiParent == "player" and "player" or "core"
         self.Config.SettingsVersion = defaults.SettingsVersion
         if not positions[self.Config.NotificationPosition] then
             self.Config.NotificationPosition = defaults.NotificationPosition

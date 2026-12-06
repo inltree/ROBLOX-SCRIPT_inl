@@ -683,19 +683,26 @@ return function(MiniBlock)
         if self._destroying then
             return nil
         end
-        local parent = Utilities.playerGui()
+        local parent = Utilities.uiParent()
         if not parent then
             self:ReportError(
                 "MiniBlock-E1007",
                 "ui.init",
-                "PlayerGui and CoreGui are unavailable",
+                "CoreGui and PlayerGui are unavailable",
                 { Popup = false }
             )
             return nil
         end
-        for _, child in ipairs(parent:GetChildren()) do
-            if child.Name == "MiniBlock" or child.Name == "MiniBlockVisibilityToggle" then
-                child:Destroy()
+        for _, target in ipairs(Utilities.uiParents()) do
+            local okChildren, children = pcall(function()
+                return target:GetChildren()
+            end)
+            if okChildren and type(children) == "table" then
+                for _, child in ipairs(children) do
+                    if child.Name == "MiniBlock" or child.Name == "MiniBlockVisibilityToggle" then
+                        child:Destroy()
+                    end
+                end
             end
         end
         local gui = Utilities.create("ScreenGui", {
@@ -753,6 +760,17 @@ return function(MiniBlock)
         self:SetVisible(true)
         refreshViewport(self)
         return self
+    end
+
+    function MiniBlock:SetGuiParent(value, persist)
+        if value ~= "core" and value ~= "player" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        self.Config.GuiParent = value
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
     end
 
     function MiniBlock:Destroy()
@@ -883,14 +901,22 @@ return function(MiniBlock)
         end
         local knob
         if checkbox then
-            knob = Utilities.create("TextLabel", {
+            -- Tora-style check: a clipped image that grows in from the left.
+            knob = Utilities.create("Frame", {
                 Name = "Checkmark",
-                Size = UDim2.new(1, 0, 1, 0),
+                Size = UDim2.new(0, 0, 1, 0),
                 BackgroundTransparency = 1,
-                Font = MiniBlock.Theme.font,
-                Text = "✓",
-                TextXAlignment = Enum.TextXAlignment.Center,
+                ClipsDescendants = true,
                 Parent = track,
+            })
+            Utilities.create("ImageLabel", {
+                Name = "Tick",
+                Size = UDim2.new(1, 0, 1, 0),
+                SizeConstraint = Enum.SizeConstraint.RelativeYY,
+                BackgroundTransparency = 1,
+                Image = "rbxassetid://4919148038",
+                ImageColor3 = MiniBlock.Theme.bg,
+                Parent = knob,
             })
             Utilities.outline(track)
         else
@@ -970,10 +996,13 @@ return function(MiniBlock)
         face.track.Position = UDim2.new(1, -8, 0.5, 0)
         local trackProperties = { BackgroundColor3 = active and theme.accent or theme.panel }
         local knobProperties
+        local checkboxSize
         if face.checkbox then
-            face.knob.Font, face.knob.TextSize = theme.font, trackHeight - 2
-            face.knob.TextColor3 = theme.bg
-            knobProperties = { TextTransparency = active and 0 or 1 }
+            local tick = face.knob:FindFirstChild("Tick")
+            if tick then
+                tick.ImageColor3 = theme.bg
+            end
+            checkboxSize = UDim2.new(active and 1 or 0, 0, 1, 0)
         else
             local diameter = trackHeight - 6
             face.knob.Size = UDim2.fromOffset(diameter, diameter)
@@ -985,13 +1014,23 @@ return function(MiniBlock)
         if animate or face.hasAnimation then
             -- A layout/theme refresh cancels an in-flight target based on old dimensions.
             Utilities.tween(face.scope, face.track, animate and 0.14 or 0, trackProperties)
-            Utilities.tween(face.scope, face.knob, animate and 0.14 or 0, knobProperties)
+            if face.checkbox then
+                Utilities.tween(face.scope, face.knob, animate and 0.14 or 0, {
+                    Size = checkboxSize,
+                })
+            elseif knobProperties then
+                Utilities.tween(face.scope, face.knob, animate and 0.14 or 0, knobProperties)
+            end
         else
             for property, value in pairs(trackProperties) do
                 face.track[property] = value
             end
-            for property, value in pairs(knobProperties) do
-                face.knob[property] = value
+            if face.checkbox then
+                face.knob.Size = checkboxSize
+            elseif knobProperties then
+                for property, value in pairs(knobProperties) do
+                    face.knob[property] = value
+                end
             end
         end
         face.hasAnimation = animate == true
@@ -1974,6 +2013,54 @@ return function(MiniBlock)
         Utilities.clampToViewport(menu.frame)
     end
 
+    local function overlapArea(ax, ay, aw, ah, bx, by, bw, bh)
+        local width = math.min(ax + aw, bx + bw) - math.max(ax, bx)
+        local height = math.min(ay + ah, by + bh) - math.max(ay, by)
+        if width <= 0 or height <= 0 then
+            return 0
+        end
+        return width * height
+    end
+
+    local function adaptiveMenuPosition(width, rowHeight)
+        local viewport = Utilities.canvasSize()
+        local margin, gap, top = 8, 8, 52
+        local height = rowHeight + 2
+        local columns =
+            math.max(1, math.min(4, math.floor((viewport.X - margin * 2 + gap) / (width + gap))))
+        local rows = math.max(1, math.floor((viewport.Y - top - margin) / (height + gap)))
+        local existing = {}
+        for _, other in pairs(MiniBlock.menus or {}) do
+            local frame = not other.destroyed and other.frame
+            if frame and frame.Parent and frame.Visible ~= false then
+                existing[#existing + 1] = {
+                    x = frame.Position.X.Offset,
+                    y = frame.Position.Y.Offset,
+                    w = frame.Size.X.Offset,
+                    h = frame.Size.Y.Offset,
+                }
+            end
+        end
+        local bestX, bestY, bestArea = margin, top, math.huge
+        for row = 0, rows - 1 do
+            for column = 0, columns - 1 do
+                local x = margin + column * (width + gap)
+                local y = top + row * (height + gap)
+                local area = 0
+                for _, rect in ipairs(existing) do
+                    area = area + overlapArea(x, y, width, height, rect.x, rect.y, rect.w, rect.h)
+                end
+                if area == 0 then
+                    return x, y
+                end
+                if area < bestArea then
+                    bestX, bestY, bestArea = x, y, area
+                end
+            end
+        end
+        return bestX, bestY
+    end
+
     function MiniBlock:Menu(title, options, config)
         if self._destroying or self._destroyed then
             return nil
@@ -1996,10 +2083,13 @@ return function(MiniBlock)
         local viewport = Utilities.canvasSize()
         local positions = self.Config.MenuPositions or {}
         local saved = positions[menuTitle]
-        local x = type(saved) == "table" and tonumber(saved.x)
-            or (12 + ((menuCounter - 1) % 3) * 14)
-        local y = type(saved) == "table" and tonumber(saved.y)
-            or (54 + ((menuCounter - 1) % 5) * 34)
+        local x = type(saved) == "table" and tonumber(saved.x) or nil
+        local y = type(saved) == "table" and tonumber(saved.y) or nil
+        if not x or not y then
+            x, y = adaptiveMenuPosition(width, rowHeight)
+        end
+        x = x or (12 + ((menuCounter - 1) % 3) * 14)
+        y = y or (54 + ((menuCounter - 1) % 5) * 34)
         if config.anchor and config.anchor.Parent then
             local point = Utilities.toCanvas(
                 config.anchor.AbsolutePosition + Vector2.new(config.anchor.AbsoluteSize.X, 0)
@@ -2098,13 +2188,24 @@ return function(MiniBlock)
             local control = self.controls[name]
             return control and unpinControl(control) or false
         end
+        local function hideDescendants(target)
+            for _, child in pairs(target.children) do
+                if not child.destroyed then
+                    child:Show(false)
+                end
+            end
+        end
+
         function menu:Toggle()
             if self.destroyed then
                 return
             end
             self.expanded = not self.expanded
-            if not self.expanded and self.openControl then
-                self.openControl:SetOpen(false)
+            if not self.expanded then
+                if self.openControl then
+                    self.openControl:SetOpen(false)
+                end
+                hideDescendants(self)
             end
             self.content.Visible = self.expanded
             layoutMenu(self)
@@ -2119,8 +2220,16 @@ return function(MiniBlock)
             if self.destroyed then
                 return
             end
-            if value == false and self.openControl then
-                self.openControl:SetOpen(false)
+            if value == false then
+                if self.openControl then
+                    self.openControl:SetOpen(false)
+                end
+                if MiniBlock._CloseDetail then
+                    for _, item in ipairs(self.optionRefs) do
+                        pcall(MiniBlock._CloseDetail, item.option)
+                    end
+                end
+                hideDescendants(self)
             end
             self.frame.Visible = value ~= false
         end

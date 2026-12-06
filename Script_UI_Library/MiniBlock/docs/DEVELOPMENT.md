@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261206-10.5.1
+Version: 20261206-10.5.2
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.2` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.1 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.2 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.1/` when `writefile` exists.
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.2/` when `writefile` exists.
 
 Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -104,7 +104,7 @@ menu:SetPosition(24, 90)
 menu:Show(false)
 ```
 
-Menu config accepts `TitleKey` and `Icon`. Creating the same title again destroys the old window; duplicate option names register only the first.
+Menu config accepts `TitleKey` and `Icon`. Creating the same title again destroys the old window; duplicate option names register only the first. Collapsing a parent hides its open submenus and closes their lists/details; re-expanding the parent does not reveal them again.
 
 | Method | Description |
 |---|---|
@@ -122,7 +122,7 @@ Menu config accepts `TitleKey` and `Icon`. Creating the same title again destroy
 | Type | Behavior |
 |---|---|
 | toggle | Capsule track and round thumb; supports pin, Details and Icon |
-| checkbox | Square checkbox; boolean Default; not part of feature status or pins |
+| checkbox | Square checkbox with a Tora-style image tick clipped open from the left; boolean Default; not part of feature status or pins |
 | button | Runs Callback; with Details only, clicking the row also opens details |
 | submenu | Lazily creates a draggable, collapsible, scrollable child menu |
 | dropdown | Expands a list; clicking a specific option commits |
@@ -277,6 +277,7 @@ Defaults: width 196, row height 34, window radius 10, control radius 6, padding 
 | ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | identifier fields |
 | ToggleTemplate / ToggleExtra | template / custom text |
 | ToggleOffsetX / ToggleOffsetY | capsule offset |
+| GuiParent | `core` prefers CoreGui (default); `player` prefers PlayerGui |
 
 `SetAppearance` validates the whole numeric batch and rejects invalid values without partial writes. `LoadSettings` reads `MiniBlock/settings.json` (change with `SetConfigPath`); `ResetSettings` restores defaults while keeping the path; `SaveSettings` returns success and an error.
 
@@ -310,7 +311,7 @@ MiniBlock:Destroy()
 
 The feature status panel keeps first-enable order and supports four corners; a name stays visible while any source still enables it. Hiding keeps control state; `Destroy` clears GUI, scopes, delayed tasks, events and shortcuts.
 
-The main UI uses a Frame with UIScale. Effective scale is computed from the viewport and requested size; orientation, camera and appearance changes trigger relayout and clamping. Menus, details, status and shortcut panels scroll when content overflows.
+The main UI uses a Frame with UIScale. Effective scale is computed from the viewport and requested size; orientation, camera and appearance changes trigger relayout and clamping. New menus choose their initial slot from the viewport, menu width and existing window rectangles, preferring non-overlapping positions; saved positions still win. Menus, details, status and shortcut panels scroll when content overflows.
 
 ## Text and language
 
@@ -329,9 +330,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.1
+Version: 20261206-10.5.2
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.2` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -352,6 +353,12 @@ The demo has three top-level menus:
 
 Behavior, Colors, Status bar, Notifications and Diagnostics are lazily created submenus. Only Showcase opens on startup.
 
+## Multiple scripts and UI parent
+
+MiniBlock is a singleton: when script A loads it and script B loads it again, B receives the same instance. B can call `MiniBlock:Menu` for its own windows; different titles do not affect A. If both use the same menu title, the later one destroys the earlier window. Any script calling `Destroy` clears the whole UI, which is expected for a shared singleton.
+
+The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can be parented there and falls back to PlayerGui when an anti-cheat rejects it. Init also removes stale MiniBlock windows from both parents. The persistent setting is `GuiParent = "core" | "player"`; `MiniBlock:SetGuiParent("player", false)` changes it. The setting applies on the next `Init`; to switch at runtime, call `Destroy` then `Init`, which discards existing menus.
+
 ## Limitations
 
 - Executors must provide `loadstring`; local mode needs `readfile`, web mode needs `game:HttpGet`.
@@ -366,6 +373,7 @@ Behavior, Colors, Status bar, Notifications and Diagnostics are lazily created s
 |---|---|
 | Entry | `Init`, `Destroy`, `Menu`, `Notify` |
 | Visibility | `SetVisible`, `ToggleVisible` |
+| UI parent | `SetGuiParent` |
 | Status panel | `SetFeatureStatus`, `SetStatusVisible`, `SetStatusPosition` |
 | Top capsule | `SetToggleStatus`, `GetToggleStatus`, `SetTogglePosition`, `ResetTogglePosition`, `RefreshToggleStatus`, `ToggleStatusPanel`, `CloseStatusPanel` |
 | Appearance | `SetTheme`, `RegisterTheme`, `SetAppearance`, `SetStylePreset` |

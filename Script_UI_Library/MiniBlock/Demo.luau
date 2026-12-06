@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 20261206-10.5.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 20261206-10.5.2 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local candidates = {
@@ -248,7 +248,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261206-10.5.1",
+                "MiniBlock 20261206-10.5.2",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -407,7 +407,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261206-10.5.1",
+                "MiniBlock 20261206-10.5.2",
                 MiniBlock:T("ready"),
                 true,
                 { Key = "preview" }
@@ -415,6 +415,8 @@ local showcase = MiniBlock:Menu("Showcase", {
         end,
     },
 }, { TitleKey = "showcase", Icon = "miniblock" })
+
+showcase:Toggle()
 
 local themeNames = {}
 for name in pairs(MiniBlock.Themes) do
@@ -596,6 +598,20 @@ local settings = MiniBlock:Menu("Settings", {
             appearanceSwitch("Reduced motion", "reduced_motion", "ReducedMotion"),
             appearanceSwitch("Press feedback", "hover_effects", "HoverEffects"),
             appearanceSwitch("Auto-copy errors", "auto_copy", "AutoCopyErrors", "checkbox"),
+            {
+                Name = "UI parent",
+                NameKey = "ui_parent",
+                Type = "dropdown",
+                Options = { "core", "player" },
+                Default = MiniBlock.Config.GuiParent,
+                GetValue = function()
+                    return MiniBlock.Config.GuiParent
+                end,
+                Callback = function(value)
+                    MiniBlock:SetGuiParent(value, false)
+                    notifyValue("ui_parent", value .. " · reload")
+                end,
+            },
         },
     },
     {
@@ -855,10 +871,8 @@ MiniBlock:Menu("Utilities", {
     },
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
--- Localize lazily-created submenu headers as well.
-showcase:Toggle()
 MiniBlock:Notify(
-    "MiniBlock 20261206-10.5.1",
+    "MiniBlock 20261206-10.5.2",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

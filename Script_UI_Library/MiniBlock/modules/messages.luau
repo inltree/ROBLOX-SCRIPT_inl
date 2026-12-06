@@ -93,6 +93,7 @@ return function(MiniBlock)
             en = "Position reset to top center.",
             zh = "已重置到顶部居中。",
         },
+        ui_parent = { en = "UI parent", zh = "界面父级" },
     }
     local errors = {
         ["MiniBlock-E1001"] = {

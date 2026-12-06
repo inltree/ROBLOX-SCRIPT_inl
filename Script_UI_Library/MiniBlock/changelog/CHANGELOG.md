@@ -4,11 +4,25 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [20261206-10.5.1] - 2026-12-06
+## [20261206-10.5.2] - 2026-12-06
+
+### Fixed
+
+- Collapsing a parent menu now hides its submenus and closes their open lists/details; re-expanding the parent no longer reveals stale children.
+- Checkboxes now use a Tora-style image tick that clips open from the left instead of a text glyph.
+
+### Changed
+
+- Initial menu placement is computed from the viewport and existing windows, preferring non-overlapping grid slots. The demo expands Showcase before creating the other menus so startup windows are not covered.
+- CoreGui is preferred by default, with an automatic PlayerGui fallback when ScreenGui creation is rejected. Added the `GuiParent` setting and `SetGuiParent`; init also cleans stale windows in both parents.
+- Documentation covers singleton use across scripts, CoreGui/PlayerGui and adaptive placement.
+
+
+## [20261206-10.5.2] - 2026-12-06
 
 ### Added
 
-- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261206-10.5.1`.
+- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261206-10.5.2`.
 - Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
 
 ### Changed
@@ -16,7 +30,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
 - The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
 - The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
-- Cache directory moved to `MiniBlock/cache/20261206-10.5.1/`.
+- Cache directory moved to `MiniBlock/cache/20261206-10.5.2/`.
 
 ### Fixed
 

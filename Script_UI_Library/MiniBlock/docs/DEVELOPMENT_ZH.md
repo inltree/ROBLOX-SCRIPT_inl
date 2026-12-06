@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.1
+版本：20261206-10.5.2
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.1` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.2` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.1 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.2 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.1/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.2/`。
 
 ### 本地加载
 
@@ -102,7 +102,7 @@ menu:SetPosition(24, 90)
 menu:Show(false)
 ```
 
-菜单配置支持 `TitleKey`（语言目录键）和 `Icon`（标题图标）。相同标题再次创建会销毁旧窗口；同名选项只创建第一项。
+菜单配置支持 `TitleKey`（语言目录键）和 `Icon`（标题图标）。相同标题再次创建会销毁旧窗口；同名选项只创建第一项。折叠父菜单会隐藏它已打开的子菜单，并关闭子菜单的列表与详情；再次展开父菜单时子菜单保持隐藏，需要重新点击。
 
 菜单方法：
 
@@ -122,7 +122,7 @@ menu:Show(false)
 | Type | 交互与参数 |
 |---|---|
 | toggle | 胶囊轨道与圆形滑钮；支持长按收藏、Details、Icon |
-| checkbox | 方形复选框；Default 为布尔值；不进入功能状态或快捷收藏 |
+| checkbox | 方形复选框，Tora 风格图片勾选从左侧裁开；Default 为布尔值；不进入功能状态或快捷收藏 |
 | button | 执行 Callback；只有 Details 时点击主按钮也能打开详情 |
 | submenu | 点击创建可拖动、折叠和滚动的独立子菜单；标题按 NameKey 本地化 |
 | dropdown | 点击展开列表，选择具体选项才提交 |
@@ -282,6 +282,7 @@ MiniBlock:SaveSettings()
 | ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | 顶部标识字段 |
 | ToggleTemplate / ToggleExtra | 模板 / 自定义文字 |
 | ToggleOffsetX / ToggleOffsetY | 顶部胶囊偏移 |
+| GuiParent | `core` 优先 CoreGui（默认）或 `player` 优先 PlayerGui |
 
 `SetAppearance` 会校验数值范围；非法值整批拒绝，不会部分写入。`LoadSettings` 读取 `MiniBlock/settings.json`（可用 `SetConfigPath` 更换）；`ResetSettings` 恢复默认并保留路径；`SaveSettings` 返回成功与错误。
 
@@ -317,7 +318,7 @@ MiniBlock:Destroy()
 
 状态面板按首次启用顺序排列，支持四角位置；同名功能只要任一来源仍启用就保留。隐藏保留控件状态，`Destroy` 清理 GUI、Scope、延迟任务、事件和快捷键。
 
-主界面使用 Frame + UIScale，按屏幕宽高和请求尺寸计算有效缩放；横竖屏、摄像机或外观变化后重新布局并限制位置。菜单、详情、状态面板和快捷面板的溢出内容使用滚动区。
+主界面使用 Frame + UIScale，按屏幕宽高和请求尺寸计算有效缩放；横竖屏、摄像机或外观变化后重新布局并限制位置。新菜单的初始位置由视口尺寸、菜单宽度和现有窗口矩形计算，优先选择不重叠的网格槽位；已保存的位置仍然优先。菜单、详情、状态面板和快捷面板的溢出内容使用滚动区。
 
 ## 文本滚动与语言
 
@@ -336,7 +337,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.1
+Version: 20261206-10.5.2
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -357,6 +358,12 @@ Demo 由三个顶层菜单组成，深层选项收进子菜单：
 
 Settings 的 Behavior、Colors、Status bar 和 Utilities 的 Notifications、Diagnostics 都是按需创建的子菜单。启动只展开 Showcase，避免一次铺满屏幕。
 
+## 多脚本与界面父级
+
+MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同一个实例。B 可以继续 `MiniBlock:Menu` 创建自己的菜单；只要标题不同，就不会影响 A 的窗口。若两个脚本使用相同菜单标题，后创建者会销毁先前的同名窗口；任一脚本调用 `Destroy` 会清理整个界面，这是共享单例的预期行为。
+
+默认优先把界面放在 CoreGui；初始化时会探测能否创建 ScreenGui，被反作弊拒绝时自动回退 PlayerGui。初始化还会清理两个父级下遗留的旧 MiniBlock 窗口。设置持久化字段为 `GuiParent = "core" | "player"`，也可调用 `MiniBlock:SetGuiParent("player", false)`；该设置在下一次 `Init` 时生效，运行时切换可先 `Destroy` 再 `Init`，但会丢失现有菜单。
+
 ## 兼容与限制
 
 - 需要执行器支持 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。
@@ -371,6 +378,7 @@ Settings 的 Behavior、Colors、Status bar 和 Utilities 的 Notifications、Di
 |---|---|
 | 入口 | `Init`、`Destroy`、`Menu`、`Notify` |
 | 可见性 | `SetVisible`、`ToggleVisible` |
+| 界面父级 | `SetGuiParent` |
 | 状态面板 | `SetFeatureStatus`、`SetStatusVisible`、`SetStatusPosition` |
 | 顶部胶囊 | `SetToggleStatus`、`GetToggleStatus`、`SetTogglePosition`、`ResetTogglePosition`、`RefreshToggleStatus`、`ToggleStatusPanel`、`CloseStatusPanel` |
 | 主题外观 | `SetTheme`、`RegisterTheme`、`SetAppearance`、`SetStylePreset` |
