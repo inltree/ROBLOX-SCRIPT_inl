@@ -153,20 +153,24 @@ return function(MiniBlock)
         local item = catalog[key] or errors[key]
         return item and (item[language()] or item.en) or tostring(key)
     end
-    function MiniBlock:BindText(object, key, property)
+    function MiniBlock:BindText(object, key, property, icon)
         if not object then
             return
         end
         property = property or "Text"
         self._localizedObjects[object] = self._localizedObjects[object] or {}
-        self._localizedObjects[object][property] = key
-        object[property] = self:T(key)
+        self._localizedObjects[object][property] = { key = key, icon = icon }
+        object[property] = self:IconText(icon, self:T(key))
     end
     function MiniBlock:_RefreshLanguage()
         for object, bindings in pairs(self._localizedObjects) do
             if object.Parent then
-                for property, key in pairs(bindings) do
-                    object[property] = self:T(key)
+                for property, binding in pairs(bindings) do
+                    if type(binding) == "table" then
+                        object[property] = self:IconText(binding.icon, self:T(binding.key))
+                    else
+                        object[property] = self:T(binding)
+                    end
                 end
             else
                 self._localizedObjects[object] = nil

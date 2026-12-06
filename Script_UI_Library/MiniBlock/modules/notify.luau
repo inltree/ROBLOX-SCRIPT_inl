@@ -261,7 +261,8 @@ return function(MiniBlock)
         if record then
             record.options, record.enabled, record.messageKey =
                 overrides, enabled, options.MessageKey
-            record.title.Text = tostring(title or translate("notice", "Notice"))
+            record.title.Text =
+                self:IconText(options.Icon, tostring(title or translate("notice", "Notice")))
             record.body.Text = tostring(message or ""):gsub("[\r\n]+", " ")
             -- A renewed keyed notice is newest for both capacity and stack ordering.
             for index, candidate in ipairs(records) do
@@ -291,7 +292,10 @@ return function(MiniBlock)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextWrapped = false,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = tostring(title or translate("notice", "Notice")),
+                Text = self:IconText(
+                    options.Icon,
+                    tostring(title or translate("notice", "Notice"))
+                ),
                 Parent = card,
             })
             local body = Utilities.create("TextLabel", {

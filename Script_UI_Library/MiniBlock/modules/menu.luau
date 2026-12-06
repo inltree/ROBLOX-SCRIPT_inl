@@ -931,7 +931,10 @@ return function(MiniBlock)
     local function paintToggle(control, face, animate)
         face = face or control.face
         local active, theme = control.value == true, MiniBlock.Theme
-        local title = control.option.NameKey and MiniBlock:T(control.option.NameKey) or control.name
+        local title = Utilities.IconText(
+            control.option.Icon,
+            control.option.NameKey and MiniBlock:T(control.option.NameKey) or control.name
+        )
         local row = face and face.row or control.row
         row.BackgroundColor3 = theme.bgSoft
         row.TextColor3 = theme.text
@@ -1420,7 +1423,10 @@ return function(MiniBlock)
             control.inputLabel = Utilities.create("TextLabel", {
                 Name = "InputCaption_" .. index,
                 BackgroundTransparency = 1,
-                Text = option.NameKey and MiniBlock:T(option.NameKey) or name,
+                Text = Utilities.IconText(
+                    option.Icon,
+                    option.NameKey and MiniBlock:T(option.NameKey) or name
+                ),
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Font = MiniBlock.Theme.fontSoft,
@@ -1430,7 +1436,7 @@ return function(MiniBlock)
             })
             Utilities.theme(control.inputLabel, "subtext")
             if option.NameKey then
-                MiniBlock:BindText(control.inputLabel, option.NameKey)
+                MiniBlock:BindText(control.inputLabel, option.NameKey, "Text", option.Icon)
             end
             Utilities.marquee(control.inputLabel, scope)
         end
@@ -1445,7 +1451,10 @@ return function(MiniBlock)
         end
         control.choices = type(option.Options) == "table" and option.Options or {}
         local function paintValue()
-            local title = option.NameKey and MiniBlock:T(option.NameKey) or name
+            local title = Utilities.IconText(
+                option.Icon,
+                option.NameKey and MiniBlock:T(option.NameKey) or name
+            )
             if optionType == "dropdown" then
                 row.Text = title
                     .. "  ·  "
@@ -1764,7 +1773,12 @@ return function(MiniBlock)
                         child = MiniBlock:Menu(
                             name,
                             type(option.Options) == "table" and option.Options or {},
-                            { anchor = row, parentMenu = menu }
+                            {
+                                anchor = row,
+                                parentMenu = menu,
+                                TitleKey = option.NameKey,
+                                Icon = option.Icon,
+                            }
                         )
                         if child then
                             menu.children[name] = child
@@ -1883,7 +1897,10 @@ return function(MiniBlock)
             MiniBlock.Theme.bg, MiniBlock.Theme.stroke
         menu.header.BackgroundColor3 = MiniBlock.Theme.panel
         menu.header.BackgroundTransparency = 1
-        menu.header.Text = menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey) or menu.title
+        menu.header.Text = Utilities.IconText(
+            menu.config.Icon,
+            menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey) or menu.title
+        )
         menu.header.TextSize = MiniBlock.Config.TextSize + 1
         menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2)
         menu.headerPadding.PaddingRight = UDim.new(0, padding + 24)
@@ -1927,9 +1944,11 @@ return function(MiniBlock)
                 elseif control.option.Type == "color" or control.option.Type == "dropdown" then
                     control.paintValue()
                 elseif control.option.Type ~= "input" then
-                    control.row.Text = control.option.NameKey
-                            and MiniBlock:T(control.option.NameKey)
-                        or control.name
+                    control.row.Text = Utilities.IconText(
+                        control.option.Icon,
+                        control.option.NameKey and MiniBlock:T(control.option.NameKey)
+                            or control.name
+                    )
                 end
             end
             if control and control.detailButton and control.detailButton.Parent then
@@ -2009,7 +2028,7 @@ return function(MiniBlock)
             Font = MiniBlock.Theme.font,
             TextSize = math.clamp(rowHeight * 0.42, 11, 15),
             TextColor3 = MiniBlock.Theme.text,
-            Text = menuTitle,
+            Text = Utilities.IconText(config.Icon, menuTitle),
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = frame,
         })

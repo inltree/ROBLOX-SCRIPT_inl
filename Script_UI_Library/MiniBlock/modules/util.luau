@@ -8,6 +8,140 @@ return function(MiniBlock)
     local feedbackBindings = setmetatable({}, { __mode = "k" })
     local Utilities = {}
 
+    -- WindUI-style icon names, adapted to dependency-free text glyphs so a script
+    -- never needs an image asset or a sprite sheet to show an icon.
+    local builtinIcons = {
+        home = "⌂",
+        settings = "⚙",
+        gear = "⚙",
+        user = "☺",
+        users = "☺",
+        search = "⌕",
+        bell = "🔔",
+        star = "★",
+        heart = "♥",
+        shield = "⛨",
+        map = "🗺",
+        clock = "◷",
+        warning = "⚠",
+        alert = "⚠",
+        check = "✓",
+        x = "✕",
+        close = "✕",
+        info = "ℹ",
+        download = "↓",
+        upload = "↑",
+        play = "▶",
+        pause = "❚❚",
+        trash = "⌫",
+        edit = "✎",
+        lock = "🔒",
+        unlock = "🔓",
+        refresh = "↻",
+        link = "🔗",
+        code = "〈〉",
+        terminal = "▣",
+        palette = "◈",
+        color = "◈",
+        sliders = "☰",
+        toggle = "⏻",
+        list = "☰",
+        grid = "▦",
+        folder = "▸",
+        file = "▤",
+        mail = "✉",
+        calendar = "▦",
+        camera = "◎",
+        image = "▧",
+        music = "♪",
+        volume = "🔊",
+        wifi = "≋",
+        server = "▥",
+        database = "▤",
+        globe = "◍",
+        gamepad = "▣",
+        wrench = "⚒",
+        eye = "◉",
+        ["eye-off"] = "◌",
+        plus = "+",
+        minus = "−",
+        ["chevron-right"] = "›",
+        ["arrow-right"] = "→",
+        zap = "⚡",
+        sparkles = "✦",
+        rocket = "▲",
+        fire = "▲",
+        bug = "⌬",
+        key = "⚿",
+        tag = "▸",
+        filter = "≡",
+        sort = "↕",
+        copy = "⧉",
+        save = "▣",
+        power = "⏻",
+        logout = "⇥",
+        login = "⇤",
+        moon = "◒",
+        sun = "◐",
+        bookmark = "▮",
+        flag = "⚑",
+        help = "?",
+        question = "?",
+        activity = "∿",
+        hash = "#",
+        at = "@",
+        percent = "%",
+        dollar = "$",
+        ["mail-open"] = "✉",
+    }
+    local customIcons = {}
+
+    function Utilities.RegisterIcon(name, glyph)
+        if type(name) ~= "string" or name == "" then
+            return false
+        end
+        glyph = type(glyph) == "string" and glyph or nil
+        if not glyph or glyph == "" then
+            return false
+        end
+        customIcons[name] = glyph
+        local suffix = name:match("^[%w_]+:(.+)$")
+        if suffix then
+            customIcons[suffix] = glyph
+        end
+        return true
+    end
+
+    function Utilities.GetIcon(name)
+        if type(name) ~= "string" or name == "" then
+            return nil
+        end
+        local suffix = name:match("^[%w_]+:(.+)$")
+        return customIcons[name]
+            or (suffix and customIcons[suffix])
+            or builtinIcons[name]
+            or (suffix and builtinIcons[suffix])
+            or nil
+    end
+
+    function Utilities.IconText(name, text)
+        text = tostring(text or "")
+        if type(name) ~= "string" or name == "" then
+            return text
+        end
+        local glyph = Utilities.GetIcon(name)
+        if not glyph then
+            -- A short literal that is not a plain word is already a glyph.
+            if #name <= 4 and not name:match("^[%a][%w_-]*$") then
+                glyph = name
+            end
+        end
+        if not glyph then
+            return text
+        end
+        return glyph .. "  " .. text
+    end
+
     local function report(label, err, code)
         if MiniBlock.ReportError then
             MiniBlock:ReportError(code or "MiniBlock-E2002", label, err)
@@ -734,4 +868,13 @@ return function(MiniBlock)
 
     MiniBlock.Utilities = Utilities
     MiniBlock.U = Utilities -- Compatibility for scripts using the previous utility alias.
+    function MiniBlock:RegisterIcon(name, glyph)
+        return Utilities.RegisterIcon(name, glyph)
+    end
+    function MiniBlock:GetIcon(name)
+        return Utilities.GetIcon(name)
+    end
+    function MiniBlock:IconText(name, text)
+        return Utilities.IconText(name, text)
+    end
 end

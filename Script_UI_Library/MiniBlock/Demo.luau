@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 3.10.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 3.10.2 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local candidates = {
@@ -155,6 +155,11 @@ local translations = {
     destroy_interface = { en = "Destroy MiniBlock", zh = "销毁 MiniBlock 界面" },
     corners_group = { en = "Window and control corners", zh = "窗口与按钮圆角" },
     status_bar = { en = "Top status bar", zh = "顶部状态栏" },
+    showcase = { en = "Showcase", zh = "组件展示" },
+    layout = { en = "Layout", zh = "布局与尺寸" },
+    surface = { en = "Surface", zh = "表面效果" },
+    behavior = { en = "Behavior", zh = "行为开关" },
+    notifications = { en = "Notifications", zh = "通知测试" },
 }
 for key, value in pairs(translations) do
     MiniBlock.Messages[key] = value
@@ -171,6 +176,9 @@ MiniBlock:RegisterTheme("Mint", {
     subtext = Color3.fromRGB(170, 192, 188),
     danger = Color3.fromRGB(230, 100, 105),
 })
+
+-- WindUI-style icons are text glyphs here, so no image assets are required.
+MiniBlock:RegisterIcon("miniblock", "▰")
 
 local function notifyValue(key, value)
     MiniBlock:Notify(MiniBlock:T(key), tostring(value), true, { Key = "demo-" .. key })
@@ -230,14 +238,16 @@ local function saveSettings()
 end
 
 local corners = { "top-left", "top-right", "bottom-left", "bottom-right" }
-local features = MiniBlock:Menu("Features", {
+
+-- One showcase menu keeps the control examples easy to scan.
+local showcase = MiniBlock:Menu("Showcase", {
     {
         Name = "Instructions",
         NameKey = "gallery_help",
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 3.10.1",
+                "MiniBlock 3.10.2",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -247,6 +257,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Sample feature",
         NameKey = "sample_feature",
+        Icon = "lucide:zap",
         Type = "toggle",
         Default = false,
         Details = {
@@ -269,6 +280,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Checkbox",
         NameKey = "checkbox_sample",
+        Icon = "lucide:check",
         Type = "checkbox",
         Default = false,
         Callback = function(checked)
@@ -278,6 +290,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Mode",
         NameKey = "mode_sample",
+        Icon = "lucide:list",
         Type = "dropdown",
         Options = { "Light", "Standard", "Detailed" },
         Default = "Standard",
@@ -288,6 +301,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Color",
         NameKey = "color_sample",
+        Icon = "lucide:palette",
         Type = "color",
         Default = MiniBlock.Theme.accent,
         Options = {
@@ -311,6 +325,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Note",
         NameKey = "note",
+        Icon = "lucide:edit",
         Type = "input",
         PlaceholderKey = "input_hint",
         Callback = function(value)
@@ -320,6 +335,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Slider gallery",
         NameKey = "slider_gallery",
+        Icon = "lucide:sliders",
         Type = "button",
         Details = {
             {
@@ -363,6 +379,7 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Nested",
         NameKey = "nested_sample",
+        Icon = "lucide:folder",
         Type = "submenu",
         Options = {
             { Name = "Nested switch", NameKey = "second_feature", Type = "toggle", Default = true },
@@ -385,255 +402,19 @@ local features = MiniBlock:Menu("Features", {
     {
         Name = "Test notification",
         NameKey = "test_notice",
+        Icon = "lucide:bell",
         Type = "button",
         Callback = function()
-            MiniBlock:Notify("MiniBlock 3.10.1", MiniBlock:T("ready"), true, { Key = "preview" })
+            MiniBlock:Notify("MiniBlock 3.10.2", MiniBlock:T("ready"), true, { Key = "preview" })
         end,
     },
-}, { TitleKey = "features" })
+}, { TitleKey = "showcase", Icon = "miniblock" })
 
 local themeNames = {}
 for name in pairs(MiniBlock.Themes) do
     themeNames[#themeNames + 1] = name
 end
 table.sort(themeNames)
-
-MiniBlock:Menu("Settings", {
-    {
-        Name = "Language",
-        NameKey = "language",
-        Type = "dropdown",
-        Options = { "en", "zh" },
-        Default = MiniBlock.Config.Language,
-        GetValue = function()
-            return MiniBlock.Config.Language
-        end,
-        Callback = function(value)
-            MiniBlock:SetLanguage(value, false)
-        end,
-    },
-    {
-        Name = "Theme",
-        NameKey = "theme",
-        Type = "dropdown",
-        Options = themeNames,
-        Default = MiniBlock.Config.Theme,
-        GetValue = function()
-            return MiniBlock.Config.Theme
-        end,
-        Callback = function(value)
-            MiniBlock:SetTheme(value, false)
-        end,
-    },
-    {
-        Name = "Appearance",
-        NameKey = "appearance",
-        Type = "button",
-        Callback = function()
-            local appearance = MiniBlock.menus.Appearance
-            if appearance then
-                appearance:Show(true)
-                if not appearance.expanded then
-                    appearance:Toggle()
-                end
-            end
-        end,
-    },
-    appearanceSwitch("Status panel", "hud", "ShowStatus"),
-    {
-        Name = "Status position",
-        NameKey = "hud_position",
-        Type = "dropdown",
-        Options = corners,
-        Default = MiniBlock.Config.StatusPosition,
-        GetValue = function()
-            return MiniBlock.Config.StatusPosition
-        end,
-        Callback = function(value)
-            MiniBlock:SetStatusPosition(value, false)
-        end,
-    },
-    appearanceSwitch("Show notifications", "show_notifications", "ShowNotifications"),
-    {
-        Name = "Popup position",
-        NameKey = "popup_position",
-        Type = "dropdown",
-        Options = corners,
-        Default = MiniBlock.Config.NotificationPosition,
-        GetValue = function()
-            return MiniBlock.Config.NotificationPosition
-        end,
-        Callback = function(value)
-            MiniBlock:SetNotificationLayout({ Position = value }, false)
-            notifyValue("popup_position", value)
-        end,
-    },
-    {
-        Name = "Popup size",
-        NameKey = "popup_size",
-        Type = "button",
-        Details = {
-            appearanceSlider("Width", "popup_width", "NotificationWidth", 120, 640, 1),
-            appearanceSlider("Height", "popup_height", "NotificationHeight", 52, 320, 1),
-            appearanceSlider("Duration", "popup_duration", "NotificationDuration", 0.5, 60, 0.5),
-        },
-    },
-    appearanceSwitch("Auto-copy errors", "auto_copy", "AutoCopyErrors", "checkbox"),
-    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
-    {
-        Name = "Reload",
-        NameKey = "load_settings",
-        Type = "button",
-        Callback = function()
-            MiniBlock:LoadSettings()
-            notifyValue("settings", MiniBlock:T("settings_loaded"))
-        end,
-    },
-    {
-        Name = "Defaults",
-        NameKey = "reset_settings",
-        Type = "button",
-        Callback = function()
-            MiniBlock:ResetSettings(false)
-            notifyValue("settings", MiniBlock:T("defaults_preview"))
-        end,
-    },
-}, { TitleKey = "settings" })
-
--- The top-center visibility bar can also report live session information.
-local function statusSwitch(name, key, apiKey)
-    return {
-        Name = name,
-        NameKey = key,
-        Type = "toggle",
-        GetValue = function()
-            return MiniBlock:GetToggleStatus()[apiKey] == true
-        end,
-        Callback = function(value)
-            MiniBlock:SetToggleStatus({ [apiKey] = value }, false)
-        end,
-    }
-end
-MiniBlock:Menu("Status bar", {
-    statusSwitch("Local time", "toggle_time", "Time"),
-    statusSwitch("Runtime", "toggle_uptime", "Uptime"),
-    statusSwitch("Console errors", "toggle_errors", "Errors"),
-    statusSwitch("Job ID", "toggle_job", "Job"),
-    statusSwitch("Place ID", "toggle_place", "Place"),
-    statusSwitch("Players", "toggle_players", "Players"),
-    {
-        Name = "Template",
-        NameKey = "toggle_template",
-        Type = "input",
-        PlaceholderKey = "toggle_template_hint",
-        GetValue = function()
-            return MiniBlock:GetToggleStatus().Template
-        end,
-        Callback = function(value)
-            MiniBlock:SetToggleStatus({ Template = value }, false)
-        end,
-    },
-    {
-        Name = "Custom text",
-        NameKey = "toggle_extra",
-        Type = "input",
-        GetValue = function()
-            return MiniBlock:GetToggleStatus().Extra
-        end,
-        Callback = function(value)
-            MiniBlock:SetToggleStatus({ Extra = value }, false)
-        end,
-    },
-    {
-        Name = "Status settings",
-        NameKey = "toggle_options",
-        Type = "button",
-        Callback = function()
-            MiniBlock:ToggleStatusPanel()
-        end,
-    },
-    {
-        Name = "Reset position",
-        NameKey = "toggle_reset_position",
-        Type = "button",
-        Callback = function()
-            MiniBlock:ResetTogglePosition(false)
-            notifyValue("toggle_panel", MiniBlock:T("toggle_reset_done"))
-        end,
-    },
-    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
-}, { TitleKey = "status_bar" })
-
-MiniBlock:Menu("Appearance", {
-    {
-        Name = "Style preset",
-        NameKey = "style_preset",
-        Type = "dropdown",
-        Options = { "Custom", "Soft", "Compact", "Square" },
-        Default = "Custom",
-        Callback = function(value)
-            if value ~= "Custom" then
-                MiniBlock:SetStylePreset(value, false)
-            end
-        end,
-    },
-    {
-        Name = "Display",
-        NameKey = "display",
-        Type = "button",
-        Details = {
-            appearanceSlider("Scale", "scale", "UIScale", 65, 150, 1, 100),
-            appearanceSlider("Width", "window_width", "WindowWidth", 120, 280, 1),
-            appearanceSlider("Height", "window_height", "WindowMaxHeight", 180, 640, 1),
-        },
-    },
-    {
-        Name = "Corners",
-        NameKey = "corners_group",
-        Type = "button",
-        Details = {
-            appearanceSlider("Window radius", "corner_radius", "CornerRadius", 0, 24, 1),
-            appearanceSlider("Control radius", "control_radius", "ControlRadius", 0, 20, 1),
-        },
-    },
-    {
-        Name = "Spacing",
-        NameKey = "item_spacing",
-        Type = "button",
-        Details = {
-            appearanceSlider("Button height", "row_height", "ItemHeight", 24, 48, 1),
-            appearanceSlider("Button gap", "item_spacing", "ItemSpacing", 2, 14, 1),
-            appearanceSlider("Padding", "window_padding", "WindowPadding", 4, 16, 1),
-            appearanceSlider("Header height", "header_height", "HeaderHeight", 28, 56, 1),
-            appearanceSlider("Text size", "text_size", "TextSize", 10, 18, 1),
-        },
-    },
-    {
-        Name = "Surface",
-        NameKey = "opacity",
-        Type = "button",
-        Details = {
-            appearanceSlider("Transparency", "opacity", "Opacity", 0, 0.6, 0.01),
-            appearanceSlider("Outline width", "stroke_width", "StrokeThickness", 0, 3, 0.1),
-            appearanceSlider("Text scrolling", "marquee_speed", "MarqueeSpeed", 10, 80, 1),
-        },
-    },
-    appearanceSwitch("Outline", "use_stroke", "UseStroke"),
-    appearanceSwitch("Reduced motion", "reduced_motion", "ReducedMotion"),
-    appearanceSwitch("Press feedback", "hover_effects", "HoverEffects"),
-    {
-        Name = "Shortcut layout",
-        NameKey = "shortcut_layout",
-        Type = "button",
-        Details = {
-            appearanceSlider("Columns", "shortcut_columns", "ShortcutColumns", 1, 4, 1),
-            appearanceSlider("Panel width", "shortcut_width", "ShortcutWidth", 160, 560, 1),
-            appearanceSlider("Maximum height", "shortcut_height", "ShortcutMaxHeight", 100, 640, 1),
-        },
-    },
-    appearanceSwitch("Fold shortcuts", "shortcut_fold", "ShortcutCollapsed"),
-    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
-}, { TitleKey = "appearance" })
 
 -- Every theme color can be changed without editing the library source.
 local colorFields = {
@@ -647,7 +428,6 @@ local colorFields = {
     { "subtext", "secondary_text_color" },
     { "danger", "danger_color" },
 }
-local colorOptions = {}
 local function colorHex(color)
     return string.format(
         "%02X%02X%02X",
@@ -656,6 +436,7 @@ local function colorHex(color)
         math.floor(color.B * 255 + 0.5)
     )
 end
+local colorOptions = {}
 for _, entry in ipairs(colorFields) do
     local field, key = entry[1], entry[2]
     colorOptions[#colorOptions + 1] = {
@@ -698,50 +479,229 @@ for _, entry in ipairs(colorFields) do
         end,
     }
 end
-colorOptions[#colorOptions + 1] =
-    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings }
-MiniBlock:Menu("Theme colors", colorOptions, { TitleKey = "theme_colors" })
 
--- A separate source proves that shortcuts aggregate across independent menus.
-local utilities
-utilities = MiniBlock:Menu("Utilities", {
-    {
-        Name = "Another feature",
-        NameKey = "second_feature",
+-- The top-center visibility bar can also report live session information.
+local function statusSwitch(name, key, apiKey)
+    return {
+        Name = name,
+        NameKey = key,
         Type = "toggle",
-        Default = false,
+        GetValue = function()
+            return MiniBlock:GetToggleStatus()[apiKey] == true
+        end,
         Callback = function(value)
-            print("[MiniBlock Demo] another feature:", value)
+            MiniBlock:SetToggleStatus({ [apiKey] = value }, false)
+        end,
+    }
+end
+
+-- Settings groups deep options into submenus so the top level stays short.
+local settings = MiniBlock:Menu("Settings", {
+    {
+        Name = "Language",
+        NameKey = "language",
+        Icon = "lucide:globe",
+        Type = "dropdown",
+        Options = { "en", "zh" },
+        Default = MiniBlock.Config.Language,
+        GetValue = function()
+            return MiniBlock.Config.Language
+        end,
+        Callback = function(value)
+            MiniBlock:SetLanguage(value, false)
         end,
     },
     {
-        Name = "Set switch",
-        NameKey = "programmatic_toggle",
-        Type = "button",
-        Callback = function()
-            features:Set("Sample feature", not features:Get("Sample feature"))
+        Name = "Theme",
+        NameKey = "theme",
+        Icon = "lucide:moon",
+        Type = "dropdown",
+        Options = themeNames,
+        Default = MiniBlock.Config.Theme,
+        GetValue = function()
+            return MiniBlock.Config.Theme
+        end,
+        Callback = function(value)
+            MiniBlock:SetTheme(value, false)
         end,
     },
+    {
+        Name = "Style preset",
+        NameKey = "style_preset",
+        Icon = "lucide:sparkles",
+        Type = "dropdown",
+        Options = { "Custom", "Soft", "Compact", "Square" },
+        Default = "Custom",
+        Callback = function(value)
+            if value ~= "Custom" then
+                MiniBlock:SetStylePreset(value, false)
+            end
+        end,
+    },
+    {
+        Name = "Layout",
+        NameKey = "layout",
+        Icon = "lucide:grid",
+        Type = "button",
+        Details = {
+            appearanceSlider("Scale", "scale", "UIScale", 65, 150, 1, 100),
+            appearanceSlider("Width", "window_width", "WindowWidth", 120, 280, 1),
+            appearanceSlider("Height", "window_height", "WindowMaxHeight", 180, 640, 1),
+            appearanceSlider("Window radius", "corner_radius", "CornerRadius", 0, 24, 1),
+            appearanceSlider("Control radius", "control_radius", "ControlRadius", 0, 20, 1),
+            appearanceSlider("Button height", "row_height", "ItemHeight", 24, 48, 1),
+            appearanceSlider("Button gap", "item_spacing", "ItemSpacing", 2, 14, 1),
+            appearanceSlider("Padding", "window_padding", "WindowPadding", 4, 16, 1),
+            appearanceSlider("Header height", "header_height", "HeaderHeight", 28, 56, 1),
+            appearanceSlider("Text size", "text_size", "TextSize", 10, 18, 1),
+        },
+    },
+    {
+        Name = "Surface",
+        NameKey = "surface",
+        Icon = "lucide:eye",
+        Type = "button",
+        Details = {
+            appearanceSlider("Transparency", "opacity", "Opacity", 0, 0.6, 0.01),
+            appearanceSlider("Outline width", "stroke_width", "StrokeThickness", 0, 3, 0.1),
+            appearanceSlider("Text scrolling", "marquee_speed", "MarqueeSpeed", 10, 80, 1),
+        },
+    },
+    {
+        Name = "Shortcut layout",
+        NameKey = "shortcut_layout",
+        Icon = "lucide:sliders",
+        Type = "button",
+        Details = {
+            appearanceSlider("Columns", "shortcut_columns", "ShortcutColumns", 1, 4, 1),
+            appearanceSlider("Panel width", "shortcut_width", "ShortcutWidth", 160, 560, 1),
+            appearanceSlider("Maximum height", "shortcut_height", "ShortcutMaxHeight", 100, 640, 1),
+        },
+    },
+    {
+        Name = "Behavior",
+        NameKey = "behavior",
+        Icon = "lucide:toggle",
+        Type = "submenu",
+        Options = {
+            appearanceSwitch("Status panel", "hud", "ShowStatus"),
+            appearanceSwitch("Show notifications", "show_notifications", "ShowNotifications"),
+            appearanceSwitch("Outline", "use_stroke", "UseStroke"),
+            appearanceSwitch("Reduced motion", "reduced_motion", "ReducedMotion"),
+            appearanceSwitch("Press feedback", "hover_effects", "HoverEffects"),
+            appearanceSwitch("Auto-copy errors", "auto_copy", "AutoCopyErrors", "checkbox"),
+        },
+    },
+    {
+        Name = "Colors",
+        NameKey = "theme_colors",
+        Icon = "lucide:palette",
+        Type = "submenu",
+        Options = colorOptions,
+    },
+    {
+        Name = "Status bar",
+        NameKey = "toggle_panel",
+        Icon = "lucide:activity",
+        Type = "submenu",
+        Options = {
+            statusSwitch("Local time", "toggle_time", "Time"),
+            statusSwitch("Runtime", "toggle_uptime", "Uptime"),
+            statusSwitch("Console errors", "toggle_errors", "Errors"),
+            statusSwitch("Job ID", "toggle_job", "Job"),
+            statusSwitch("Place ID", "toggle_place", "Place"),
+            statusSwitch("Players", "toggle_players", "Players"),
+            {
+                Name = "Template",
+                NameKey = "toggle_template",
+                Type = "input",
+                PlaceholderKey = "toggle_template_hint",
+                GetValue = function()
+                    return MiniBlock:GetToggleStatus().Template
+                end,
+                Callback = function(value)
+                    MiniBlock:SetToggleStatus({ Template = value }, false)
+                end,
+            },
+            {
+                Name = "Custom text",
+                NameKey = "toggle_extra",
+                Type = "input",
+                GetValue = function()
+                    return MiniBlock:GetToggleStatus().Extra
+                end,
+                Callback = function(value)
+                    MiniBlock:SetToggleStatus({ Extra = value }, false)
+                end,
+            },
+            {
+                Name = "Status settings",
+                NameKey = "toggle_options",
+                Type = "button",
+                Callback = function()
+                    MiniBlock:ToggleStatusPanel()
+                end,
+            },
+            {
+                Name = "Reset position",
+                NameKey = "toggle_reset_position",
+                Type = "button",
+                Callback = function()
+                    MiniBlock:ResetTogglePosition(false)
+                    notifyValue("toggle_panel", MiniBlock:T("toggle_reset_done"))
+                end,
+            },
+        },
+    },
+    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
+}, { TitleKey = "settings", Icon = "lucide:settings" })
+
+local notificationSequence = 0
+
+-- Utilities keeps shortcuts, notifications and diagnostics out of the gallery.
+MiniBlock:Menu("Utilities", {
     {
         Name = "Pin examples",
         NameKey = "pin_examples",
+        Icon = "lucide:star",
         Type = "button",
         Callback = function()
-            features:Pin("Sample feature")
-            utilities:Pin("Another feature")
+            showcase:Pin("Sample feature")
         end,
     },
     {
         Name = "Clear shortcuts",
         NameKey = "clear_shortcuts",
+        Icon = "lucide:trash",
         Type = "button",
         Callback = function()
             MiniBlock:ClearShortcuts()
         end,
     },
     {
+        Name = "Reload",
+        NameKey = "load_settings",
+        Icon = "lucide:refresh",
+        Type = "button",
+        Callback = function()
+            MiniBlock:LoadSettings()
+            notifyValue("settings", MiniBlock:T("settings_loaded"))
+        end,
+    },
+    {
+        Name = "Defaults",
+        NameKey = "reset_settings",
+        Icon = "lucide:refresh",
+        Type = "button",
+        Callback = function()
+            MiniBlock:ResetSettings(false)
+            notifyValue("settings", MiniBlock:T("defaults_preview"))
+        end,
+    },
+    {
         Name = "Temporary window",
         NameKey = "temporary_window",
+        Icon = "lucide:file",
         Type = "button",
         Callback = function()
             local temporary
@@ -762,6 +722,7 @@ utilities = MiniBlock:Menu("Utilities", {
     {
         Name = "Hide temporarily",
         NameKey = "temporary_visibility",
+        Icon = "lucide:eye-off",
         Type = "button",
         Callback = function()
             MiniBlock:SetVisible(false)
@@ -771,6 +732,114 @@ utilities = MiniBlock:Menu("Utilities", {
         end,
     },
     {
+        Name = "Notifications",
+        NameKey = "notifications",
+        Icon = "lucide:bell",
+        Type = "submenu",
+        Options = {
+            {
+                Name = "Four corners",
+                NameKey = "notification_corners",
+                Type = "button",
+                Callback = function()
+                    for _, position in ipairs(corners) do
+                        MiniBlock:Notify(
+                            "MiniBlock · " .. position,
+                            MiniBlock:T("test_notice"),
+                            true,
+                            {
+                                Position = position,
+                                Width = 160,
+                                Height = 64,
+                                Duration = 6,
+                                Key = "corner-" .. position,
+                            }
+                        )
+                    end
+                end,
+            },
+            {
+                Name = "Keyed update",
+                NameKey = "notification_update",
+                Type = "button",
+                Callback = function()
+                    notificationSequence = notificationSequence + 1
+                    MiniBlock:Notify(
+                        "MiniBlock",
+                        tostring(notificationSequence),
+                        true,
+                        { Key = "update-preview" }
+                    )
+                end,
+            },
+            {
+                Name = "Capacity",
+                NameKey = "notification_capacity",
+                Type = "button",
+                Callback = function()
+                    for index = 1, 8 do
+                        MiniBlock:Notify("MiniBlock " .. index, MiniBlock:T("test_notice"), true)
+                    end
+                end,
+            },
+            {
+                Name = "Long text",
+                NameKey = "long_text",
+                Type = "button",
+                Callback = function()
+                    MiniBlock:Notify(
+                        MiniBlock:T("long_text"),
+                        MiniBlock:T("long_text_content"),
+                        true,
+                        { Key = "long-text", Duration = 12 }
+                    )
+                end,
+            },
+        },
+    },
+    {
+        Name = "Diagnostics",
+        NameKey = "diagnostics",
+        Icon = "lucide:bug",
+        Type = "submenu",
+        Options = {
+            {
+                Name = "Generate diagnostic",
+                NameKey = "diagnostic_error",
+                Type = "button",
+                Callback = function()
+                    MiniBlock:ReportError(
+                        "MiniBlock-E9001",
+                        "Demo.manualDiagnostic",
+                        "User-requested diagnostic example; not an unexpected failure."
+                    )
+                end,
+            },
+            {
+                Name = "Error history",
+                NameKey = "error_history",
+                Type = "button",
+                Callback = function()
+                    notifyValue("error_history", #MiniBlock:GetErrors())
+                end,
+            },
+            {
+                Name = "Copy last error",
+                NameKey = "copy_error",
+                Type = "button",
+                Callback = function()
+                    local copied, message = MiniBlock:CopyError()
+                    MiniBlock:Notify(
+                        MiniBlock:T("copy_error"),
+                        message,
+                        copied,
+                        { Key = "copy-result" }
+                    )
+                end,
+            },
+        },
+    },
+    {
         Name = "Destroy interface",
         NameKey = "destroy_interface",
         Type = "button",
@@ -778,97 +847,12 @@ utilities = MiniBlock:Menu("Utilities", {
             MiniBlock:Destroy()
         end,
     },
-}, { TitleKey = "utilities" })
+}, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
-local notificationSequence = 0
-MiniBlock:Menu("Diagnostics", {
-    {
-        Name = "Four corners",
-        NameKey = "notification_corners",
-        Type = "button",
-        Callback = function()
-            for _, position in ipairs(corners) do
-                MiniBlock:Notify("MiniBlock · " .. position, MiniBlock:T("test_notice"), true, {
-                    Position = position,
-                    Width = 160,
-                    Height = 64,
-                    Duration = 6,
-                    Key = "corner-" .. position,
-                })
-            end
-        end,
-    },
-    {
-        Name = "Keyed update",
-        NameKey = "notification_update",
-        Type = "button",
-        Callback = function()
-            notificationSequence = notificationSequence + 1
-            MiniBlock:Notify(
-                "MiniBlock",
-                tostring(notificationSequence),
-                true,
-                { Key = "update-preview" }
-            )
-        end,
-    },
-    {
-        Name = "Capacity",
-        NameKey = "notification_capacity",
-        Type = "button",
-        Callback = function()
-            for index = 1, 8 do
-                MiniBlock:Notify("MiniBlock " .. index, MiniBlock:T("test_notice"), true)
-            end
-        end,
-    },
-    {
-        Name = "Long text",
-        NameKey = "long_text",
-        Type = "button",
-        Callback = function()
-            MiniBlock:Notify(
-                MiniBlock:T("long_text"),
-                MiniBlock:T("long_text_content"),
-                true,
-                { Key = "long-text", Duration = 12 }
-            )
-        end,
-    },
-    {
-        Name = "Generate diagnostic",
-        NameKey = "diagnostic_error",
-        Type = "button",
-        Callback = function()
-            MiniBlock:ReportError(
-                "MiniBlock-E9001",
-                "Demo.manualDiagnostic",
-                "User-requested diagnostic example; not an unexpected failure."
-            )
-        end,
-    },
-    {
-        Name = "Error history",
-        NameKey = "error_history",
-        Type = "button",
-        Callback = function()
-            notifyValue("error_history", #MiniBlock:GetErrors())
-        end,
-    },
-    {
-        Name = "Copy last error",
-        NameKey = "copy_error",
-        Type = "button",
-        Callback = function()
-            local copied, message = MiniBlock:CopyError()
-            MiniBlock:Notify(MiniBlock:T("copy_error"), message, copied, { Key = "copy-result" })
-        end,
-    },
-}, { TitleKey = "diagnostics" })
-
-features:Toggle()
+-- Localize lazily-created submenu headers as well.
+showcase:Toggle()
 MiniBlock:Notify(
-    "MiniBlock 3.10.1",
+    "MiniBlock 3.10.2",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

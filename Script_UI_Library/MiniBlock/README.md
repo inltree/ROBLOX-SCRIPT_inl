@@ -1,80 +1,94 @@
-# MiniBlock UI Library
+# MiniBlock
 
-模块化 Roblox Luau 浮窗 UI 库。当前版本：**3.10.1**。
+模块化 Roblox Luau 浮窗 UI 库，当前版本 **3.10.2**。
 
-## 加载
+- 菜单、子菜单、长按详情窗、快捷收藏、通知和顶部状态栏
+- 开关、复选框、按钮、输入框、下拉、颜色、滑块七类控件
+- 独立的窗口/按钮圆角、字号、间距、缩放、透明度、描边和主题颜色
+- 顶部状态栏可显示本地时间、运行时间、控制台报错数、工作编号、地图编号与自定义文本
+- 文本图标系统，支持 `lucide:` 风格名称和 `RegisterIcon` 自定义字形，不需要图片资源或网络图标
+- 中文 / English 界面、错误诊断、设置持久化
+- 支持本地模块和 GitHub raw 网页加载
+
+## 快速开始
+
+网页加载（推荐）：
 
 ```lua
 local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-完整示例（Demo）：
+本地加载：
+
+```lua
+local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+```
+
+完整演示：
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
-## 网站路径说明
-
-- `MiniBlock.luau` 是部署入口，只做一件事：标记使用网站模块，然后加载同目录下的 `core/MiniBlock.luau`。
-- 核心加载器和 8 个模块全部位于本文件夹，入口与模块都使用 `raw.githubusercontent.com` 地址，不读取本地 `MiniBlock` 目录，避免本地旧版本混用。
-- 首次加载约 9 个 HTTP 请求。执行器支持 `writefile` 时，通过编译的模块会缓存到 `MiniBlock/cache/3.10.1/`；之后网络失败可回退缓存。
-- 需要 `loadstring` 与 `game:HttpGet`。没有 `writefile` 时设置不会保存，但界面仍可使用。
-
-## 快速示例
+## 最小示例
 
 ```lua
 local menu = MiniBlock:Menu("示例", {
     {
-        Name = "开关",
+        Name = "启用",
         Type = "toggle",
         Default = false,
+        Icon = "lucide:zap",
         Callback = function(value)
             print("toggle", value)
         end,
     },
     {
-        Name = "按钮",
+        Name = "执行",
         Type = "button",
+        Icon = "lucide:play",
         Callback = function()
-            MiniBlock:Notify("提示", "已点击", true)
+            MiniBlock:Notify("提示", "已执行", true, { Icon = "lucide:check" })
         end,
     },
 })
 
-menu:Set("开关", true)
+menu:Set("启用", true)
 ```
 
-顶部状态栏可显示本地时间、运行时间、控制台报错数、工作编号和地图编号：
+## 图标
+
+图标是文本字形，不需要 ImageLabel 或贴图：
 
 ```lua
-MiniBlock:SetToggleStatus({
-    Time = true,
-    Uptime = true,
-    Errors = true,
-    Job = true,
-    Place = true,
-    Extra = "",
-}, false)
+-- lucide / geist / craft 风格名称，内置常用映射
+local option = { Name = "主页", Type = "button", Icon = "lucide:home" }
+
+-- 自定义名称
+MiniBlock:RegisterIcon("brand", "▰")
+local tag = { Name = "品牌", Type = "button", Icon = "brand" }
+
+-- 直接写字形
+local star = { Name = "收藏", Type = "button", Icon = "★" }
 ```
 
-## 文件结构
+菜单标题和通知也支持 `Icon`：
 
-```text
-MiniBlock/
-├── MiniBlock.luau        # 网站入口
-├── core/MiniBlock.luau   # 加载器
-├── modules/*.luau        # messages/theme/util/text/status/notify/detail/menu
-├── Demo.luau             # 完整演示
-├── README.md
-├── DEVELOPMENT_ZH.md
-├── TESTING_ZH.md
-└── CHANGELOG_3.10.1.md
+```lua
+local menu = MiniBlock:Menu("工具", {
+    { Name = "设置", Type = "button", Icon = "lucide:settings" },
+}, { TitleKey = "settings", Icon = "lucide:wrench" })
+
+MiniBlock:Notify("完成", "操作成功", true, { Icon = "lucide:check" })
 ```
 
-## 相关文档
+内置名称见 [开发文档](DEVELOPMENT_ZH.md#图标)。
+
+## 文档
 
 - [开发文档](DEVELOPMENT_ZH.md)
 - [验收清单](TESTING_ZH.md)
-- [3.10.1 变更](CHANGELOG_3.10.1.md)
+- [更新日志](CHANGELOG.md)
+
+GitHub 部署路径：`Script_UI_Library/MiniBlock/`。网页入口只从仓库读取核心和模块，不读取本地旧版本；首次加载约 9 个请求，支持 `writefile` 时会缓存模块。
