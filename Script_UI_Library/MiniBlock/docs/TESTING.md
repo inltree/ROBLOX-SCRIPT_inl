@@ -1,4 +1,4 @@
-# MiniBlock 20261206-10.5.5 Testing Checklist
+# MiniBlock 20261206-10.5.6 Testing Checklist
 
 ## Load report
 
@@ -87,6 +87,13 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Utilities → Diagnostics: generate, read and copy errors work.
 - [ ] Temporary windows destroy cleanly; hide-for-two-seconds restores; destroy leaves no UI.
 
+## Config profiles
+
+- [ ] `UseConfig("Name", { Fresh = true })` then saving creates `MiniBlock/config/Name.json`.
+- [ ] Switching to another profile does not overwrite appearance/menu positions; switching back restores each profile.
+- [ ] Invalid names (with `..` or special characters) are rejected.
+- [ ] The same profile name in two maps/sessions reads its own file.
+
 ## Multiple scripts and UI parent
 
 - [ ] The UI appears in CoreGui by default; if the executor rejects it, it falls back to PlayerGui without errors.
@@ -98,7 +105,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.5/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.6/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.5
+版本：20261206-10.5.6
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.5` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.6` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.5 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.6 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.5/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.6/`。
 
 ### 本地加载
 
@@ -286,6 +286,20 @@ MiniBlock:SaveSettings()
 
 `SetAppearance` 会校验数值范围；非法值整批拒绝，不会部分写入。`LoadSettings` 读取 `MiniBlock/settings.json`（可用 `SetConfigPath` 更换）；`ResetSettings` 恢复默认并保留路径；`SaveSettings` 返回成功与错误。
 
+### 配置档案
+
+默认所有脚本共用 `MiniBlock/settings.json`。需要按脚本或地图隔离时，在创建菜单前调用：
+
+```lua
+MiniBlock:UseConfig("GrowAGarden", { Fresh = true })
+-- 实际文件：MiniBlock/config/GrowAGarden.json
+MiniBlock:UseConfig("Place_" .. game.PlaceId .. "_MyScript", { Fresh = true })
+MiniBlock:UseConfig("MyScript", { Fresh = false, Load = true, Save = true })
+MiniBlock:SetConfigPath("MiniBlock/config/custom.json", false)
+```
+
+`UseConfig` 的 `Fresh = true` 先恢复默认值，再读取同名文件；`Load = false` 只切换路径不读取；`Save = true` 立即写入。名字只能是字母、数字、下划线和短横线；也接受带 `/` 的 `.json` 路径。MiniBlock 是单例：同一会话里脚本 A/B 共用实例，切换配置档案会影响双方；不同地图/不同会话使用不同档案即可互不覆盖。
+
 主题：
 
 ```lua
@@ -337,7 +351,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.5
+Version: 20261206-10.5.6
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -385,6 +399,6 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 图标 | `RegisterIcon`、`GetIcon`、`IconText` |
 | 快捷 | `SetShortcutsCollapsed`、`SetShortcutPosition`、`ClearShortcuts` |
 | 通知 | `SetNotificationLayout` |
-| 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath` |
+| 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |
 | 语言 | `SetLanguage`、`T`、`BindText` |
 | 诊断 | `ReportError`、`GetErrors`、`CopyError` |

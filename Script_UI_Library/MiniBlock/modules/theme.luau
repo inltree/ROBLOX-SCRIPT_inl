@@ -484,6 +484,37 @@ return function(MiniBlock)
         return true
     end
 
+    function MiniBlock:UseConfig(name, options)
+        options = type(options) == "table" and options or {}
+        local path
+        if type(name) == "string" then
+            if name:match("^[%w_%-]+$") then
+                path = "MiniBlock/config/" .. name .. ".json"
+            elseif
+                name:match("^[%w_%-/]+%.json$")
+                and name:find("/", 1, true)
+                and not name:find("..", 1, true)
+            then
+                path = name
+            end
+        end
+        if not path then
+            return false, self:T("MiniBlock-E3005")
+        end
+        self.Config.ConfigPath = path
+        if options.Fresh == true then
+            self:ResetSettings(false)
+            self.Config.ConfigPath = path
+        end
+        if options.Load ~= false then
+            self:LoadSettings()
+        end
+        if options.Save == true then
+            self:SaveSettings()
+        end
+        return true, self.Config.ConfigPath
+    end
+
     function MiniBlock:LoadSettings()
         local raw = safeRead(self.Config.ConfigPath)
         if raw then
