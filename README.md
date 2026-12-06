@@ -6,10 +6,12 @@
 > **[[云湖社群｜BeiHai Team【点我加入】]](https://www.yhchat.com/group/homepage/711682688?userId=9237086)** **[[内置访问]](yunhu://chat-add?id=711682688&type=group)**  
 > **[[云湖社群｜Song Studio【点我加入】]](https://www.yhchat.com/group/homepage/905604733?userId=5377447)** **[[内置访问]](yunhu://chat-add?id=905604733&type=group)**
 
+---
+
 ### 脚本加载器 (Script Loader)
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/SCRIPT_LOADER.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/SCRIPT_LOADER.lua"))()
 ```
 
 **脚本简介:** 用于自动加载对应地图脚本，无对应脚本时不加载
@@ -57,8 +59,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 **更新记录:**
 
 > 2025-05-04 - 添加自动购买宠物和移除植物部件功能  
->2025-05-06 - 优化自动购买功能，支持新种子和工具  
->2025-06-14 - 更改脚本名称及内容
+> 2025-05-06 - 优化自动购买功能，支持新种子和工具  
+> 2025-06-14 - 更改脚本名称及内容
 
 **使用方法:** 执行即用
 
@@ -121,33 +123,41 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 ---
 
-### Pixel Zombie Arena (像素僵尸竞技场) · 塔
+### 像素僵尸竞技场 (Pixel Zombie Arena) · 塔
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"))()
 ```
 
-**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；界面由 GitHub 上的 MiniBlock 链接加载，配置按地图单独保存。
+**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；界面由 MiniBlock 链接加载，配置按地图单独保存。
 
 **更新记录:**
 
-> 2026-12-06 - 使用 MiniBlock 链接菜单，保留原 TowerX 爬塔逻辑
+> 2026-12-06 - 使用 MiniBlock 链接菜单，保留 TowerX 爬塔逻辑
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示楼层和状态
 
-**注意事项:** 传送类操作可能被服务端纠正；优先使用“开始 / 暂停”的真跳跃模式，传送前确认目标楼层
+**注意事项:** 传送类操作可能被服务端纠正；优先使用真跳跃模式，传送前确认目标楼层
 
 ---
 
-### MiniBlock UI Library
+### MiniBlock UI 库 (MiniBlock UI Library)
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
 ```
 
-**简介:** 模块化浮窗 UI 库，支持开关、复选框、下拉、颜色、输入、滑块、快捷收藏、通知、顶部状态栏（本地时间/运行时间/报错数/工作编号/地图编号）和文本图标等；版本采用 `YYYYMMDD-累计.当日.小版本` 日期序列。
+**脚本简介:** 模块化浮窗 UI 库，支持开关、复选框、下拉、颜色、输入、滑块、快捷收藏、通知、顶部状态栏（本地时间/运行时间/报错数/工作编号/地图编号）和文本图标等。
 
 **版本:** 20261206-10.5.6
+
+**更新记录:**
+
+> 2026-12-06 - 目录整理、中英文文档、加载统计、配置档案与 CoreGui 支持
+
+**使用方法:** 加载后调用 `MiniBlock:Menu` 创建菜单；完整示例见 Demo
+
+**注意事项:** 网页加载需要 `loadstring` 与 `game:HttpGet`；首次约 9 个请求
 
 **文档:** [Script_UI_Library/MiniBlock](Script_UI_Library/MiniBlock/README.md)
 
