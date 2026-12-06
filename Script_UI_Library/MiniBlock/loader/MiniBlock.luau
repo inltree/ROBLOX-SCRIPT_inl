@@ -12,7 +12,7 @@ local LOCAL_BASE_CANDIDATES = {
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "20261206-5"
+local VERSION = "20261206-10.5.1"
 local CACHE_DIR = "MiniBlock/cache/" .. VERSION .. "/"
 local LOCAL_EXTENSIONS = { ".lua", ".luau" }
 local WEB_EXTENSIONS = { ".luau", ".lua" }

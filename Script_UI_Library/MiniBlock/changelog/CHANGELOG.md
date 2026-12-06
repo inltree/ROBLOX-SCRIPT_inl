@@ -4,11 +4,11 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [20261206-5] - 2026-12-06
+## [20261206-10.5.1] - 2026-12-06
 
 ### Added
 
-- Date-based versioning `YYYYMMDD-N`, where N is the nth update that day and resets on a new date.
+- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261206-10.5.1`.
 - Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
 
 ### Changed
@@ -16,7 +16,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
 - The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
 - The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
-- Cache directory moved to `MiniBlock/cache/20261206-5/`.
+- Cache directory moved to `MiniBlock/cache/20261206-10.5.1/`.
 
 ### Fixed
 

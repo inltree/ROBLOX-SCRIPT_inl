@@ -4,11 +4,11 @@
 
 ## [Unreleased]
 
-## [20261206-5] - 2026-12-06
+## [20261206-10.5.1] - 2026-12-06
 
 ### 新增
 
-- 版本号改为日期序列 `YYYYMMDD-N`：N 为当天第 N 次更新，跨天重新从 1 计数。
+- 版本号改为日期序列 `YYYYMMDD-累计.当日.小版本`，例如 `20261206-10.5.1`。
 - 中英文双语文档：README、开发文档、验收清单和更新日志均提供中文与 English 版本。
 
 ### 变更
@@ -16,7 +16,7 @@
 - 目录重组：`loader/` 放加载器，`modules/` 放模块，`docs/` 放开发与验收文档，`changelog/` 放更新日志，`tests/` 放回归测试。
 - 根目录 `MiniBlock.lua` 保留为兼容入口，旧本地路径与旧网页地址继续可用；实际加载器移动到 `loader/MiniBlock.lua`。
 - Demo 仍位于根目录，加载路径改为 `loader/MiniBlock.lua` / 网页 `loader/MiniBlock.luau`。
-- 缓存目录改为 `MiniBlock/cache/20261206-5/`。
+- 缓存目录改为 `MiniBlock/cache/20261206-10.5.1/`。
 
 ### 修复
 
