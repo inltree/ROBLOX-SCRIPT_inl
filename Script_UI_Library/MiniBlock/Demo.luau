@@ -1,0 +1,878 @@
+--[[ Demo.lua · MiniBlock 3.10.1 · complete interactive control and appearance gallery ]]
+
+local function loadMiniBlock()
+    local candidates = {
+        "MiniBlock/MiniBlock.lua",
+        "Delta/Workspace/MiniBlock/MiniBlock.lua",
+        "/storage/emulated/0/Delta/Workspace/MiniBlock/MiniBlock.lua",
+        "/sdcard/Delta/Workspace/MiniBlock/MiniBlock.lua",
+        "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau",
+    }
+    local dataModel
+    local okGame, value = pcall(function()
+        return game
+    end)
+    if okGame then
+        dataModel = value
+    end
+    local httpGet
+    if dataModel then
+        local okGetter, getter = pcall(function()
+            return dataModel.HttpGet
+        end)
+        if okGetter and type(getter) == "function" then
+            httpGet = function(url)
+                return dataModel:HttpGet(url)
+            end
+        end
+    end
+    local function readSource(path)
+        if path:match("^https?://") then
+            if not httpGet then
+                return nil
+            end
+            local ok, source = pcall(httpGet, path)
+            return ok and type(source) == "string" and source ~= "" and source or nil
+        end
+        if type(readfile) ~= "function" then
+            return nil
+        end
+        local ok, source = pcall(readfile, path)
+        return ok and type(source) == "string" and source ~= "" and source or nil
+    end
+    if type(loadstring) ~= "function" or (type(readfile) ~= "function" and not httpGet) then
+        local report =
+            "[MiniBlock][ERROR][MiniBlock-E1001] Required executor API is unavailable.\nContext: Demo.bootstrap\nDetails: readfile/HttpGet or loadstring is unavailable"
+        if type(warn) == "function" then
+            pcall(warn, report)
+        end
+        if type(setclipboard) == "function" then
+            pcall(setclipboard, report)
+        end
+        return nil
+    end
+    for _, path in ipairs(candidates) do
+        local source = readSource(path)
+        if source then
+            local compileSucceeded, chunk = pcall(loadstring, source, "@" .. path)
+            if compileSucceeded and type(chunk) == "function" then
+                -- Reloading Demo after an update must not keep an older live instance.
+                local declared = source:match('local VERSION%s*=%s*"([^"]+)"')
+                local environment = _G
+                if type(getgenv) == "function" then
+                    local environmentOk, value = pcall(getgenv)
+                    if environmentOk and type(value) == "table" then
+                        environment = value
+                    end
+                end
+                local running = environment.MiniBlock
+                local stale = type(running) == "table"
+                    and running.__alive
+                    and declared
+                    and running.Version ~= declared
+                if stale and type(running.Destroy) == "function" then
+                    pcall(running.Destroy, running)
+                end
+                local runSucceeded, result = pcall(chunk)
+                if runSucceeded and type(result) == "table" then
+                    return result
+                end
+                return nil -- Initialization diagnostics belong to the entry loader.
+            end
+        end
+    end
+    local report =
+        "[MiniBlock][ERROR][MiniBlock-E1002] Module source is empty or missing.\nContext: Demo.bootstrap\nDetails: MiniBlock/MiniBlock.lua was not found or could not compile"
+    if type(warn) == "function" then
+        pcall(warn, report)
+    end
+    if type(setclipboard) == "function" then
+        pcall(setclipboard, report)
+    end
+    return nil
+end
+
+local MiniBlock = loadMiniBlock()
+if not MiniBlock then
+    return
+end
+
+-- Demo-only translations keep application examples out of the library catalog.
+local translations = {
+    gallery_help = { en = "How to test", zh = "预览与验收说明" },
+    gallery_instructions = {
+        en = "Tap each control; hold a switch to pin. Appearance sliders apply on release. Save explicitly.",
+        zh = "逐项点击测试；长按开关收藏。外观滑块松手才应用，满意后保存设置。",
+    },
+    checkbox_sample = { en = "Checkbox example", zh = "复选框示例" },
+    mode_sample = { en = "Select a mode", zh = "下拉选择示例" },
+    color_sample = { en = "Choose a color", zh = "颜色选择示例" },
+    nested_sample = { en = "Nested menu", zh = "子菜单示例" },
+    nested_action = { en = "Nested action", zh = "子菜单按钮" },
+    slider_gallery = { en = "Slider examples", zh = "滑块示例" },
+    continuous_slider = { en = "Live value", zh = "实时回调滑块" },
+    stepped_slider = { en = "Step of five", zh = "步进五单位" },
+    release_slider = { en = "Apply on release", zh = "松手提交滑块" },
+    show_notifications = { en = "Show notifications", zh = "显示通知" },
+    hover_effects = { en = "Press feedback", zh = "按钮按下反馈" },
+    marquee_speed = { en = "Text scroll speed", zh = "长文字滚动速度" },
+    theme_colors = { en = "Edit theme colors", zh = "编辑主题颜色" },
+    color_hint = { en = "Enter six hexadecimal digits", zh = "输入六位十六进制颜色" },
+    accent_color = { en = "Accent color", zh = "强调色" },
+    warm_color = { en = "Secondary accent", zh = "辅助强调色" },
+    background_color = { en = "Window background", zh = "窗口底色" },
+    control_color = { en = "Control background", zh = "控件底色" },
+    panel_color = { en = "Panel background", zh = "面板底色" },
+    outline_color = { en = "Outline color", zh = "描边颜色" },
+    text_color = { en = "Text color", zh = "文字颜色" },
+    secondary_text_color = { en = "Secondary text", zh = "次要文字颜色" },
+    danger_color = { en = "Error color", zh = "错误提示色" },
+    invalid_color = {
+        en = "Use six hexadecimal digits, for example 7DBEFF.",
+        zh = "请输入六位颜色值，例如 7DBEFF。",
+    },
+    diagnostics = { en = "Diagnostics and previews", zh = "诊断与预览" },
+    notification_corners = { en = "Preview four corners", zh = "预览四角通知" },
+    notification_update = { en = "Update one notification", zh = "同一通知更新示例" },
+    notification_capacity = { en = "Notification capacity", zh = "通知容量测试" },
+    long_text = { en = "Long text preview", zh = "长文字滚动预览" },
+    long_text_content = {
+        en = "This intentionally long notification demonstrates horizontal text scrolling, clipping boundaries, and reduced motion preferences.",
+        zh = "这是一段用于检查长文字横向滚动、边界裁切和减少动态效果设置的较长示例文字，请在不同字号和窗口宽度下预览。",
+    },
+    diagnostic_error = { en = "Generate a test error", zh = "手动生成诊断错误" },
+    error_history = { en = "Read error count", zh = "查看错误记录数量" },
+    load_settings = { en = "Reload saved settings", zh = "重新加载已保存设置" },
+    reset_settings = { en = "Preview default settings", zh = "临时预览默认设置" },
+    settings_loaded = { en = "Saved settings reloaded.", zh = "已重新加载保存的设置。" },
+    defaults_preview = {
+        en = "Defaults applied temporarily; reload saved settings to restore, or save to keep.",
+        zh = "已临时应用默认值；重新加载可恢复已保存设置，点击保存才会持久化。",
+    },
+    programmatic_toggle = { en = "Set a switch by code", zh = "代码切换开关示例" },
+    pin_examples = { en = "Pin example switches", zh = "收藏示例开关" },
+    clear_shortcuts = { en = "Remove all shortcuts", zh = "移除所有快捷按钮" },
+    temporary_window = { en = "Create temporary window", zh = "创建临时窗口" },
+    close_temporary = { en = "Destroy this window", zh = "销毁此临时窗口" },
+    temporary_visibility = { en = "Hide for two seconds", zh = "隐藏两秒后恢复" },
+    destroy_interface = { en = "Destroy MiniBlock", zh = "销毁 MiniBlock 界面" },
+    corners_group = { en = "Window and control corners", zh = "窗口与按钮圆角" },
+    status_bar = { en = "Top status bar", zh = "顶部状态栏" },
+}
+for key, value in pairs(translations) do
+    MiniBlock.Messages[key] = value
+end
+
+MiniBlock:RegisterTheme("Mint", {
+    accent = Color3.fromRGB(94, 210, 190),
+    accentWarm = Color3.fromRGB(125, 180, 220),
+    bg = Color3.fromRGB(18, 26, 30),
+    bgSoft = Color3.fromRGB(38, 50, 54),
+    panel = Color3.fromRGB(26, 38, 42),
+    stroke = Color3.fromRGB(82, 120, 118),
+    text = Color3.fromRGB(238, 246, 244),
+    subtext = Color3.fromRGB(170, 192, 188),
+    danger = Color3.fromRGB(230, 100, 105),
+})
+
+local function notifyValue(key, value)
+    MiniBlock:Notify(MiniBlock:T(key), tostring(value), true, { Key = "demo-" .. key })
+end
+
+-- Geometry changes are committed after release, keeping the touched track fixed.
+local function appearanceSlider(name, key, field, minimum, maximum, step, multiplier)
+    multiplier = multiplier or 1
+    return {
+        Name = name,
+        NameKey = key,
+        Min = minimum,
+        Max = maximum,
+        Step = step,
+        Default = MiniBlock.Config[field] * multiplier,
+        CommitOnRelease = true,
+        GetValue = function()
+            return MiniBlock.Config[field] * multiplier
+        end,
+        Format = function(value)
+            if multiplier == 100 then
+                return string.format("%.0f%%", value)
+            end
+            return string.format(step >= 1 and "%.0f" or "%.2f", value)
+        end,
+        Callback = function(value)
+            MiniBlock:SetAppearance({ [field] = value / multiplier }, false)
+        end,
+    }
+end
+
+local function appearanceSwitch(name, key, field, controlType)
+    return {
+        Name = name,
+        NameKey = key,
+        Type = controlType or "toggle",
+        Status = false,
+        Default = MiniBlock.Config[field],
+        GetValue = function()
+            return MiniBlock.Config[field]
+        end,
+        Callback = function(value)
+            MiniBlock:SetAppearance({ [field] = value }, false)
+        end,
+    }
+end
+
+local function saveSettings()
+    if MiniBlock:SaveSettings() then
+        MiniBlock:Notify(
+            MiniBlock:T("settings"),
+            MiniBlock:T("saved"),
+            true,
+            { Key = "settings-result" }
+        )
+    end
+end
+
+local corners = { "top-left", "top-right", "bottom-left", "bottom-right" }
+local features = MiniBlock:Menu("Features", {
+    {
+        Name = "Instructions",
+        NameKey = "gallery_help",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Notify(
+                "MiniBlock 3.10.1",
+                MiniBlock:T("gallery_instructions"),
+                true,
+                { Key = "instructions", Duration = 12 }
+            )
+        end,
+    },
+    {
+        Name = "Sample feature",
+        NameKey = "sample_feature",
+        Type = "toggle",
+        Default = false,
+        Details = {
+            {
+                Name = "Strength",
+                NameKey = "strength",
+                Min = 0,
+                Max = 100,
+                Step = 1,
+                Default = 60,
+                Callback = function(value)
+                    notifyValue("strength", value)
+                end,
+            },
+        },
+        Callback = function(active)
+            notifyValue("sample_feature", MiniBlock:T(active and "on" or "off"))
+        end,
+    },
+    {
+        Name = "Checkbox",
+        NameKey = "checkbox_sample",
+        Type = "checkbox",
+        Default = false,
+        Callback = function(checked)
+            notifyValue("checkbox_sample", MiniBlock:T(checked and "on" or "off"))
+        end,
+    },
+    {
+        Name = "Mode",
+        NameKey = "mode_sample",
+        Type = "dropdown",
+        Options = { "Light", "Standard", "Detailed" },
+        Default = "Standard",
+        Callback = function(value)
+            notifyValue("mode_sample", value)
+        end,
+    },
+    {
+        Name = "Color",
+        NameKey = "color_sample",
+        Type = "color",
+        Default = MiniBlock.Theme.accent,
+        Options = {
+            Color3.fromRGB(125, 190, 255),
+            Color3.fromRGB(94, 210, 190),
+            Color3.fromRGB(255, 113, 170),
+            Color3.fromRGB(255, 174, 113),
+        },
+        Callback = function(value)
+            notifyValue(
+                "color_sample",
+                string.format(
+                    "#%02X%02X%02X",
+                    math.floor(value.R * 255 + 0.5),
+                    math.floor(value.G * 255 + 0.5),
+                    math.floor(value.B * 255 + 0.5)
+                )
+            )
+        end,
+    },
+    {
+        Name = "Note",
+        NameKey = "note",
+        Type = "input",
+        PlaceholderKey = "input_hint",
+        Callback = function(value)
+            notifyValue("note", value)
+        end,
+    },
+    {
+        Name = "Slider gallery",
+        NameKey = "slider_gallery",
+        Type = "button",
+        Details = {
+            {
+                Name = "Continuous",
+                NameKey = "continuous_slider",
+                Min = 0,
+                Max = 1,
+                Default = 0.5,
+                Format = function(value)
+                    return string.format("%.2f", value)
+                end,
+                Callback = function(value)
+                    print("[MiniBlock Demo] live value:", value)
+                end,
+            },
+            {
+                Name = "Stepped",
+                NameKey = "stepped_slider",
+                Min = 0,
+                Max = 100,
+                Step = 5,
+                Default = 50,
+                Callback = function(value)
+                    print("[MiniBlock Demo] stepped value:", value)
+                end,
+            },
+            {
+                Name = "Released",
+                NameKey = "release_slider",
+                Min = -50,
+                Max = 50,
+                Step = 1,
+                Default = 0,
+                CommitOnRelease = true,
+                Callback = function(value)
+                    notifyValue("release_slider", value)
+                end,
+            },
+        },
+    },
+    {
+        Name = "Nested",
+        NameKey = "nested_sample",
+        Type = "submenu",
+        Options = {
+            { Name = "Nested switch", NameKey = "second_feature", Type = "toggle", Default = true },
+            {
+                Name = "Nested checkbox",
+                NameKey = "checkbox_sample",
+                Type = "checkbox",
+                Default = true,
+            },
+            {
+                Name = "Nested action",
+                NameKey = "nested_action",
+                Type = "button",
+                Callback = function()
+                    notifyValue("nested_action", "MiniBlock")
+                end,
+            },
+        },
+    },
+    {
+        Name = "Test notification",
+        NameKey = "test_notice",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Notify("MiniBlock 3.10.1", MiniBlock:T("ready"), true, { Key = "preview" })
+        end,
+    },
+}, { TitleKey = "features" })
+
+local themeNames = {}
+for name in pairs(MiniBlock.Themes) do
+    themeNames[#themeNames + 1] = name
+end
+table.sort(themeNames)
+
+MiniBlock:Menu("Settings", {
+    {
+        Name = "Language",
+        NameKey = "language",
+        Type = "dropdown",
+        Options = { "en", "zh" },
+        Default = MiniBlock.Config.Language,
+        GetValue = function()
+            return MiniBlock.Config.Language
+        end,
+        Callback = function(value)
+            MiniBlock:SetLanguage(value, false)
+        end,
+    },
+    {
+        Name = "Theme",
+        NameKey = "theme",
+        Type = "dropdown",
+        Options = themeNames,
+        Default = MiniBlock.Config.Theme,
+        GetValue = function()
+            return MiniBlock.Config.Theme
+        end,
+        Callback = function(value)
+            MiniBlock:SetTheme(value, false)
+        end,
+    },
+    {
+        Name = "Appearance",
+        NameKey = "appearance",
+        Type = "button",
+        Callback = function()
+            local appearance = MiniBlock.menus.Appearance
+            if appearance then
+                appearance:Show(true)
+                if not appearance.expanded then
+                    appearance:Toggle()
+                end
+            end
+        end,
+    },
+    appearanceSwitch("Status panel", "hud", "ShowStatus"),
+    {
+        Name = "Status position",
+        NameKey = "hud_position",
+        Type = "dropdown",
+        Options = corners,
+        Default = MiniBlock.Config.StatusPosition,
+        GetValue = function()
+            return MiniBlock.Config.StatusPosition
+        end,
+        Callback = function(value)
+            MiniBlock:SetStatusPosition(value, false)
+        end,
+    },
+    appearanceSwitch("Show notifications", "show_notifications", "ShowNotifications"),
+    {
+        Name = "Popup position",
+        NameKey = "popup_position",
+        Type = "dropdown",
+        Options = corners,
+        Default = MiniBlock.Config.NotificationPosition,
+        GetValue = function()
+            return MiniBlock.Config.NotificationPosition
+        end,
+        Callback = function(value)
+            MiniBlock:SetNotificationLayout({ Position = value }, false)
+            notifyValue("popup_position", value)
+        end,
+    },
+    {
+        Name = "Popup size",
+        NameKey = "popup_size",
+        Type = "button",
+        Details = {
+            appearanceSlider("Width", "popup_width", "NotificationWidth", 120, 640, 1),
+            appearanceSlider("Height", "popup_height", "NotificationHeight", 52, 320, 1),
+            appearanceSlider("Duration", "popup_duration", "NotificationDuration", 0.5, 60, 0.5),
+        },
+    },
+    appearanceSwitch("Auto-copy errors", "auto_copy", "AutoCopyErrors", "checkbox"),
+    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
+    {
+        Name = "Reload",
+        NameKey = "load_settings",
+        Type = "button",
+        Callback = function()
+            MiniBlock:LoadSettings()
+            notifyValue("settings", MiniBlock:T("settings_loaded"))
+        end,
+    },
+    {
+        Name = "Defaults",
+        NameKey = "reset_settings",
+        Type = "button",
+        Callback = function()
+            MiniBlock:ResetSettings(false)
+            notifyValue("settings", MiniBlock:T("defaults_preview"))
+        end,
+    },
+}, { TitleKey = "settings" })
+
+-- The top-center visibility bar can also report live session information.
+local function statusSwitch(name, key, apiKey)
+    return {
+        Name = name,
+        NameKey = key,
+        Type = "toggle",
+        GetValue = function()
+            return MiniBlock:GetToggleStatus()[apiKey] == true
+        end,
+        Callback = function(value)
+            MiniBlock:SetToggleStatus({ [apiKey] = value }, false)
+        end,
+    }
+end
+MiniBlock:Menu("Status bar", {
+    statusSwitch("Local time", "toggle_time", "Time"),
+    statusSwitch("Runtime", "toggle_uptime", "Uptime"),
+    statusSwitch("Console errors", "toggle_errors", "Errors"),
+    statusSwitch("Job ID", "toggle_job", "Job"),
+    statusSwitch("Place ID", "toggle_place", "Place"),
+    statusSwitch("Players", "toggle_players", "Players"),
+    {
+        Name = "Template",
+        NameKey = "toggle_template",
+        Type = "input",
+        PlaceholderKey = "toggle_template_hint",
+        GetValue = function()
+            return MiniBlock:GetToggleStatus().Template
+        end,
+        Callback = function(value)
+            MiniBlock:SetToggleStatus({ Template = value }, false)
+        end,
+    },
+    {
+        Name = "Custom text",
+        NameKey = "toggle_extra",
+        Type = "input",
+        GetValue = function()
+            return MiniBlock:GetToggleStatus().Extra
+        end,
+        Callback = function(value)
+            MiniBlock:SetToggleStatus({ Extra = value }, false)
+        end,
+    },
+    {
+        Name = "Status settings",
+        NameKey = "toggle_options",
+        Type = "button",
+        Callback = function()
+            MiniBlock:ToggleStatusPanel()
+        end,
+    },
+    {
+        Name = "Reset position",
+        NameKey = "toggle_reset_position",
+        Type = "button",
+        Callback = function()
+            MiniBlock:ResetTogglePosition(false)
+            notifyValue("toggle_panel", MiniBlock:T("toggle_reset_done"))
+        end,
+    },
+    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
+}, { TitleKey = "status_bar" })
+
+MiniBlock:Menu("Appearance", {
+    {
+        Name = "Style preset",
+        NameKey = "style_preset",
+        Type = "dropdown",
+        Options = { "Custom", "Soft", "Compact", "Square" },
+        Default = "Custom",
+        Callback = function(value)
+            if value ~= "Custom" then
+                MiniBlock:SetStylePreset(value, false)
+            end
+        end,
+    },
+    {
+        Name = "Display",
+        NameKey = "display",
+        Type = "button",
+        Details = {
+            appearanceSlider("Scale", "scale", "UIScale", 65, 150, 1, 100),
+            appearanceSlider("Width", "window_width", "WindowWidth", 120, 280, 1),
+            appearanceSlider("Height", "window_height", "WindowMaxHeight", 180, 640, 1),
+        },
+    },
+    {
+        Name = "Corners",
+        NameKey = "corners_group",
+        Type = "button",
+        Details = {
+            appearanceSlider("Window radius", "corner_radius", "CornerRadius", 0, 24, 1),
+            appearanceSlider("Control radius", "control_radius", "ControlRadius", 0, 20, 1),
+        },
+    },
+    {
+        Name = "Spacing",
+        NameKey = "item_spacing",
+        Type = "button",
+        Details = {
+            appearanceSlider("Button height", "row_height", "ItemHeight", 24, 48, 1),
+            appearanceSlider("Button gap", "item_spacing", "ItemSpacing", 2, 14, 1),
+            appearanceSlider("Padding", "window_padding", "WindowPadding", 4, 16, 1),
+            appearanceSlider("Header height", "header_height", "HeaderHeight", 28, 56, 1),
+            appearanceSlider("Text size", "text_size", "TextSize", 10, 18, 1),
+        },
+    },
+    {
+        Name = "Surface",
+        NameKey = "opacity",
+        Type = "button",
+        Details = {
+            appearanceSlider("Transparency", "opacity", "Opacity", 0, 0.6, 0.01),
+            appearanceSlider("Outline width", "stroke_width", "StrokeThickness", 0, 3, 0.1),
+            appearanceSlider("Text scrolling", "marquee_speed", "MarqueeSpeed", 10, 80, 1),
+        },
+    },
+    appearanceSwitch("Outline", "use_stroke", "UseStroke"),
+    appearanceSwitch("Reduced motion", "reduced_motion", "ReducedMotion"),
+    appearanceSwitch("Press feedback", "hover_effects", "HoverEffects"),
+    {
+        Name = "Shortcut layout",
+        NameKey = "shortcut_layout",
+        Type = "button",
+        Details = {
+            appearanceSlider("Columns", "shortcut_columns", "ShortcutColumns", 1, 4, 1),
+            appearanceSlider("Panel width", "shortcut_width", "ShortcutWidth", 160, 560, 1),
+            appearanceSlider("Maximum height", "shortcut_height", "ShortcutMaxHeight", 100, 640, 1),
+        },
+    },
+    appearanceSwitch("Fold shortcuts", "shortcut_fold", "ShortcutCollapsed"),
+    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
+}, { TitleKey = "appearance" })
+
+-- Every theme color can be changed without editing the library source.
+local colorFields = {
+    { "accent", "accent_color" },
+    { "accentWarm", "warm_color" },
+    { "bg", "background_color" },
+    { "bgSoft", "control_color" },
+    { "panel", "panel_color" },
+    { "stroke", "outline_color" },
+    { "text", "text_color" },
+    { "subtext", "secondary_text_color" },
+    { "danger", "danger_color" },
+}
+local colorOptions = {}
+local function colorHex(color)
+    return string.format(
+        "%02X%02X%02X",
+        math.floor(color.R * 255 + 0.5),
+        math.floor(color.G * 255 + 0.5),
+        math.floor(color.B * 255 + 0.5)
+    )
+end
+for _, entry in ipairs(colorFields) do
+    local field, key = entry[1], entry[2]
+    colorOptions[#colorOptions + 1] = {
+        Name = field,
+        NameKey = key,
+        Type = "input",
+        PlaceholderKey = "color_hint",
+        Default = colorHex(MiniBlock.Theme[field]),
+        GetValue = function()
+            return colorHex(MiniBlock.Theme[field])
+        end,
+        Callback = function(value)
+            local hexadecimal = value:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+            if not hexadecimal then
+                MiniBlock:Notify(
+                    MiniBlock:T("theme_colors"),
+                    MiniBlock:T("invalid_color"),
+                    false,
+                    { Key = "invalid-color" }
+                )
+                return
+            end
+            local definition = {}
+            for _, colorEntry in ipairs(colorFields) do
+                definition[colorEntry[1]] = MiniBlock.Theme[colorEntry[1]]
+            end
+            definition[field] = hexadecimal
+            MiniBlock:RegisterTheme("Custom", definition)
+            local customListed = false
+            for _, name in ipairs(themeNames) do
+                if name == "Custom" then
+                    customListed = true
+                    break
+                end
+            end
+            if not customListed then
+                themeNames[#themeNames + 1] = "Custom"
+            end
+            MiniBlock:SetTheme("Custom", false)
+        end,
+    }
+end
+colorOptions[#colorOptions + 1] =
+    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings }
+MiniBlock:Menu("Theme colors", colorOptions, { TitleKey = "theme_colors" })
+
+-- A separate source proves that shortcuts aggregate across independent menus.
+local utilities
+utilities = MiniBlock:Menu("Utilities", {
+    {
+        Name = "Another feature",
+        NameKey = "second_feature",
+        Type = "toggle",
+        Default = false,
+        Callback = function(value)
+            print("[MiniBlock Demo] another feature:", value)
+        end,
+    },
+    {
+        Name = "Set switch",
+        NameKey = "programmatic_toggle",
+        Type = "button",
+        Callback = function()
+            features:Set("Sample feature", not features:Get("Sample feature"))
+        end,
+    },
+    {
+        Name = "Pin examples",
+        NameKey = "pin_examples",
+        Type = "button",
+        Callback = function()
+            features:Pin("Sample feature")
+            utilities:Pin("Another feature")
+        end,
+    },
+    {
+        Name = "Clear shortcuts",
+        NameKey = "clear_shortcuts",
+        Type = "button",
+        Callback = function()
+            MiniBlock:ClearShortcuts()
+        end,
+    },
+    {
+        Name = "Temporary window",
+        NameKey = "temporary_window",
+        Type = "button",
+        Callback = function()
+            local temporary
+            temporary = MiniBlock:Menu("Temporary window", {
+                { Name = "Temporary toggle", NameKey = "sample_feature", Type = "toggle" },
+                {
+                    Name = "Close",
+                    NameKey = "close_temporary",
+                    Type = "button",
+                    Callback = function()
+                        temporary:Destroy()
+                    end,
+                },
+            }, { TitleKey = "temporary_window", isPopup = true })
+            temporary:Toggle()
+        end,
+    },
+    {
+        Name = "Hide temporarily",
+        NameKey = "temporary_visibility",
+        Type = "button",
+        Callback = function()
+            MiniBlock:SetVisible(false)
+            MiniBlock._rootScope:Delay(2, function()
+                MiniBlock:SetVisible(true)
+            end)
+        end,
+    },
+    {
+        Name = "Destroy interface",
+        NameKey = "destroy_interface",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Destroy()
+        end,
+    },
+}, { TitleKey = "utilities" })
+
+local notificationSequence = 0
+MiniBlock:Menu("Diagnostics", {
+    {
+        Name = "Four corners",
+        NameKey = "notification_corners",
+        Type = "button",
+        Callback = function()
+            for _, position in ipairs(corners) do
+                MiniBlock:Notify("MiniBlock · " .. position, MiniBlock:T("test_notice"), true, {
+                    Position = position,
+                    Width = 160,
+                    Height = 64,
+                    Duration = 6,
+                    Key = "corner-" .. position,
+                })
+            end
+        end,
+    },
+    {
+        Name = "Keyed update",
+        NameKey = "notification_update",
+        Type = "button",
+        Callback = function()
+            notificationSequence = notificationSequence + 1
+            MiniBlock:Notify(
+                "MiniBlock",
+                tostring(notificationSequence),
+                true,
+                { Key = "update-preview" }
+            )
+        end,
+    },
+    {
+        Name = "Capacity",
+        NameKey = "notification_capacity",
+        Type = "button",
+        Callback = function()
+            for index = 1, 8 do
+                MiniBlock:Notify("MiniBlock " .. index, MiniBlock:T("test_notice"), true)
+            end
+        end,
+    },
+    {
+        Name = "Long text",
+        NameKey = "long_text",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Notify(
+                MiniBlock:T("long_text"),
+                MiniBlock:T("long_text_content"),
+                true,
+                { Key = "long-text", Duration = 12 }
+            )
+        end,
+    },
+    {
+        Name = "Generate diagnostic",
+        NameKey = "diagnostic_error",
+        Type = "button",
+        Callback = function()
+            MiniBlock:ReportError(
+                "MiniBlock-E9001",
+                "Demo.manualDiagnostic",
+                "User-requested diagnostic example; not an unexpected failure."
+            )
+        end,
+    },
+    {
+        Name = "Error history",
+        NameKey = "error_history",
+        Type = "button",
+        Callback = function()
+            notifyValue("error_history", #MiniBlock:GetErrors())
+        end,
+    },
+    {
+        Name = "Copy last error",
+        NameKey = "copy_error",
+        Type = "button",
+        Callback = function()
+            local copied, message = MiniBlock:CopyError()
+            MiniBlock:Notify(MiniBlock:T("copy_error"), message, copied, { Key = "copy-result" })
+        end,
+    },
+}, { TitleKey = "diagnostics" })
+
+features:Toggle()
+MiniBlock:Notify(
+    "MiniBlock 3.10.1",
+    MiniBlock:T("gallery_instructions"),
+    true,
+    { Key = "startup", Duration = 8 }
+)

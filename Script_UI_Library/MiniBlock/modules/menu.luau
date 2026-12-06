@@ -1,0 +1,2206 @@
+--[[ menu.lua · 可定制窗口、全局快捷面板与屏幕自适应 ]]
+
+return function(MiniBlock)
+    local Utilities = MiniBlock.Utilities or MiniBlock.U
+    local menuCounter = 0
+
+    local function safeTitle(text)
+        return tostring(text or "Menu"):gsub("[%c]", " ")
+    end
+
+    local function fitScale()
+        local viewport = Utilities.viewport()
+        local requested = tonumber(MiniBlock.Config.UIScale) or 1
+        local width = tonumber(MiniBlock.Config.WindowWidth) or 156
+        local height = tonumber(MiniBlock.Config.WindowMaxHeight) or 360
+        local fitW = viewport.X / math.max(width + 16, 120)
+        local fitH = viewport.Y / math.max(height + 24, 120)
+        return math.max(0.01, math.min(requested, fitW, fitH))
+    end
+
+    local function dimensions()
+        local viewport = Utilities.viewport()
+        local scale = fitScale()
+        local width = math.max(
+            1,
+            math.min(tonumber(MiniBlock.Config.WindowWidth) or 156, viewport.X / scale - 16)
+        )
+        local maxHeight = math.max(
+            1,
+            math.min(tonumber(MiniBlock.Config.WindowMaxHeight) or 360, viewport.Y / scale - 24)
+        )
+        local rowHeight =
+            math.max(22, math.min(tonumber(MiniBlock.Config.ItemHeight) or 30, maxHeight - 1))
+        return viewport, scale, width, maxHeight, rowHeight
+    end
+
+    local TOGGLE_HEIGHT = 28
+    local TOGGLE_GAP = 6
+    local TOGGLE_MARGIN = 6
+    local TOGGLE_PAD = 6
+    local TOGGLE_TOP = 8
+
+    local function measureText(text, size, font)
+        if text == nil or text == "" then
+            return 0
+        end
+        local ok, width = pcall(function()
+            local service = game:GetService("TextService")
+            local result = service:GetTextSize(text, size, font, Vector2.new(4096, size * 4))
+            return result and result.X or 0
+        end)
+        if ok and type(width) == "number" and width == width then
+            return width
+        end
+        return #text * size * 0.62
+    end
+
+    local function clockText()
+        -- Roblox's os.date follows the process zone (usually UTC); DateTime:ToLocalTime
+        -- is the phone's own local time on the client.
+        local okClock, localTime = pcall(function()
+            return DateTime.now():ToLocalTime()
+        end)
+        if okClock and localTime then
+            local okFormat, formatted = pcall(
+                string.format,
+                "%02d:%02d:%02d",
+                localTime.Hour,
+                localTime.Minute,
+                localTime.Second
+            )
+            if okFormat and type(formatted) == "string" then
+                return formatted
+            end
+        end
+        local ok, value = pcall(os.date, "%H:%M:%S")
+        if ok and type(value) == "string" and value ~= "" then
+            return value
+        end
+        return "--:--:--"
+    end
+
+    local function nowSeconds()
+        local ok, value = pcall(os.time)
+        value = ok and tonumber(value) or nil
+        return value and value == value and math.abs(value) ~= math.huge and value or nil
+    end
+
+    local function dataModelValue(name)
+        local ok, value = pcall(function()
+            return game[name]
+        end)
+        return ok and value ~= nil and tostring(value) or ""
+    end
+
+    local function uptimeText()
+        local started = MiniBlock._toggleStartedAt
+        local now = nowSeconds()
+        local elapsed = 0
+        if started and now and now >= started then
+            elapsed = math.floor(now - started)
+        end
+        local hours = math.floor(elapsed / 3600)
+        local minutes = math.floor((elapsed % 3600) / 60)
+        local seconds = elapsed % 60
+        if hours > 0 then
+            return string.format("%d:%02d:%02d", hours, minutes, seconds)
+        end
+        return string.format("%02d:%02d", minutes, seconds)
+    end
+
+    local function playerCount()
+        local ok, players = pcall(game.GetService, game, "Players")
+        if not ok or not players then
+            return 0
+        end
+        local listed, list = pcall(function()
+            return players:GetPlayers()
+        end)
+        return listed and type(list) == "table" and #list or 0
+    end
+
+    local function toggleStatusConfig()
+        local config = MiniBlock.Config
+        return {
+            Time = config.ToggleShowTime ~= false,
+            Uptime = config.ToggleShowUptime ~= false,
+            Errors = config.ToggleShowErrors ~= false,
+            Job = config.ToggleShowJob == true,
+            Place = config.ToggleShowPlace == true,
+            Players = config.ToggleShowPlayers == true,
+            Template = type(config.ToggleTemplate) == "string" and config.ToggleTemplate or "",
+            Extra = type(config.ToggleExtra) == "string" and config.ToggleExtra or "",
+        }
+    end
+
+    local function renderTemplate(template, values)
+        local text = template:gsub("{(%w+)}", function(token)
+            local value = values[token:lower()]
+            return value ~= nil and tostring(value) or ""
+        end)
+        text = text:gsub("%s+", " ")
+        return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+    end
+
+    local function statusValues()
+        return {
+            time = clockText(),
+            uptime = uptimeText(),
+            errors = tostring(MiniBlock._consoleErrors or 0),
+            job = dataModelValue("JobId"),
+            place = dataModelValue("PlaceId"),
+            players = tostring(playerCount()),
+            version = tostring(MiniBlock.Version or ""),
+            extra = toggleStatusConfig().Extra,
+        }
+    end
+
+    local function statusText()
+        local config, values = toggleStatusConfig(), statusValues()
+        local parts = {}
+        if config.Template ~= "" then
+            local rendered = renderTemplate(config.Template, values)
+            if rendered ~= "" then
+                parts[#parts + 1] = rendered
+            end
+        else
+            if config.Time then
+                parts[#parts + 1] = values.time
+            end
+            if config.Uptime then
+                parts[#parts + 1] = MiniBlock:T("toggle_uptime") .. " " .. values.uptime
+            end
+            if config.Errors then
+                parts[#parts + 1] = MiniBlock:T("toggle_errors") .. " " .. values.errors
+            end
+            if config.Job and values.job ~= "" then
+                parts[#parts + 1] = MiniBlock:T("toggle_job") .. " " .. values.job
+            end
+            if config.Place and values.place ~= "" and values.place ~= "0" then
+                parts[#parts + 1] = MiniBlock:T("toggle_place") .. " " .. values.place
+            end
+            if config.Players then
+                parts[#parts + 1] = MiniBlock:T("toggle_players") .. " " .. values.players
+            end
+            for _, field in ipairs(MiniBlock._toggleFields or {}) do
+                local value = field.Value
+                if type(field.Get) == "function" then
+                    local ok, result = pcall(field.Get)
+                    value = ok and result or nil
+                end
+                if value ~= nil and tostring(value) ~= "" then
+                    local name = type(field.Name) == "string" and field.Name or ""
+                    parts[#parts + 1] = name ~= "" and (name .. " " .. tostring(value))
+                        or tostring(value)
+                end
+            end
+            if config.Extra ~= "" then
+                parts[#parts + 1] = config.Extra
+            end
+        end
+        return (table.concat(parts, "  ·  "):gsub("[%c]", " "))
+    end
+
+    function MiniBlock:RefreshToggleStatus()
+        local bar, button, status = self._toggleBar, self._toggleButton, self._toggleStatusLabel
+        if not bar or not bar.Parent or not button or not status or not button.Parent then
+            return false
+        end
+        local viewport = Utilities.viewport()
+        local textSize = tonumber(self.Config.TextSize) or 12
+        local text = statusText()
+        local placeholder = text == ""
+        local maxWidth = math.max(48, viewport.X - 12)
+        local naturalButton = measureText(button.Text, textSize, self.Theme.font) + 20
+        local buttonWidth = math.min(
+            math.max(naturalButton, 84),
+            math.max(84, math.min(150, maxWidth - TOGGLE_PAD * 2))
+        )
+        local available = math.max(0, maxWidth - TOGGLE_PAD * 2 - buttonWidth - TOGGLE_GAP)
+        local infoWidth = placeholder and 24
+            or math.min(math.max(0, measureText(text, textSize, self.Theme.fontSoft)), available)
+        local height = math.max(TOGGLE_HEIGHT, textSize + 14)
+        local width = math.min(maxWidth, TOGGLE_PAD * 2 + buttonWidth + TOGGLE_GAP + infoWidth)
+        bar.Size = UDim2.fromOffset(width, height)
+        button.Size = UDim2.fromOffset(buttonWidth, height)
+        button.Position = UDim2.fromOffset(TOGGLE_PAD, 0)
+        button.TextSize = textSize
+        status.Size = UDim2.fromOffset(infoWidth, height)
+        status.Position = UDim2.fromOffset(TOGGLE_PAD + buttonWidth + TOGGLE_GAP, 0)
+        status.TextSize = textSize
+        status.Text = placeholder and "..." or text
+        status.TextTransparency = placeholder and 0.5 or 0
+        status.Visible = true
+        local offsetX = tonumber(self.Config.ToggleOffsetX) or 0
+        local offsetY = tonumber(self.Config.ToggleOffsetY) or 0
+        if offsetX ~= offsetX or offsetY ~= offsetY then
+            offsetX, offsetY = 0, 0
+        end
+        bar.Position = UDim2.new(0.5, offsetX, 0, TOGGLE_TOP + offsetY)
+        Utilities.clampToViewport(bar, TOGGLE_MARGIN)
+        self._toggleStatusText = text
+        return true
+    end
+
+    function MiniBlock:SetToggleStatus(values, persist)
+        if type(values) ~= "table" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        local mapping = {
+            Time = "ToggleShowTime",
+            Uptime = "ToggleShowUptime",
+            Errors = "ToggleShowErrors",
+            Job = "ToggleShowJob",
+            Place = "ToggleShowPlace",
+            Players = "ToggleShowPlayers",
+        }
+        for key, field in pairs(mapping) do
+            if values[key] ~= nil then
+                self.Config[field] = values[key] == true
+            end
+        end
+        if values.Template ~= nil then
+            self.Config.ToggleTemplate = type(values.Template) == "string" and values.Template or ""
+        end
+        if values.Extra ~= nil then
+            self.Config.ToggleExtra = type(values.Extra) == "string" and values.Extra or ""
+        end
+        if type(values.Fields) == "table" then
+            local fields = {}
+            for _, field in ipairs(values.Fields) do
+                if type(field) == "table" then
+                    fields[#fields + 1] = {
+                        Name = type(field.Name) == "string" and field.Name or "",
+                        Get = type(field.Get) == "function" and field.Get or nil,
+                        Value = field.Value,
+                    }
+                end
+            end
+            self._toggleFields = fields
+        end
+        self:RefreshToggleStatus()
+        if type(self._togglePanelRefresh) == "function" then
+            self._togglePanelRefresh()
+        end
+        if self._RefreshMenus then
+            self:Run("layout.menus", self._RefreshMenus, self)
+        end
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    function MiniBlock:GetToggleStatus()
+        local config = toggleStatusConfig()
+        config.OffsetX = tonumber(self.Config.ToggleOffsetX) or 0
+        config.OffsetY = tonumber(self.Config.ToggleOffsetY) or 0
+        config.Text = self._toggleStatusText or statusText()
+        return config
+    end
+
+    function MiniBlock:SetTogglePosition(x, y, persist)
+        x, y = tonumber(x), tonumber(y)
+        if
+            not x
+            or not y
+            or x ~= x
+            or y ~= y
+            or math.abs(x) == math.huge
+            or math.abs(y) == math.huge
+        then
+            return false, self:T("MiniBlock-E3005")
+        end
+        self.Config.ToggleOffsetX = x
+        self.Config.ToggleOffsetY = y
+        self:RefreshToggleStatus()
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    function MiniBlock:ResetTogglePosition(persist)
+        self.Config.ToggleOffsetX = 0
+        self.Config.ToggleOffsetY = 0
+        self:RefreshToggleStatus()
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    local function createVisibilityToggle(parent)
+        local old = parent:FindFirstChild("MiniBlockVisibilityToggle")
+        if old then
+            old:Destroy()
+        end
+        local gui = Utilities.create("ScreenGui", {
+            Name = "MiniBlockVisibilityToggle",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            DisplayOrder = 2147483001,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            Parent = parent,
+        })
+        local viewport = Utilities.viewport()
+        local width = math.max(1, math.min(120, viewport.X - 12))
+        local bar = Utilities.create("Frame", {
+            Name = "Bar",
+            Size = UDim2.fromOffset(width, TOGGLE_HEIGHT),
+            Position = UDim2.new(0.5, 0, 0, TOGGLE_TOP),
+            AnchorPoint = Vector2.new(0.5, 0),
+            BackgroundColor3 = MiniBlock.Theme.bg,
+            BackgroundTransparency = MiniBlock.Theme.panelTransparency,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            Parent = gui,
+        })
+        Utilities.surface(bar, "control")
+        Utilities.theme(bar, "bg")
+        local button = Utilities.create("TextButton", {
+            Name = "VisibilityButton",
+            Size = UDim2.fromOffset(width, TOGGLE_HEIGHT),
+            Position = UDim2.fromOffset(TOGGLE_PAD, 0),
+            BackgroundColor3 = MiniBlock.Theme.accent,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = MiniBlock.Theme.font,
+            TextSize = 12,
+            TextColor3 = MiniBlock.Theme.text,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ClipsDescendants = true,
+            Text = "MiniBlock · " .. MiniBlock:T("show"),
+            ZIndex = 10,
+            Parent = bar,
+        })
+        local status = Utilities.create("TextButton", {
+            Name = "StatusInfo",
+            Size = UDim2.fromOffset(0, TOGGLE_HEIGHT),
+            Position = UDim2.fromOffset(TOGGLE_PAD + width + TOGGLE_GAP, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = MiniBlock.Theme.fontSoft,
+            TextSize = MiniBlock.Config.TextSize,
+            TextColor3 = MiniBlock.Theme.subtext,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = "",
+            Visible = false,
+            ClipsDescendants = true,
+            ZIndex = 11,
+            Parent = bar,
+        })
+        return gui, button, bar, status
+    end
+
+    local function closeStatusPanel(owner)
+        if owner._togglePanel then
+            local panel = owner._togglePanel
+            owner._togglePanel = nil
+            owner._togglePanelRefresh = nil
+            if panel.Parent then
+                panel:Destroy()
+            end
+        end
+    end
+
+    function MiniBlock:_ToggleStatusPanel()
+        if self._togglePanel and self._togglePanel.Parent then
+            closeStatusPanel(self)
+            return
+        end
+        local gui, bar = self._toggleGui, self._toggleBar
+        if not gui or not gui.Parent or not bar then
+            return
+        end
+        closeStatusPanel(self)
+        local viewport = Utilities.viewport()
+        local width = math.max(150, math.min(230, viewport.X - 16))
+        local flags = {
+            { key = "ToggleShowTime", label = "toggle_time", fallback = true },
+            { key = "ToggleShowUptime", label = "toggle_uptime", fallback = true },
+            { key = "ToggleShowErrors", label = "toggle_errors", fallback = true },
+            { key = "ToggleShowJob", label = "toggle_job", fallback = false },
+            { key = "ToggleShowPlace", label = "toggle_place", fallback = false },
+            { key = "ToggleShowPlayers", label = "toggle_players", fallback = false },
+        }
+        local rowCount = #flags + 3
+        local rowHeight = 28
+        local height = 34 + rowCount * rowHeight + 6
+        local barHeight = bar.Size.Y.Offset > 0 and bar.Size.Y.Offset or TOGGLE_HEIGHT
+        local top = (bar.Position.Y.Offset or TOGGLE_TOP) + barHeight + 6
+        local panel = Utilities.create("Frame", {
+            Name = "StatusPanel",
+            Size = UDim2.fromOffset(width, height),
+            Position = UDim2.new(0.5, bar.Position.X.Offset or 0, 0, top),
+            AnchorPoint = Vector2.new(0.5, 0),
+            BackgroundColor3 = MiniBlock.Theme.bg,
+            BackgroundTransparency = MiniBlock.Theme.panelTransparency,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            ZIndex = 20,
+            Parent = gui,
+        })
+        Utilities.surface(panel, "window")
+        Utilities.theme(panel, "bg")
+        self._togglePanel = panel
+        local scope = Utilities.Scope()
+        local label = Utilities.create("TextLabel", {
+            Name = "Title",
+            Size = UDim2.new(1, -16, 0, 24),
+            Position = UDim2.fromOffset(8, 5),
+            BackgroundTransparency = 1,
+            Font = MiniBlock.Theme.font,
+            TextSize = MiniBlock.Config.TextSize + 1,
+            TextColor3 = MiniBlock.Theme.text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = self:T("toggle_panel"),
+            ZIndex = 21,
+            Parent = panel,
+        })
+        Utilities.marquee(label, scope)
+        local rows = {}
+        local function addRow(index, text, callback)
+            local row = Utilities.create("TextButton", {
+                Name = "Row" .. index,
+                Size = UDim2.new(1, -12, 0, rowHeight - 3),
+                Position = UDim2.fromOffset(6, 32 + (index - 1) * rowHeight),
+                BackgroundTransparency = 0.9,
+                BorderSizePixel = 0,
+                AutoButtonColor = false,
+                Font = MiniBlock.Theme.fontSoft,
+                TextSize = MiniBlock.Config.TextSize,
+                TextColor3 = MiniBlock.Theme.text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = text,
+                ZIndex = 21,
+                Parent = panel,
+            })
+            Utilities.surface(row, "control")
+            Utilities.feedback(row, scope)
+            Utilities.press(row, scope, callback)
+            return row
+        end
+        local function flagValue(flag)
+            return flag.fallback and self.Config[flag.key] ~= false or self.Config[flag.key] == true
+        end
+        local function flagText(flag)
+            return self:T(flag.label) .. "    " .. self:T(flagValue(flag) and "on" or "off")
+        end
+        local function refreshRows()
+            for index, entry in ipairs(rows) do
+                if entry.row.Parent then
+                    entry.row.Text = entry.text()
+                end
+            end
+        end
+        for index, flag in ipairs(flags) do
+            local row
+            row = addRow(index, flagText(flag), function()
+                self.Config[flag.key] = not flagValue(flag)
+                row.Text = flagText(flag)
+                self:RefreshToggleStatus()
+                if self._RefreshMenus then
+                    self:Run("layout.menus", self._RefreshMenus, self)
+                end
+                self:SaveSettings()
+            end)
+            rows[#rows + 1] = {
+                row = row,
+                text = function()
+                    return flagText(flag)
+                end,
+            }
+        end
+        local base = #flags
+        rows[#rows + 1] = {
+            row = addRow(base + 1, self:T("toggle_reset_position"), function()
+                self:ResetTogglePosition()
+                closeStatusPanel(self)
+                if self.Notify then
+                    self:Notify(
+                        self:T("toggle_panel"),
+                        self:T("toggle_reset_done"),
+                        true,
+                        { Key = "toggle-reset" }
+                    )
+                end
+            end),
+            text = function()
+                return self:T("toggle_reset_position")
+            end,
+        }
+        rows[#rows + 1] = {
+            row = addRow(base + 2, self:T("toggle_clear_errors"), function()
+                self._consoleErrors = 0
+                self:RefreshToggleStatus()
+                refreshRows()
+            end),
+            text = function()
+                return self:T("toggle_clear_errors")
+            end,
+        }
+        rows[#rows + 1] = {
+            row = addRow(base + 3, self:T("close"), function()
+                closeStatusPanel(self)
+            end),
+            text = function()
+                return self:T("close")
+            end,
+        }
+        self._togglePanelRefresh = refreshRows
+        Utilities.clampToViewport(panel, TOGGLE_MARGIN)
+        scope:Connect(panel.Destroying, function()
+            if self._togglePanel == panel then
+                self._togglePanel = nil
+                self._togglePanelRefresh = nil
+            end
+            scope:Destroy()
+        end)
+        scope:AddCleanup(function()
+            if panel.Parent then
+                panel:Destroy()
+            end
+        end)
+    end
+
+    function MiniBlock:CloseStatusPanel()
+        closeStatusPanel(self)
+    end
+
+    function MiniBlock:ToggleStatusPanel()
+        return self:_ToggleStatusPanel()
+    end
+
+    local function bindVisibilityToggle(owner, parent)
+        if owner._toggleGui and owner._toggleGui.Parent then
+            return
+        end
+        if owner._toggleScope then
+            owner._toggleScope:Destroy()
+            owner._toggleScope = nil
+        end
+        closeStatusPanel(owner)
+        local gui, button, bar, status = createVisibilityToggle(parent)
+        owner._toggleGui, owner._toggleButton = gui, button
+        owner._toggleBar, owner._toggleStatusLabel = bar, status
+        owner._toggleStartedAt = owner._toggleStartedAt or nowSeconds()
+        owner._consoleErrors = tonumber(owner._consoleErrors) or 0
+        local scope = Utilities.Scope()
+        owner._toggleScope = scope
+        Utilities.marquee(button, scope)
+        Utilities.feedback(button, scope)
+        Utilities.press(button, scope, function()
+            owner:ToggleVisible()
+        end)
+        Utilities.press(status, scope, function()
+            owner:_ToggleStatusPanel()
+        end)
+        local okLog, logService = pcall(game.GetService, game, "LogService")
+        if okLog and logService and logService.MessageOut then
+            scope:Connect(logService.MessageOut, function(_, messageType)
+                if messageType == Enum.MessageType.MessageError then
+                    owner._consoleErrors = (owner._consoleErrors or 0) + 1
+                end
+            end)
+        end
+        local okRun, runService = pcall(game.GetService, game, "RunService")
+        if okRun and runService and runService.Heartbeat then
+            local elapsed = 0
+            scope:Connect(runService.Heartbeat, function(delta)
+                elapsed = elapsed + (tonumber(delta) or 0)
+                if elapsed < 1 then
+                    return
+                end
+                elapsed = 0
+                owner:RefreshToggleStatus()
+            end)
+        end
+        owner:RefreshToggleStatus()
+        scope:AddCleanup(function()
+            closeStatusPanel(owner)
+            if gui.Parent then
+                gui:Destroy()
+            end
+            if owner._toggleGui == gui then
+                owner._toggleGui = nil
+            end
+            if owner._toggleButton == button then
+                owner._toggleButton = nil
+            end
+            if owner._toggleBar == bar then
+                owner._toggleBar = nil
+            end
+            if owner._toggleStatusLabel == status then
+                owner._toggleStatusLabel = nil
+            end
+        end)
+    end
+
+    local function refreshViewport(self)
+        local viewport, scale = Utilities.viewport(), fitScale()
+        if self._globalScale then
+            self._globalScale.Scale = scale
+        end
+        if self._canvas then
+            self._canvas.Size = UDim2.fromOffset(viewport.X / scale, viewport.Y / scale)
+        end
+        if self._RefreshMenus then
+            self:Run("layout.menus", self._RefreshMenus, self)
+        end
+        if self._RefreshStatus then
+            self:Run("layout.status", self._RefreshStatus, self)
+        end
+        if self._RefreshDetails then
+            self:Run("layout.details", self._RefreshDetails, self)
+        end
+        if self._RefreshNotifications then
+            self:Run("layout.notifications", self._RefreshNotifications, self)
+        end
+        if self._RefreshText then
+            self:_RefreshText()
+        end
+        if self._toggleButton and self._toggleButton.Parent then
+            self:RefreshToggleStatus()
+        end
+        if self._togglePanel and self._togglePanel.Parent then
+            Utilities.clampToViewport(self._togglePanel, TOGGLE_MARGIN)
+        end
+    end
+
+    function MiniBlock:Init()
+        if self._gui and self._gui.Parent then
+            bindVisibilityToggle(self, self._gui.Parent)
+            return self
+        end
+        if self._destroying then
+            return nil
+        end
+        local parent = Utilities.playerGui()
+        if not parent then
+            self:ReportError(
+                "MiniBlock-E1007",
+                "ui.init",
+                "PlayerGui and CoreGui are unavailable",
+                { Popup = false }
+            )
+            return nil
+        end
+        for _, child in ipairs(parent:GetChildren()) do
+            if child.Name == "MiniBlock" or child.Name == "MiniBlockVisibilityToggle" then
+                child:Destroy()
+            end
+        end
+        local gui = Utilities.create("ScreenGui", {
+            Name = "MiniBlock",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            DisplayOrder = 2147483000,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            Parent = parent,
+        })
+        if not gui.Parent then
+            return nil
+        end
+        self._gui, self._destroyed, self._visible = gui, false, true
+        local viewport, scale = Utilities.viewport(), fitScale()
+        self._canvas = Utilities.create("Frame", {
+            Name = "Canvas",
+            Size = UDim2.fromOffset(viewport.X / scale, viewport.Y / scale),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Parent = gui,
+        })
+        self._globalScale = Utilities.create("UIScale", { Scale = scale, Parent = self._canvas })
+        menuCounter = 0
+        local scope = Utilities.Scope()
+        self._rootScope = scope
+        scope:Connect(gui.Destroying, function()
+            if not self._destroying then
+                self:Destroy()
+            end
+        end)
+        local currentCameraConnection
+        local function bindCamera()
+            if currentCameraConnection then
+                pcall(function()
+                    currentCameraConnection:Disconnect()
+                end)
+                scope.connections[currentCameraConnection] = nil
+                currentCameraConnection = nil
+            end
+            local camera = workspace.CurrentCamera
+            if camera then
+                currentCameraConnection = scope:Connect(
+                    camera:GetPropertyChangedSignal("ViewportSize"),
+                    function()
+                        refreshViewport(self)
+                    end
+                )
+            end
+            refreshViewport(self)
+        end
+        scope:Connect(workspace:GetPropertyChangedSignal("CurrentCamera"), bindCamera)
+        bindCamera()
+        bindVisibilityToggle(self, parent)
+        self:SetVisible(true)
+        refreshViewport(self)
+        return self
+    end
+
+    function MiniBlock:Destroy()
+        if self._destroying then
+            return
+        end
+        self._destroying = true
+        if self._ClearDetails then
+            pcall(self._ClearDetails)
+        end
+        if self._ClearNotifications then
+            pcall(self._ClearNotifications)
+        end
+        local menus = {}
+        for _, menu in pairs(self.menus) do
+            menus[#menus + 1] = menu
+        end
+        for _, menu in ipairs(menus) do
+            pcall(function()
+                menu:Destroy()
+            end)
+        end
+        if self._ClearStatus then
+            pcall(self._ClearStatus)
+        end
+        local scopes = {}
+        for scope in pairs(self._scopes or {}) do
+            scopes[#scopes + 1] = scope
+        end
+        for _, scope in ipairs(scopes) do
+            pcall(function()
+                scope:Destroy()
+            end)
+        end
+        if self._toggleGui then
+            pcall(function()
+                self._toggleGui:Destroy()
+            end)
+        end
+        if self._gui then
+            pcall(function()
+                self._gui:Destroy()
+            end)
+        end
+        self._toggleGui, self._toggleButton, self._gui, self._globalScale = nil, nil, nil, nil
+        self._toggleBar, self._toggleStatusLabel, self._toggleStatusText = nil, nil, nil
+        self._togglePanel, self._togglePanelRefresh, self._toggleStartedAt = nil, nil, nil
+        self._consoleErrors = nil
+        self._canvas = nil
+        self._visible, self.__alive, self._destroyed = false, false, true
+        self.menus = {}
+        table.clear(self._themeObjects)
+        table.clear(self._localizedObjects)
+        if self._ClearText then
+            self:_ClearText()
+        end
+        local environment = _G
+        if type(getgenv) == "function" then
+            local ok, result = pcall(getgenv)
+            if ok and type(result) == "table" then
+                environment = result
+            end
+        end
+        if environment.MiniBlock == self then
+            environment.MiniBlock = nil
+        end
+        self._destroying = false
+    end
+
+    function MiniBlock:SetVisible(value)
+        value = value ~= false
+        if not self._gui or not self._gui.Parent then
+            if not value then
+                return false
+            end
+            if not self:Init() then
+                return false
+            end
+        end
+        self._visible = value
+        self._gui.Enabled = value
+        if self._toggleButton and self._toggleButton.Parent then
+            self._toggleButton.Text = "MiniBlock · " .. self:T(value and "hide" or "restore")
+            self._toggleButton.TextColor3 = value and MiniBlock.Theme.text or MiniBlock.Theme.accent
+            self:RefreshToggleStatus()
+        end
+        if not value then
+            closeStatusPanel(self)
+        end
+        return value
+    end
+
+    function MiniBlock:ToggleVisible()
+        return self:SetVisible(not (self._gui and self._gui.Enabled == true))
+    end
+
+    local function toggleFace(button, scope, subtitle, checkbox)
+        button.TextTransparency = 1
+        local label = Utilities.create("TextLabel", {
+            Name = "Caption",
+            BackgroundTransparency = 1,
+            Text = "",
+            TextColor3 = MiniBlock.Theme.text,
+            Font = MiniBlock.Theme.fontSoft,
+            TextSize = MiniBlock.Config.TextSize,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = button,
+        })
+        local badge = Utilities.create("TextLabel", {
+            Name = "State",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Text = "",
+            Font = MiniBlock.Theme.font,
+            TextSize = math.max(10, MiniBlock.Config.TextSize - 1),
+            Parent = button,
+        })
+        local track = Utilities.create("Frame", {
+            Name = checkbox and "Checkbox" or "SwitchTrack",
+            BorderSizePixel = 0,
+            Parent = button,
+        })
+        -- Shape geometry is independent of the theme's configurable control corners.
+        local trackCorner = Utilities.round(track, checkbox and 3 or 24)
+        if not checkbox then
+            trackCorner.CornerRadius = UDim.new(1, 0)
+        end
+        local knob
+        if checkbox then
+            knob = Utilities.create("TextLabel", {
+                Name = "Checkmark",
+                Size = UDim2.new(1, 0, 1, 0),
+                BackgroundTransparency = 1,
+                Font = MiniBlock.Theme.font,
+                Text = "✓",
+                TextXAlignment = Enum.TextXAlignment.Center,
+                Parent = track,
+            })
+            Utilities.outline(track)
+        else
+            knob = Utilities.create(
+                "Frame",
+                { Name = "SwitchThumb", BorderSizePixel = 0, Parent = track }
+            )
+            Utilities.round(knob, 24).CornerRadius = UDim.new(1, 0)
+        end
+        Utilities.marquee(label, scope)
+        local source
+        if subtitle then
+            source = Utilities.create("TextLabel", {
+                Name = "Source",
+                BackgroundTransparency = 1,
+                Text = "",
+                TextColor3 = MiniBlock.Theme.subtext,
+                Font = MiniBlock.Theme.fontSoft,
+                TextSize = math.max(10, MiniBlock.Config.TextSize - 2),
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Parent = button,
+            })
+            Utilities.marquee(source, scope)
+        end
+        return {
+            row = button,
+            label = label,
+            badge = badge,
+            source = source,
+            track = track,
+            knob = knob,
+            checkbox = checkbox == true,
+            scope = scope,
+        }
+    end
+
+    local function paintToggle(control, face, animate)
+        face = face or control.face
+        local active, theme = control.value == true, MiniBlock.Theme
+        local title = control.option.NameKey and MiniBlock:T(control.option.NameKey) or control.name
+        local row = face and face.row or control.row
+        row.BackgroundColor3 = theme.bgSoft
+        row.TextColor3 = theme.text
+        row.Text = title .. "  ·  " .. MiniBlock:T(active and "on" or "off")
+        if not face then
+            return
+        end
+        local fontSize = MiniBlock.Config.TextSize
+        local height = row.Size.Y.Offset
+        local trackHeight = math.max(16, math.min(height - 10, fontSize + 8))
+        local trackWidth = face.checkbox and trackHeight or math.floor(trackHeight * 1.85)
+        local badgeWidth = math.max(26, fontSize * 2.1)
+        local showState = row.AbsoluteSize.X / Utilities.scale() >= trackWidth + badgeWidth + 64
+        local reserved = trackWidth + (showState and badgeWidth + 26 or 24)
+        face.badge.Visible = showState
+        face.label.Text, face.label.TextColor3, face.label.TextSize = title, theme.text, fontSize
+        face.label.Font, face.badge.Font = theme.fontSoft, theme.font
+        face.label.Position = UDim2.fromOffset(8, 0)
+        face.label.Size = UDim2.new(
+            1,
+            -reserved,
+            face.source and 0 or 1,
+            face.source and math.floor(height * 0.58) or 0
+        )
+        face.badge.Text = MiniBlock:T(active and "on" or "off")
+        face.badge.TextSize = math.max(10, fontSize - 2)
+        face.badge.TextColor3 = active and theme.accent or theme.subtext
+        face.badge.Size = UDim2.fromOffset(badgeWidth, trackHeight)
+        face.badge.AnchorPoint = Vector2.new(1, 0.5)
+        face.badge.Position = UDim2.new(1, -trackWidth - 12, 0.5, 0)
+        face.track.Size = UDim2.fromOffset(trackWidth, trackHeight)
+        face.track.AnchorPoint = Vector2.new(1, 0.5)
+        face.track.Position = UDim2.new(1, -8, 0.5, 0)
+        local trackProperties = { BackgroundColor3 = active and theme.accent or theme.panel }
+        local knobProperties
+        if face.checkbox then
+            face.knob.Font, face.knob.TextSize = theme.font, trackHeight - 2
+            face.knob.TextColor3 = theme.bg
+            knobProperties = { TextTransparency = active and 0 or 1 }
+        else
+            local diameter = trackHeight - 6
+            face.knob.Size = UDim2.fromOffset(diameter, diameter)
+            face.knob.AnchorPoint = Vector2.new(0, 0.5)
+            face.knob.BackgroundColor3 = active and theme.bg or theme.subtext
+            knobProperties =
+                { Position = UDim2.new(0, active and trackWidth - diameter - 3 or 3, 0.5, 0) }
+        end
+        if animate or face.hasAnimation then
+            -- A layout/theme refresh cancels an in-flight target based on old dimensions.
+            Utilities.tween(face.scope, face.track, animate and 0.14 or 0, trackProperties)
+            Utilities.tween(face.scope, face.knob, animate and 0.14 or 0, knobProperties)
+        else
+            for property, value in pairs(trackProperties) do
+                face.track[property] = value
+            end
+            for property, value in pairs(knobProperties) do
+                face.knob[property] = value
+            end
+        end
+        face.hasAnimation = animate == true
+        if face.source then
+            local menu = control.menu
+            face.source.Text = menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey)
+                or menu.title
+            face.source.TextColor3, face.source.TextSize = theme.subtext, math.max(10, fontSize - 2)
+            face.source.Position = UDim2.fromOffset(8, math.floor(height * 0.58))
+            face.source.Font = theme.fontSoft
+            face.source.Size = UDim2.new(1, -reserved, 0, math.floor(height * 0.38))
+        end
+    end
+
+    local function syncFeatureStatus(control, active)
+        if control.option.Status == false then
+            return
+        end
+        local enabled = active == true and not control.menu.destroyed
+        local displayKey = control.option.NameKey
+        -- The public status panel is keyed by feature name. Keep a shared name enabled
+        -- while any live source menu still owns an enabled control of that name.
+        for _, menu in pairs(MiniBlock.menus) do
+            local other = not menu.destroyed and menu.controls[control.name]
+            if
+                other
+                and other.option.Type == "toggle"
+                and other.value == true
+                and other.option.Status ~= false
+            then
+                enabled, displayKey = true, other.option.NameKey or displayKey
+            end
+        end
+        MiniBlock:SetFeatureStatus(control.name, enabled, displayKey)
+    end
+
+    local function updateToggle(control, value, fireCallback)
+        control.value = value == true
+        paintToggle(control, nil, fireCallback)
+        if control.option.Type == "toggle" then
+            syncFeatureStatus(control, control.value)
+        end
+        if control.shortcut then
+            paintToggle(control, control.shortcutFace, fireCallback)
+        end
+        if fireCallback then
+            Utilities.call(
+                (control.option.Type or "toggle") .. "." .. control.name,
+                control.option.Callback,
+                control.value
+            )
+        end
+    end
+
+    -- All source menus share one root-owned panel; individual menus own only their pins.
+    local function refreshShortcuts()
+        local panel = MiniBlock._shortcutPanel
+        if not panel or not panel.Parent then
+            return
+        end
+        local bounds, config, theme = Utilities.canvasSize(), MiniBlock.Config, MiniBlock.Theme
+        local padding, gap = config.WindowPadding, config.ItemSpacing
+        local width = math.max(1, math.min(config.ShortcutWidth, bounds.X - 12))
+        local headerHeight = config.HeaderHeight
+        local columns = math.max(
+            1,
+            math.min(config.ShortcutColumns, math.floor((width - 2 * padding + gap) / (116 + gap)))
+        )
+        local cellWidth = math.max(1, (width - 2 * padding - (columns - 1) * gap) / columns)
+        local cellHeight = math.max(config.ItemHeight + 16, config.TextSize * 2 + 20)
+        local controls = MiniBlock._shortcutControls or {}
+        local count = #controls
+        local rows = math.ceil(count / columns)
+        local contentHeight = padding * 2 + rows * (cellHeight + gap) - (rows > 0 and gap or 0)
+        local footerHeight = math.max(20, config.TextSize + 6)
+        local maxHeight = math.max(
+            headerHeight + footerHeight + 1,
+            math.min(config.ShortcutMaxHeight, bounds.Y - 12)
+        )
+        local visibleHeight =
+            math.min(contentHeight, math.max(1, maxHeight - headerHeight - footerHeight))
+        local collapsed = config.ShortcutCollapsed
+        panel.Size = UDim2.fromOffset(
+            width,
+            collapsed and headerHeight or headerHeight + visibleHeight + footerHeight
+        )
+        panel.Visible = count > 0
+        panel.BackgroundColor3, panel.BackgroundTransparency = theme.bg, theme.panelTransparency
+        MiniBlock._shortcutHeader.TextColor3, MiniBlock._shortcutHeader.TextSize =
+            theme.text, config.TextSize + 1
+        MiniBlock._shortcutHeader.Text = MiniBlock:T("shortcuts") .. "  ·  " .. count
+        MiniBlock._shortcutHeader.Size = UDim2.new(1, -padding * 2 - 36, 0, headerHeight)
+        MiniBlock._shortcutHeader.Position = UDim2.fromOffset(padding, 0)
+        MiniBlock._shortcutFold.Size = UDim2.fromOffset(30, math.max(22, headerHeight - 10))
+        MiniBlock._shortcutFold.Position = UDim2.new(1, -padding - 30, 0, 5)
+        MiniBlock._shortcutFold.BackgroundColor3, MiniBlock._shortcutFold.TextColor3 =
+            theme.panel, theme.text
+        MiniBlock._shortcutFold.Text = collapsed and "+" or "−"
+        local content = MiniBlock._shortcutContent
+        content.Position = UDim2.fromOffset(0, headerHeight)
+        content.Size = UDim2.new(1, 0, 0, visibleHeight)
+        content.CanvasSize = UDim2.fromOffset(0, contentHeight)
+        content.ScrollBarImageColor3, content.Visible = theme.accent, not collapsed
+        MiniBlock._shortcutHint.Text, MiniBlock._shortcutHint.TextColor3 =
+            MiniBlock:T("shortcut_hint"), theme.subtext
+        MiniBlock._shortcutHint.TextSize = math.max(10, config.TextSize - 2)
+        MiniBlock._shortcutHint.Position = UDim2.fromOffset(padding, headerHeight + visibleHeight)
+        MiniBlock._shortcutHint.Size = UDim2.new(1, -padding * 2, 0, footerHeight)
+        MiniBlock._shortcutHint.Visible = not collapsed
+        for index, control in ipairs(controls) do
+            local row, col = math.floor((index - 1) / columns), (index - 1) % columns
+            control.shortcut.Position = UDim2.fromOffset(
+                padding + col * (cellWidth + gap),
+                padding + row * (cellHeight + gap)
+            )
+            control.shortcut.Size = UDim2.fromOffset(cellWidth, cellHeight)
+            paintToggle(control, control.shortcutFace)
+        end
+        MiniBlock._shortcutColumns = columns
+        Utilities.clampToViewport(panel)
+    end
+
+    function MiniBlock:SetShortcutsCollapsed(value, persist)
+        self.Config.ShortcutCollapsed = value == true
+        refreshShortcuts()
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return self.Config.ShortcutCollapsed
+    end
+
+    function MiniBlock:SetShortcutPosition(x, y, persist)
+        x, y = tonumber(x), tonumber(y)
+        if
+            not x
+            or not y
+            or x ~= x
+            or y ~= y
+            or math.abs(x) == math.huge
+            or math.abs(y) == math.huge
+        then
+            return false
+        end
+        self.Config.ShortcutPosition = { x = x, y = y }
+        if self._shortcutPanel and self._shortcutPanel.Parent then
+            self._shortcutPanel.Position = UDim2.fromOffset(x, y)
+            Utilities.clampToViewport(self._shortcutPanel)
+            local point = self._shortcutPanel.Position
+            self.Config.ShortcutPosition = { x = point.X.Offset, y = point.Y.Offset }
+        end
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    local unpinControl
+    local function ensureShortcutPanel(menu)
+        if MiniBlock._shortcutPanel and MiniBlock._shortcutPanel.Parent then
+            return
+        end
+        local scope = Utilities.Scope()
+        local panel = Utilities.create("Frame", {
+            Name = "MiniBlockShortcuts",
+            Size = UDim2.fromOffset(MiniBlock.Config.ShortcutWidth, 100),
+            Position = UDim2.fromOffset(
+                menu.frame.Position.X.Offset + 24,
+                menu.frame.Position.Y.Offset + 40
+            ),
+            BackgroundColor3 = MiniBlock.Theme.bg,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            Parent = MiniBlock._canvas,
+        })
+        Utilities.surface(panel, "window")
+        local saved = MiniBlock.Config.ShortcutPosition
+        if type(saved) == "table" then
+            local x, y = tonumber(saved.x), tonumber(saved.y)
+            if
+                x
+                and y
+                and x == x
+                and y == y
+                and math.abs(x) < math.huge
+                and math.abs(y) < math.huge
+            then
+                panel.Position = UDim2.fromOffset(x, y)
+            end
+        end
+        local header = Utilities.create("TextLabel", {
+            Name = "ShortcutHeader",
+            BackgroundTransparency = 1,
+            Font = MiniBlock.Theme.font,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Active = true,
+            Parent = panel,
+        })
+        local fold = Utilities.create("TextButton", {
+            Name = "Collapse",
+            Text = "−",
+            TextSize = 18,
+            Font = MiniBlock.Theme.font,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Parent = panel,
+        })
+        Utilities.surface(fold, "control")
+        local content = Utilities.create("ScrollingFrame", {
+            Name = "ShortcutContent",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            CanvasSize = UDim2.new(),
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ClipsDescendants = true,
+            Parent = panel,
+        })
+        local hint = Utilities.create("TextLabel", {
+            Name = "Hint",
+            BackgroundTransparency = 1,
+            Font = MiniBlock.Theme.fontSoft,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = panel,
+        })
+        MiniBlock._shortcutPanel, MiniBlock._shortcutHeader, MiniBlock._shortcutFold =
+            panel, header, fold
+        MiniBlock._shortcutContent, MiniBlock._shortcutHint, MiniBlock._shortcutScope =
+            content, hint, scope
+        MiniBlock._shortcutControls = MiniBlock._shortcutControls or {}
+        Utilities.marquee(header, scope)
+        Utilities.marquee(hint, scope)
+        Utilities.feedback(fold, scope)
+        scope:Connect(fold.Activated, function()
+            MiniBlock:SetShortcutsCollapsed(not MiniBlock.Config.ShortcutCollapsed)
+        end)
+        Utilities.draggable(panel, header, scope, {
+            onEnd = function()
+                local point = panel.Position
+                MiniBlock.Config.ShortcutPosition = { x = point.X.Offset, y = point.Y.Offset }
+                MiniBlock:SaveSettings()
+            end,
+        })
+        scope:Connect(panel.Destroying, function()
+            if MiniBlock._shortcutPanel ~= panel then
+                return
+            end
+            MiniBlock._shortcutPanel, MiniBlock._shortcutHeader, MiniBlock._shortcutFold =
+                nil, nil, nil
+            MiniBlock._shortcutContent, MiniBlock._shortcutHint, MiniBlock._shortcutScope =
+                nil, nil, nil
+            local controls = MiniBlock._shortcutControls
+            MiniBlock._shortcutControls = {}
+            for _, control in ipairs(controls) do
+                unpinControl(control)
+            end
+            scope:Destroy()
+        end)
+        if not MiniBlock._shortcutRootCleanup then
+            MiniBlock._shortcutRootCleanup = true
+            MiniBlock._rootScope:AddCleanup(function()
+                if MiniBlock._shortcutPanel and MiniBlock._shortcutPanel.Parent then
+                    MiniBlock._shortcutPanel:Destroy()
+                end
+                MiniBlock._shortcutRootCleanup = nil
+            end)
+        end
+    end
+
+    unpinControl = function(control)
+        if not control.shortcut then
+            return false
+        end
+        local button, scope = control.shortcut, control.shortcutScope
+        control.shortcut, control.shortcutScope, control.shortcutFace = nil, nil, nil
+        for index, item in ipairs(MiniBlock._shortcutControls or {}) do
+            if item == control then
+                table.remove(MiniBlock._shortcutControls, index)
+                break
+            end
+        end
+        if scope then
+            scope:Destroy()
+        end
+        if button.Parent then
+            button:Destroy()
+        end
+        refreshShortcuts()
+        return true
+    end
+
+    function MiniBlock:ClearShortcuts()
+        local controls = {}
+        for _, control in ipairs(self._shortcutControls or {}) do
+            controls[#controls + 1] = control
+        end
+        for _, control in ipairs(controls) do
+            unpinControl(control)
+        end
+    end
+
+    local function pinControl(menu, control)
+        if control.option.Type ~= "toggle" or menu.destroyed then
+            return false
+        end
+        if control.shortcut and control.shortcut.Parent then
+            return true
+        end
+        ensureShortcutPanel(menu)
+        local scope = Utilities.Scope()
+        local button = Utilities.create("TextButton", {
+            Name = "Shortcut_" .. control.name,
+            Size = UDim2.fromOffset(120, 50),
+            BorderSizePixel = 0,
+            BackgroundTransparency = 0.04,
+            AutoButtonColor = false,
+            Font = MiniBlock.Theme.fontSoft,
+            TextSize = MiniBlock.Config.TextSize,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = MiniBlock._shortcutContent,
+        })
+        Utilities.surface(button, "control")
+        Utilities.feedback(button, scope)
+        control.shortcut, control.shortcutScope = button, scope
+        control.shortcutFace = toggleFace(button, scope, true)
+        MiniBlock._shortcutControls[#MiniBlock._shortcutControls + 1] = control
+        Utilities.press(button, scope, function()
+            updateToggle(control, not control.value, true)
+        end, function()
+            unpinControl(control)
+        end)
+        scope:Connect(button.Destroying, function()
+            if control.shortcut == button then
+                unpinControl(control)
+            end
+        end)
+        refreshShortcuts()
+        return true
+    end
+
+    local layoutMenu
+
+    local function colorValue(value)
+        if typeof(value) == "Color3" then
+            return value
+        end
+        if type(value) == "string" then
+            local hex = value:match("^#?(%x%x%x%x%x%x)$")
+            if hex then
+                return Color3.fromRGB(
+                    tonumber(hex:sub(1, 2), 16),
+                    tonumber(hex:sub(3, 4), 16),
+                    tonumber(hex:sub(5, 6), 16)
+                )
+            end
+        end
+    end
+
+    local function colorCaption(value)
+        return string.format(
+            "#%02X%02X%02X",
+            math.floor(value.R * 255 + 0.5),
+            math.floor(value.G * 255 + 0.5),
+            math.floor(value.B * 255 + 0.5)
+        )
+    end
+
+    local function buildOption(menu, option, index, parent)
+        local scope = Utilities.Scope()
+        menu.scope:AddCleanup(function()
+            scope:Destroy()
+        end)
+        local name = safeTitle(option.Name or ("Option" .. index))
+        local optionType = option.Type or "button"
+        local viewport, _, _, _, itemHeight = dimensions()
+        local y = (index - 1) * (itemHeight + 4)
+        local hasDetails = type(option.Details) == "table" and #option.Details > 0
+        local rowClass = optionType == "input" and "TextBox" or "TextButton"
+        local rowProperties = {
+            Name = "Option_" .. index,
+            Size = UDim2.new(1, hasDetails and -58 or -12, 0, itemHeight),
+            Position = UDim2.new(0, 6, 0, y),
+            BackgroundColor3 = MiniBlock.Theme.bgSoft,
+            BackgroundTransparency = 0.08,
+            BorderSizePixel = 1,
+            BorderColor3 = MiniBlock.Theme.stroke,
+            Font = MiniBlock.Theme.fontSoft,
+            TextSize = math.clamp(itemHeight * 0.4, 10, 14),
+            TextColor3 = MiniBlock.Theme.text,
+            Text = name,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = parent,
+        }
+        if optionType == "input" then
+            rowProperties.ClearTextOnFocus = false
+            rowProperties.PlaceholderText =
+                tostring(option.Placeholder or MiniBlock:T("input_hint"))
+            rowProperties.Text = tostring(option.Default or "")
+        else
+            rowProperties.AutoButtonColor = false
+        end
+        local row = Utilities.create(rowClass, rowProperties)
+        Utilities.create(
+            "UIPadding",
+            { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6), Parent = row }
+        )
+        Utilities.theme(row, "bgSoft")
+        Utilities.theme(row, "text")
+        Utilities.surface(row, "control")
+        if optionType ~= "input" then
+            Utilities.feedback(row, scope)
+        end
+        if optionType ~= "input" and optionType ~= "toggle" and optionType ~= "checkbox" then
+            Utilities.marquee(row, scope)
+        elseif optionType == "input" and option.PlaceholderKey then
+            MiniBlock:BindText(row, option.PlaceholderKey, "PlaceholderText")
+        end
+        local control = {
+            value = option.Default,
+            row = row,
+            name = name,
+            option = option,
+            menu = menu,
+            scope = scope,
+        }
+        if optionType == "input" then
+            control.inputLabel = Utilities.create("TextLabel", {
+                Name = "InputCaption_" .. index,
+                BackgroundTransparency = 1,
+                Text = option.NameKey and MiniBlock:T(option.NameKey) or name,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Font = MiniBlock.Theme.fontSoft,
+                TextSize = MiniBlock.Config.TextSize,
+                TextColor3 = MiniBlock.Theme.subtext,
+                Parent = parent,
+            })
+            Utilities.theme(control.inputLabel, "subtext")
+            if option.NameKey then
+                MiniBlock:BindText(control.inputLabel, option.NameKey)
+            end
+            Utilities.marquee(control.inputLabel, scope)
+        end
+        local booleanControl = optionType == "toggle" or optionType == "checkbox"
+        if booleanControl then
+            control.face = toggleFace(row, scope, false, optionType == "checkbox")
+            -- Caption and geometric indicator supply their own insets.
+            local padding = row:FindFirstChildOfClass("UIPadding")
+            if padding then
+                padding:Destroy()
+            end
+        end
+        control.choices = type(option.Options) == "table" and option.Options or {}
+        local function paintValue()
+            local title = option.NameKey and MiniBlock:T(option.NameKey) or name
+            if optionType == "dropdown" then
+                row.Text = title
+                    .. "  ·  "
+                    .. tostring(control.value == nil and "—" or control.value)
+                    .. (control.open and "  ▴" or "  ▾")
+            elseif optionType == "color" then
+                row.Text = title
+                    .. "  ·  "
+                    .. colorCaption(control.value)
+                    .. (control.open and "  ▴" or "  ▾")
+                -- Keep the caption readable; the swatch carries the chosen color.
+                row.BackgroundColor3 = MiniBlock.Theme.bgSoft
+                if control.swatch then
+                    control.swatch.BackgroundColor3 = control.value
+                end
+            elseif optionType == "input" then
+                row.Text = tostring(control.value == nil and "" or control.value)
+            end
+        end
+        local function applyValue(value, fireCallback)
+            if menu.destroyed or control.destroyed then
+                return false
+            end
+            if booleanControl then
+                updateToggle(control, value, fireCallback)
+            else
+                if optionType == "color" then
+                    value = colorValue(value)
+                    if not value then
+                        return false
+                    end
+                end
+                control.value = value
+                control.choiceIndex = nil
+                for pos, candidate in ipairs(control.choices) do
+                    if candidate == value then
+                        control.choiceIndex = pos
+                        break
+                    end
+                end
+                paintValue()
+                if fireCallback then
+                    Utilities.call(optionType .. "." .. name, option.Callback, control.value)
+                end
+            end
+            if control.paintChoices then
+                control.paintChoices()
+            end
+            return true
+        end
+        function control:Get()
+            return self.value
+        end
+        function control:Set(value)
+            return applyValue(value, true)
+        end
+        function control:Refresh()
+            if menu.destroyed or self.destroyed or self.editing then
+                return false
+            end
+            if type(option.GetValue) == "function" then
+                local ok, value = Utilities.call("control.get." .. name, option.GetValue)
+                if ok then
+                    return applyValue(value, false)
+                end
+            end
+            if booleanControl then
+                paintToggle(self)
+            else
+                paintValue()
+            end
+            return true
+        end
+        local initial = option.Default
+        if optionType == "dropdown" then
+            initial = control.choices[1]
+            for _, value in ipairs(control.choices) do
+                if value == option.Default then
+                    initial = value
+                    break
+                end
+            end
+        elseif optionType == "color" then
+            initial = colorValue(initial) or MiniBlock.Theme.accent
+        end
+        applyValue(initial, false)
+        control:Refresh()
+        if optionType == "input" then
+            scope:Connect(row.Focused, function()
+                control.editing = true
+            end)
+            scope:Connect(row.FocusLost, function(enter)
+                control.editing = false
+                if enter then
+                    control:Set(row.Text)
+                end
+            end)
+        elseif optionType == "color" then
+            control.swatch = Utilities.create("Frame", {
+                Name = "ColorSwatch",
+                BorderSizePixel = 0,
+                BackgroundColor3 = control.value,
+                Size = UDim2.fromOffset(14, 14),
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -6, 0.5, 0),
+                Parent = row,
+            })
+            Utilities.round(control.swatch, 3)
+            local padding = row:FindFirstChildOfClass("UIPadding")
+            if padding then
+                padding.PaddingRight = UDim.new(0, 26)
+            end
+        end
+        control.paintValue = paintValue
+
+        if hasDetails then
+            local detailButton = Utilities.create("TextButton", {
+                Name = "Details_" .. index,
+                Size = UDim2.new(0, 48, 0, itemHeight),
+                Position = UDim2.new(1, -54, 0, y),
+                BackgroundColor3 = MiniBlock.Theme.panel,
+                BorderSizePixel = 1,
+                BorderColor3 = MiniBlock.Theme.stroke,
+                AutoButtonColor = false,
+                Font = MiniBlock.Theme.fontSoft,
+                TextSize = 11,
+                TextColor3 = MiniBlock.Theme.text,
+                Text = MiniBlock:T("settings"),
+                Parent = parent,
+            })
+            control.detailButton = detailButton
+            Utilities.surface(detailButton, "control")
+            Utilities.feedback(detailButton, scope)
+            Utilities.marquee(detailButton, scope)
+            scope:Connect(detailButton.Activated, function()
+                if not MiniBlock._OpenDetail then
+                    return
+                end
+                local detail = MiniBlock._OpenDetail(option, detailButton)
+                if detail and detailButton.Parent then
+                    detailButton.Text = MiniBlock:T(detail.Visible and "hide" or "settings")
+                end
+            end)
+        end
+
+        if optionType == "dropdown" or optionType == "color" then
+            function control:SetOpen(value)
+                if self.destroyed or menu.destroyed then
+                    return false
+                end
+                value = value == true
+                if self.open == value then
+                    return value
+                end
+                if value and menu.openControl and menu.openControl ~= self then
+                    menu.openControl:SetOpen(false)
+                end
+                self.open = value
+                if not value then
+                    if self.pickerScope then
+                        self.pickerScope:Destroy()
+                        self.pickerScope = nil
+                    end
+                    if self.picker then
+                        self.picker:Destroy()
+                        self.picker = nil
+                    end
+                    self.pickerItems = nil
+                    if menu.openControl == self then
+                        menu.openControl = nil
+                    end
+                else
+                    menu.openControl = self
+                    self.pickerScope = Utilities.Scope()
+                    self.picker = Utilities.create("ScrollingFrame", {
+                        Name = "Choices_" .. index,
+                        BackgroundColor3 = MiniBlock.Theme.panel,
+                        BorderSizePixel = 0,
+                        ScrollBarThickness = 3,
+                        CanvasSize = UDim2.new(),
+                        ScrollingDirection = Enum.ScrollingDirection.Y,
+                        ClipsDescendants = true,
+                        Parent = parent,
+                    })
+                    local picker = self.picker
+                    self.pickerScope:Connect(picker.Destroying, function()
+                        if self.picker == picker then
+                            self.picker = nil
+                            self:SetOpen(false)
+                        end
+                    end)
+                    Utilities.surface(self.picker, "control")
+                    self.pickerItems = {}
+                    local choices = self.choices
+                    if optionType == "color" and #choices == 0 then
+                        choices = {
+                            MiniBlock.Theme.accent,
+                            MiniBlock.Theme.accentWarm,
+                            MiniBlock.Theme.danger,
+                            MiniBlock.Theme.text,
+                        }
+                    end
+                    for _, candidate in ipairs(choices) do
+                        local chosen = candidate
+                        if optionType == "color" then
+                            chosen = colorValue(candidate)
+                        end
+                        if optionType ~= "color" or chosen then
+                            local entry = Utilities.create("TextButton", {
+                                Name = "Choice_" .. (#self.pickerItems + 1),
+                                AutoButtonColor = false,
+                                BorderSizePixel = 0,
+                                TextXAlignment = Enum.TextXAlignment.Left,
+                                TextTruncate = Enum.TextTruncate.AtEnd,
+                                Parent = self.picker,
+                            })
+                            Utilities.create("UIPadding", {
+                                PaddingLeft = UDim.new(0, 8),
+                                PaddingRight = UDim.new(0, optionType == "color" and 30 or 6),
+                                Parent = entry,
+                            })
+                            local item = { row = entry, value = chosen }
+                            if optionType == "color" then
+                                item.swatch = Utilities.create("Frame", {
+                                    Name = "Swatch",
+                                    BorderSizePixel = 0,
+                                    BackgroundColor3 = chosen,
+                                    Size = UDim2.fromOffset(16, 16),
+                                    AnchorPoint = Vector2.new(1, 0.5),
+                                    Position = UDim2.new(1, -8, 0.5, 0),
+                                    Parent = entry,
+                                })
+                                Utilities.round(item.swatch, 3)
+                            end
+                            self.pickerItems[#self.pickerItems + 1] = item
+                            Utilities.round(entry, "control")
+                            Utilities.feedback(entry, self.pickerScope)
+                            Utilities.marquee(entry, self.pickerScope)
+                            Utilities.press(entry, self.pickerScope, function()
+                                -- Close before callbacks, which may destroy or rebuild this menu.
+                                self:SetOpen(false)
+                                self:Set(chosen)
+                            end)
+                        end
+                    end
+                end
+                paintValue()
+                layoutMenu(menu)
+                return value
+            end
+            function control.paintChoices()
+                if not control.picker then
+                    return
+                end
+                local theme, height =
+                    MiniBlock.Theme,
+                    math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
+                control.picker.BackgroundColor3, control.picker.ScrollBarImageColor3 =
+                    theme.panel, theme.accent
+                for pos, item in ipairs(control.pickerItems) do
+                    local selected = item.value == control.value
+                    if optionType == "color" then
+                        selected = item.value.R == control.value.R
+                            and item.value.G == control.value.G
+                            and item.value.B == control.value.B
+                    end
+                    item.row.Size = UDim2.new(1, -8, 0, height)
+                    item.row.Position = UDim2.fromOffset(4, 4 + (pos - 1) * (height + 2))
+                    item.row.BackgroundColor3 = selected and theme.bgSoft or theme.panel
+                    item.row.TextColor3, item.row.Font, item.row.TextSize =
+                        selected and theme.accent or theme.text,
+                        theme.fontSoft,
+                        MiniBlock.Config.TextSize
+                    item.row.Text = (selected and "✓  " or "    ")
+                        .. (
+                            optionType == "color" and colorCaption(item.value)
+                            or tostring(item.value)
+                        )
+                end
+                control.picker.CanvasSize =
+                    UDim2.fromOffset(0, 8 + #control.pickerItems * (height + 2))
+            end
+            scope:AddCleanup(function()
+                if control.pickerScope then
+                    control.pickerScope:Destroy()
+                    control.pickerScope = nil
+                end
+                if control.picker then
+                    control.picker:Destroy()
+                    control.picker = nil
+                end
+                if menu.openControl == control then
+                    menu.openControl = nil
+                end
+                control.open = false
+            end)
+        end
+
+        if optionType ~= "input" then
+            Utilities.press(row, scope, function()
+                if booleanControl then
+                    updateToggle(control, not control.value, true)
+                elseif optionType == "button" then
+                    if hasDetails and type(option.Callback) ~= "function" then
+                        MiniBlock._OpenDetail(option, control.detailButton)
+                    else
+                        task.spawn(function()
+                            Utilities.call("button." .. name, option.Callback)
+                        end)
+                    end
+                elseif optionType == "submenu" then
+                    local child = menu.children[name]
+                    if child then
+                        child:Toggle()
+                    else
+                        child = MiniBlock:Menu(
+                            name,
+                            type(option.Options) == "table" and option.Options or {},
+                            { anchor = row, parentMenu = menu }
+                        )
+                        if child then
+                            menu.children[name] = child
+                            child:Toggle()
+                        end
+                    end
+                elseif optionType == "dropdown" or optionType == "color" then
+                    control:SetOpen(not control.open)
+                end
+            end, optionType == "toggle" and function()
+                pinControl(menu, control)
+            end or nil)
+        end
+        function control:Destroy()
+            if self.destroyed then
+                return
+            end
+            self.destroyed = true
+            unpinControl(self)
+            if MiniBlock._CloseDetail then
+                pcall(MiniBlock._CloseDetail, option)
+            end
+            if menu.controls[name] == self then
+                menu.controls[name] = nil
+                for pos, item in ipairs(menu.optionRefs) do
+                    if item.name == name then
+                        table.remove(menu.optionRefs, pos)
+                        break
+                    end
+                end
+                menu.optionCount = math.max(0, menu.optionCount - 1)
+            end
+            if optionType == "toggle" then
+                syncFeatureStatus(self, false)
+            end
+            scope:Destroy()
+            if self.detailButton and self.detailButton.Parent then
+                self.detailButton:Destroy()
+            end
+            if self.inputLabel and self.inputLabel.Parent then
+                self.inputLabel:Destroy()
+            end
+            if row.Parent then
+                row:Destroy()
+            end
+            if not menu.destroyed then
+                layoutMenu(menu)
+            end
+        end
+        scope:Connect(row.Destroying, function()
+            control:Destroy()
+        end)
+        control.index = index
+        return control, name
+    end
+
+    layoutMenu = function(menu)
+        if not menu.frame or not menu.frame.Parent then
+            return
+        end
+        local viewport, scale, width, maxHeight, rowHeight = dimensions()
+        local headerHeight = MiniBlock.Config.HeaderHeight
+        local padding, gap = MiniBlock.Config.WindowPadding, MiniBlock.Config.ItemSpacing
+        -- Large type grows a row instead of clipping its caption or state badge.
+        rowHeight = math.max(rowHeight, MiniBlock.Config.TextSize + 16)
+        width = math.min(width, math.max(1, viewport.X / scale - 12))
+        local detailHeight = math.max(24, MiniBlock.Config.TextSize + 10)
+        local detailWidth = math.max(48, MiniBlock.Config.TextSize * 3.8)
+        local function needsStack(control)
+            return control
+                and control.detailButton
+                and width - padding * 2 - detailWidth - gap
+                    < math.max(112, MiniBlock.Config.TextSize * 8)
+        end
+        local function pickerHeight(control)
+            if not control or not control.open or not control.picker then
+                return 0
+            end
+            local count = #(control.pickerItems or {})
+            local choiceHeight =
+                math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
+            return math.min(
+                8 + count * (choiceHeight + 2),
+                math.max(choiceHeight + 8, math.min(maxHeight * 0.5, 8 + 5 * (choiceHeight + 2)))
+            )
+        end
+        local contentHeight = padding * 2
+        for _, item in ipairs(menu.optionRefs) do
+            local control = menu.controls[item.name]
+            if control then
+                control:Refresh()
+            end
+            contentHeight = contentHeight + rowHeight + gap
+            if control and control.inputLabel then
+                contentHeight = contentHeight + MiniBlock.Config.TextSize + 8
+            end
+            if needsStack(control) then
+                contentHeight = contentHeight + detailHeight + gap
+            end
+            if control and control.open then
+                contentHeight = contentHeight + pickerHeight(control) + gap
+            end
+        end
+        if menu.optionCount > 0 then
+            contentHeight = contentHeight - gap
+        end
+        -- UICorner does not mask descendants. End the scrolling rectangle
+        -- above the curved bottom edge rather than letting tiles bleed through.
+        local bottomInset = MiniBlock.Config.CornerRadius
+        local visibleHeight =
+            math.min(contentHeight, math.max(1, maxHeight - headerHeight - bottomInset))
+        local height = menu.expanded and headerHeight + visibleHeight + bottomInset or headerHeight
+        menu.frame.Size = UDim2.fromOffset(width, height)
+        menu.frame.BackgroundTransparency = MiniBlock.Theme.panelTransparency
+        menu.frame.BackgroundColor3, menu.frame.BorderColor3 =
+            MiniBlock.Theme.bg, MiniBlock.Theme.stroke
+        menu.header.BackgroundColor3 = MiniBlock.Theme.panel
+        menu.header.BackgroundTransparency = 1
+        menu.header.Text = menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey) or menu.title
+        menu.header.TextSize = MiniBlock.Config.TextSize + 1
+        menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2)
+        menu.headerPadding.PaddingRight = UDim.new(0, padding + 24)
+        menu.collapseMark.Text = menu.expanded and "−" or "+"
+        menu.collapseMark.TextColor3, menu.collapseMark.TextSize =
+            MiniBlock.Theme.subtext, MiniBlock.Config.TextSize + 3
+        menu.collapseMark.Position = UDim2.new(1, -padding - 18, 0, 0)
+        menu.collapseMark.Size = UDim2.fromOffset(18, headerHeight)
+        menu.content.ScrollBarImageColor3 = MiniBlock.Theme.accent
+        menu.header.Size = UDim2.new(1, 0, 0, headerHeight)
+        menu.content.Position = UDim2.new(0, 0, 0, headerHeight)
+        menu.content.Size = UDim2.new(1, 0, 0, menu.expanded and visibleHeight or 0)
+        menu.content.CanvasSize = UDim2.new(0, 0, 0, contentHeight)
+        local cursor = padding
+        for _, item in ipairs(menu.optionRefs) do
+            local control = menu.controls[item.name]
+            local y = cursor
+            if control and control.inputLabel and control.inputLabel.Parent then
+                local labelHeight = MiniBlock.Config.TextSize + 4
+                control.inputLabel.Position = UDim2.fromOffset(padding, y)
+                control.inputLabel.Size = UDim2.new(1, -padding * 2, 0, labelHeight)
+                control.inputLabel.TextSize = MiniBlock.Config.TextSize
+                control.inputLabel.Font = MiniBlock.Theme.fontSoft
+                y = y + labelHeight + 4
+            end
+            -- Let narrow windows devote the whole row to the name. A small
+            -- details row below avoids squeezing a state badge into the caption.
+            local stacked = needsStack(control)
+            if control and control.row and control.row.Parent then
+                control.row.Size = UDim2.new(
+                    1,
+                    -padding * 2 - (control.detailButton and not stacked and detailWidth + gap or 0),
+                    0,
+                    rowHeight
+                )
+                control.row.Position = UDim2.new(0, padding, 0, y)
+                control.row.TextSize = MiniBlock.Config.TextSize
+                control.row.BorderColor3 = MiniBlock.Theme.stroke
+                if control.option.Type == "toggle" or control.option.Type == "checkbox" then
+                    paintToggle(control)
+                elseif control.option.Type == "color" or control.option.Type == "dropdown" then
+                    control.paintValue()
+                elseif control.option.Type ~= "input" then
+                    control.row.Text = control.option.NameKey
+                            and MiniBlock:T(control.option.NameKey)
+                        or control.name
+                end
+            end
+            if control and control.detailButton and control.detailButton.Parent then
+                control.detailButton.BackgroundColor3, control.detailButton.BorderColor3 =
+                    MiniBlock.Theme.panel, MiniBlock.Theme.stroke
+                control.detailButton.TextColor3 = MiniBlock.Theme.text
+                control.detailButton.TextSize = math.max(10, MiniBlock.Config.TextSize - 1)
+                control.detailButton.Size = stacked and UDim2.new(1, -padding * 2, 0, detailHeight)
+                    or UDim2.fromOffset(detailWidth, rowHeight)
+                control.detailButton.Position = stacked
+                        and UDim2.fromOffset(padding, y + rowHeight + gap)
+                    or UDim2.new(1, -padding - detailWidth, 0, y)
+            end
+            cursor = y + rowHeight + gap + (stacked and detailHeight + gap or 0)
+            if control and control.open and control.picker then
+                local height = pickerHeight(control)
+                control.picker.Size = UDim2.new(1, -padding * 2, 0, height)
+                control.picker.Position = UDim2.fromOffset(padding, cursor)
+                control.paintChoices()
+                cursor = cursor + height + gap
+            end
+        end
+        Utilities.clampToViewport(menu.frame)
+    end
+
+    function MiniBlock:Menu(title, options, config)
+        if self._destroying or self._destroyed then
+            return nil
+        end
+        if not self._gui or not self._gui.Parent then
+            if not self:Init() then
+                return nil
+            end
+        end
+        if type(options) ~= "table" then
+            return nil
+        end
+        config = type(config) == "table" and config or {}
+        local menuTitle = safeTitle(title)
+        if self.menus[menuTitle] then
+            self.menus[menuTitle]:Destroy()
+        end
+        menuCounter = menuCounter + 1
+        local _, _, width, _, rowHeight = dimensions()
+        local viewport = Utilities.canvasSize()
+        local positions = self.Config.MenuPositions or {}
+        local saved = positions[menuTitle]
+        local x = type(saved) == "table" and tonumber(saved.x)
+            or (12 + ((menuCounter - 1) % 3) * 14)
+        local y = type(saved) == "table" and tonumber(saved.y)
+            or (54 + ((menuCounter - 1) % 5) * 34)
+        if config.anchor and config.anchor.Parent then
+            local point = Utilities.toCanvas(
+                config.anchor.AbsolutePosition + Vector2.new(config.anchor.AbsoluteSize.X, 0)
+            )
+            x, y = point.X + 8, point.Y
+        end
+        x = math.clamp(x or 12, 4, math.max(4, viewport.X - width - 4))
+        y = math.clamp(y or 54, 40, math.max(40, viewport.Y - rowHeight - 6))
+        local frame = Utilities.create("Frame", {
+            Name = "MiniBlockWindow_" .. menuTitle,
+            Size = UDim2.fromOffset(width, rowHeight + 2),
+            Position = UDim2.fromOffset(x, y),
+            BackgroundColor3 = MiniBlock.Theme.bg,
+            BackgroundTransparency = MiniBlock.Theme.panelTransparency,
+            BorderSizePixel = 1,
+            BorderColor3 = MiniBlock.Theme.stroke,
+            ClipsDescendants = true,
+            Parent = self._canvas,
+        })
+        local header = Utilities.create("TextButton", {
+            Name = "Header",
+            Size = UDim2.new(1, 0, 0, rowHeight + 2),
+            BackgroundColor3 = MiniBlock.Theme.panel,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = MiniBlock.Theme.font,
+            TextSize = math.clamp(rowHeight * 0.42, 11, 15),
+            TextColor3 = MiniBlock.Theme.text,
+            Text = menuTitle,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Parent = frame,
+        })
+        Utilities.surface(frame, "window")
+        Utilities.round(header, "window")
+        Utilities.theme(header, "text")
+        local headerPadding = Utilities.create(
+            "UIPadding",
+            { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 32), Parent = header }
+        )
+        local collapseMark = Utilities.create("TextLabel", {
+            Name = "CollapseMark",
+            BackgroundTransparency = 1,
+            Text = "+",
+            TextColor3 = MiniBlock.Theme.subtext,
+            Font = MiniBlock.Theme.font,
+            TextSize = 16,
+            Parent = frame,
+        })
+        local content = Utilities.create("ScrollingFrame", {
+            Name = "Content",
+            Size = UDim2.new(1, 0, 0, 0),
+            Position = UDim2.new(0, 0, 0, rowHeight + 2),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Visible = false,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = MiniBlock.Theme.accent,
+            CanvasSize = UDim2.new(),
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            Parent = frame,
+        })
+        local scope = Utilities.Scope()
+        Utilities.marquee(header, scope)
+        local menu = {
+            title = menuTitle,
+            frame = frame,
+            header = header,
+            content = content,
+            headerPadding = headerPadding,
+            collapseMark = collapseMark,
+            children = {},
+            controls = {},
+            optionRefs = {},
+            optionCount = 0,
+            expanded = false,
+            destroyed = false,
+            scope = scope,
+            config = config,
+        }
+        for index, option in ipairs(options) do
+            if type(option) == "table" then
+                local name = safeTitle(option.Name or ("Option" .. index))
+                if not menu.controls[name] then
+                    local control = buildOption(menu, option, index, content)
+                    menu.controls[name] = control
+                    menu.optionRefs[#menu.optionRefs + 1] = { option = option, name = name }
+                    menu.optionCount = menu.optionCount + 1
+                end
+            end
+        end
+        function menu:Pin(name)
+            local control = self.controls[name]
+            return control and pinControl(self, control) or false
+        end
+        function menu:Unpin(name)
+            local control = self.controls[name]
+            return control and unpinControl(control) or false
+        end
+        function menu:Toggle()
+            if self.destroyed then
+                return
+            end
+            self.expanded = not self.expanded
+            if not self.expanded and self.openControl then
+                self.openControl:SetOpen(false)
+            end
+            self.content.Visible = self.expanded
+            layoutMenu(self)
+            Utilities.tween(
+                self.scope,
+                self.frame,
+                MiniBlock.Theme.glideIn,
+                { Size = self.frame.Size }
+            )
+        end
+        function menu:Show(value)
+            if self.destroyed then
+                return
+            end
+            if value == false and self.openControl then
+                self.openControl:SetOpen(false)
+            end
+            self.frame.Visible = value ~= false
+        end
+        function menu:SetPosition(px, py)
+            if self.destroyed then
+                return
+            end
+            self.frame.Position = UDim2.fromOffset(tonumber(px) or 4, tonumber(py) or 40)
+            Utilities.clampToViewport(self.frame)
+            if MiniBlock.SaveSettings and not config.isPopup then
+                MiniBlock.Config.MenuPositions = MiniBlock.Config.MenuPositions or {}
+                MiniBlock.Config.MenuPositions[menuTitle] =
+                    { x = self.frame.Position.X.Offset, y = self.frame.Position.Y.Offset }
+                MiniBlock:SaveSettings()
+            end
+        end
+        function menu:Get(name)
+            local control = self.controls[name]
+            return control and control:Get()
+        end
+        function menu:Set(name, value)
+            local control = self.controls[name]
+            if control then
+                control:Set(value)
+            end
+        end
+        function menu:Destroy(alreadyDestroying)
+            if self.destroyed then
+                return
+            end
+            self.destroyed = true
+            for _, child in pairs(self.children) do
+                pcall(function()
+                    child:Destroy()
+                end)
+            end
+            for _, item in ipairs(self.optionRefs) do
+                if MiniBlock._CloseDetail then
+                    pcall(MiniBlock._CloseDetail, item.option)
+                end
+                local control = self.controls[item.name]
+                if control then
+                    unpinControl(control)
+                end
+                if control and control.option.Type == "toggle" then
+                    syncFeatureStatus(control, false)
+                end
+            end
+            self.scope:Destroy()
+            if MiniBlock.menus[self.title] == self then
+                MiniBlock.menus[self.title] = nil
+            end
+            if config.parentMenu and config.parentMenu.children[self.title] == self then
+                config.parentMenu.children[self.title] = nil
+            end
+            if not alreadyDestroying and frame.Parent then
+                frame:Destroy()
+            end
+        end
+        scope:Connect(frame.Destroying, function()
+            menu:Destroy(true)
+        end)
+        scope:Connect(header.Activated, function()
+            if menu.dragState and menu.dragState.moved then
+                menu.dragState.moved = false
+                return
+            end
+            menu:Toggle()
+        end)
+        menu.dragState = Utilities.draggable(frame, header, scope, {
+            onEnd = function(position)
+                Utilities.clampToViewport(frame)
+                if config.isPopup then
+                    return
+                end
+                MiniBlock.Config.MenuPositions = MiniBlock.Config.MenuPositions or {}
+                MiniBlock.Config.MenuPositions[menuTitle] =
+                    { x = position.X.Offset, y = position.Y.Offset }
+                if MiniBlock.SaveSettings then
+                    MiniBlock:SaveSettings()
+                end
+            end,
+        })
+        self.menus[menuTitle] = menu
+        layoutMenu(menu)
+        return menu
+    end
+
+    function MiniBlock:_RefreshMenus()
+        local viewport, scale = Utilities.viewport(), fitScale()
+        if self._globalScale then
+            self._globalScale.Scale = scale
+        end
+        if self._canvas then
+            self._canvas.Size = UDim2.fromOffset(viewport.X / scale, viewport.Y / scale)
+        end
+        for _, menu in pairs(self.menus) do
+            layoutMenu(menu)
+        end
+        refreshShortcuts()
+    end
+end
