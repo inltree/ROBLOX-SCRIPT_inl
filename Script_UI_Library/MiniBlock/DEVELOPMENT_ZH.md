@@ -32,6 +32,24 @@ assert(MiniBlock, "MiniBlock 加载失败")
 
 执行器必须提供 readfile、loadstring；writefile、makefolder 用于设置与缓存。写入能力缺失时仍可用默认配置运行。已有活动单例会被入口复用；Demo 会读取源文件中的 VERSION，发现存活实例版本不同时先调用其 Destroy 再加载，避免更新后仍运行旧界面。业务脚本自行加载入口时仍应先销毁旧实例。
 
+## GitHub 网页部署
+
+仓库内路径：`Script_UI_Library/MiniBlock/`。入口地址：
+
+```lua
+local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
+```
+
+入口只做两件事：在 `getgenv()` 上设置一次性的 `MiniBlockPreferWeb` 标记，然后从 `core/MiniBlock.luau` 加载核心。核心在标记存在时**只从** `modules/*.luau` 的网站地址读取 8 个模块，不再读取本地 `MiniBlock` 目录，避免旧版本模块混用；通过编译的模块会写入 `MiniBlock/cache/3.10.1/`，网络失败时可回退缓存。入口、核心与模块合计约 9 个 HTTP 请求，需要执行器提供 `loadstring` 与 `game:HttpGet`。
+
+Demo 地址：
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
+```
+
+本地开发仍按本地优先加载：入口会先找 `MiniBlock/modules/`、手机项目目录，最后才尝试网站地址；只有网页入口会强制使用网站模块。修改源码后需要同时更新仓库中的 `core/MiniBlock.luau` 与 `modules/*.luau`，或直接重新运行部署复制步骤。
+
 ## 控件 API
 
 ```lua

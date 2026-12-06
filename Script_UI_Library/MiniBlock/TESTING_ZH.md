@@ -82,6 +82,14 @@ Demo 有功能、设置、顶部状态栏、外观、主题颜色、工具和诊
 - [ ] 点击“手动生成诊断错误”才产生测试错误；自动复制遵循设置开关。
 - [ ] 复制最近错误、错误数量读取可用；报告前缀完整显示 MiniBlock。
 
+## GitHub 网页部署
+
+- [ ] 执行入口 `loadstring(game:HttpGet(".../Script_UI_Library/MiniBlock/MiniBlock.luau"))()` 能正常出现界面。
+- [ ] 控制台或抓包确认核心与 8 个模块都从 raw.githubusercontent.com 读取，没有回落到本地目录。
+- [ ] 首次加载后存在 `MiniBlock/cache/3.10.1/` 缓存（执行器支持 writefile 时）；断网后再次加载仍能启动。
+- [ ] 执行 Demo 的 raw 地址能打开完整演示。
+- [ ] 网页入口加载后，本地改动 `Delta/Workspace/MiniBlock` 不会影响这次运行。
+
 ## 自动检查
 
 在包含 MiniBlock.lua 的项目目录运行：
