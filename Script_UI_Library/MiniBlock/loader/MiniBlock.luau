@@ -12,10 +12,23 @@ local LOCAL_BASE_CANDIDATES = {
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "20261206-10.5.3"
+local VERSION = "20261206-10.5.4"
 local CACHE_DIR = "MiniBlock/cache/" .. VERSION .. "/"
 local LOCAL_EXTENSIONS = { ".lua", ".luau" }
 local WEB_EXTENSIONS = { ".luau", ".lua" }
+
+local function wallClock()
+    local ok, value = pcall(function()
+        return tick()
+    end)
+    if ok and type(value) == "number" then
+        return value
+    end
+    return os.clock()
+end
+
+local startedAt = wallClock()
+local loadStats = { modules = 0, localCount = 0, webCount = 0, cacheCount = 0 }
 
 local MiniBlock
 local function logError(code, context, detail)
@@ -204,6 +217,7 @@ local function loadModule(moduleName)
     local sourcePath = localPaths[moduleName] or (baseDirectory .. moduleName .. ".lua")
     local chunk, loadError
     local hadSource = source ~= nil
+    local usedCache = false
 
     if source then
         chunk, loadError = compileSource(source, sourcePath)
@@ -219,6 +233,7 @@ local function loadModule(moduleName)
         local cachedSource, cachePath = readCache(moduleName)
         if cachedSource then
             hadSource = true
+            usedCache = true
             chunk, loadError = compileSource(cachedSource, cachePath)
             if chunk then
                 source = cachedSource
@@ -248,6 +263,14 @@ local function loadModule(moduleName)
     local okApply, applyError = capture(factory, MiniBlock)
     if not okApply then
         return false, "MiniBlock-E1004", applyError
+    end
+    loadStats.modules = loadStats.modules + 1
+    if usedCache then
+        loadStats.cacheCount = loadStats.cacheCount + 1
+    elseif isWeb(baseDirectory) then
+        loadStats.webCount = loadStats.webCount + 1
+    else
+        loadStats.localCount = loadStats.localCount + 1
     end
     return true
 end
@@ -318,6 +341,38 @@ if not registerOk then
     cleanupPartial()
     logError("MiniBlock-E1008", "bootstrap", registerError)
     return nil
+end
+
+local elapsed = math.max(0, math.floor((wallClock() - startedAt) * 1000 + 0.5))
+local sourceLabel = "local"
+if loadStats.webCount > 0 and loadStats.localCount == 0 and loadStats.cacheCount == 0 then
+    sourceLabel = "web"
+elseif loadStats.cacheCount > 0 or (loadStats.webCount > 0 and loadStats.localCount > 0) then
+    sourceLabel = "mixed"
+end
+MiniBlock.LoadStats = {
+    Version = VERSION,
+    Source = sourceLabel,
+    Modules = loadStats.modules,
+    Total = #MODULE_ORDER,
+    Local = loadStats.localCount,
+    Web = loadStats.webCount,
+    Cache = loadStats.cacheCount,
+    ElapsedMs = elapsed,
+}
+local report = string.format(
+    "[MiniBlock] %s | source %s | modules %d/%d | local %d | web %d | cache %d | %d ms",
+    VERSION,
+    sourceLabel,
+    loadStats.modules,
+    #MODULE_ORDER,
+    loadStats.localCount,
+    loadStats.webCount,
+    loadStats.cacheCount,
+    elapsed
+)
+if type(print) == "function" then
+    pcall(print, report)
 end
 
 return MiniBlock

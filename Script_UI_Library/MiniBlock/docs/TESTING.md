@@ -1,4 +1,11 @@
-# MiniBlock 20261206-10.5.3 Testing Checklist
+# MiniBlock 20261206-10.5.4 Testing Checklist
+
+## Load report
+
+- [ ] A successful load prints exactly one compact `[MiniBlock] ...` line with version, source, module count, cache count and elapsed time.
+- [ ] `MiniBlock.LoadStats.Modules == 8` and `Total == 8`; Source matches the actual load path.
+- [ ] Breaking a module on purpose makes the bootstrap error appear in the clipboard automatically.
+- [ ] Separators use ` · ` consistently, with no stray double spaces or indentation.
 
 ## Launch
 
@@ -89,7 +96,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.3/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.4/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

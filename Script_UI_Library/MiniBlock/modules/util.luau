@@ -139,7 +139,7 @@ return function(MiniBlock)
         if not glyph then
             return text
         end
-        return glyph .. "  " .. text
+        return glyph .. " " .. text
     end
 
     local function report(label, err, code)

@@ -199,7 +199,7 @@ return function(MiniBlock)
                 parts[#parts + 1] = config.Extra
             end
         end
-        return (table.concat(parts, "  ·  "):gsub("[%c]", " "))
+        return (table.concat(parts, " · "):gsub("[%c]", " "))
     end
 
     function MiniBlock:RefreshToggleStatus()
@@ -492,7 +492,7 @@ return function(MiniBlock)
             return flag.fallback and self.Config[flag.key] ~= false or self.Config[flag.key] == true
         end
         local function flagText(flag)
-            return self:T(flag.label) .. "    " .. self:T(flagValue(flag) and "on" or "off")
+            return self:T(flag.label) .. " · " .. self:T(flagValue(flag) and "on" or "off")
         end
         local function refreshRows()
             for index, entry in ipairs(rows) do
@@ -964,7 +964,7 @@ return function(MiniBlock)
         local row = face and face.row or control.row
         row.BackgroundColor3 = theme.bgSoft
         row.TextColor3 = theme.text
-        row.Text = title .. "  ·  " .. MiniBlock:T(active and "on" or "off")
+        row.Text = title .. " · " .. MiniBlock:T(active and "on" or "off")
         if not face then
             return
         end
@@ -1121,7 +1121,7 @@ return function(MiniBlock)
         panel.BackgroundColor3, panel.BackgroundTransparency = theme.bg, theme.panelTransparency
         MiniBlock._shortcutHeader.TextColor3, MiniBlock._shortcutHeader.TextSize =
             theme.text, config.TextSize + 1
-        MiniBlock._shortcutHeader.Text = MiniBlock:T("shortcuts") .. "  ·  " .. count
+        MiniBlock._shortcutHeader.Text = MiniBlock:T("shortcuts") .. " · " .. count
         MiniBlock._shortcutHeader.Size = UDim2.new(1, -padding * 2 - 36, 0, headerHeight)
         MiniBlock._shortcutHeader.Position = UDim2.fromOffset(padding, 0)
         MiniBlock._shortcutFold.Size = UDim2.fromOffset(30, math.max(22, headerHeight - 10))
@@ -1496,14 +1496,14 @@ return function(MiniBlock)
             )
             if optionType == "dropdown" then
                 row.Text = title
-                    .. "  ·  "
+                    .. " · "
                     .. tostring(control.value == nil and "—" or control.value)
-                    .. (control.open and "  ▴" or "  ▾")
+                    .. (control.open and " ▴" or " ▾")
             elseif optionType == "color" then
                 row.Text = title
-                    .. "  ·  "
+                    .. " · "
                     .. colorCaption(control.value)
-                    .. (control.open and "  ▴" or "  ▾")
+                    .. (control.open and " ▴" or " ▾")
                 -- Keep the caption readable; the swatch carries the chosen color.
                 row.BackgroundColor3 = MiniBlock.Theme.bgSoft
                 if control.swatch then

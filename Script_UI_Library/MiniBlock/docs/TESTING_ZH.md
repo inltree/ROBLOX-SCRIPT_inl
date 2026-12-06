@@ -1,4 +1,11 @@
-# MiniBlock 20261206-10.5.3 预览与验收
+# MiniBlock 20261206-10.5.4 预览与验收
+
+## 加载报告
+
+- [ ] 成功加载后控制台只有一条 `[MiniBlock] ...` 报告，包含版本、来源、模块数、缓存数和耗时。
+- [ ] `MiniBlock.LoadStats.Modules == 8` 且 `Total == 8`，来源与实际加载方式一致。
+- [ ] 故意破坏一个模块后加载失败，错误报告自动出现在剪贴板。
+- [ ] 文本分隔统一为 ` · `，没有多余双空格或缩进。
 
 ## 启动
 
@@ -82,7 +89,7 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 
 - [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` 能正常出现界面。
 - [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有回落到本地目录。
-- [ ] 首次加载后存在 `MiniBlock/cache/20261206-10.5.3/` 缓存（支持 `writefile` 时）；断网后仍能启动。
+- [ ] 首次加载后存在 `MiniBlock/cache/20261206-10.5.4/` 缓存（支持 `writefile` 时）；断网后仍能启动。
 - [ ] 网页 Demo 地址能打开完整演示。
 - [ ] 网页入口加载后，修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
 
