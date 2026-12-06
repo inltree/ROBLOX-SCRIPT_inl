@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261206-10.5.6
+Version: 20261206-10.5.7
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.6` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.7` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.6 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.7 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.6/` when `writefile` exists.
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.7/` when `writefile` exists.
 
 Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -76,7 +76,7 @@ Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web m
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261206-10.5.6 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261206-10.5.7 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
 ```
 
 The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
@@ -210,7 +210,7 @@ Glyphs inherit font, text size and theme color.
 
 ## Status capsule
 
-The capsule is fixed at the top center. Its left segment hides/restores the UI and its right segment shows status; both share one background and outline. Status refreshes once per second.
+The capsule starts at the top center. Its left segment hides/restores the UI and its right segment shows status; both share one background and outline. Hold either segment to drag it; the position is saved. Status refreshes once per second.
 
 ```lua
 MiniBlock:SetToggleStatus({
@@ -349,9 +349,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.6
+Version: 20261206-10.5.7
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.6` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.7` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

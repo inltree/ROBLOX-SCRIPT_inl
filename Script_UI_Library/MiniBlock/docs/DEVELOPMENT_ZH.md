@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.6
+版本：20261206-10.5.7
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.6` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.7` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.6 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.7 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.6/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.7/`。
 
 ### 本地加载
 
@@ -193,7 +193,7 @@ API：
 
 ## 顶部状态栏
 
-顶部胶囊固定在顶部居中，左侧是隐藏/恢复按钮，右侧是状态区，二者共用同一背景和描边。状态区每秒钟刷新一次。
+顶部胶囊默认在顶部居中，左侧是隐藏/恢复按钮，右侧是状态区，二者共用同一背景和描边；可拖动并保存位置。状态区每秒钟刷新一次。
 
 ```lua
 MiniBlock:SetToggleStatus({
@@ -351,7 +351,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.6
+Version: 20261206-10.5.7
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

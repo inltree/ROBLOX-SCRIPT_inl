@@ -2,6 +2,7 @@
 
 return function(MiniBlock)
     local Utilities = MiniBlock.Utilities or MiniBlock.U
+    local UserInputService = game:GetService("UserInputService")
     local menuCounter = 0
 
     local function safeTitle(text)
@@ -205,6 +206,9 @@ return function(MiniBlock)
     function MiniBlock:RefreshToggleStatus()
         local bar, button, status = self._toggleBar, self._toggleButton, self._toggleStatusLabel
         if not bar or not bar.Parent or not button or not status or not button.Parent then
+            return false
+        end
+        if self._toggleDragging then
             return false
         end
         local viewport = Utilities.viewport()
@@ -603,6 +607,73 @@ return function(MiniBlock)
         Utilities.press(status, scope, function()
             owner:_ToggleStatusPanel()
         end)
+        local dragPointer, dragStartPosition, dragStartPoint, dragMoved
+        local function finishDrag()
+            if not dragPointer then
+                return
+            end
+            local moved = dragMoved
+            dragPointer, dragMoved = nil, false
+            owner._toggleDragging = false
+            if moved and bar.Parent then
+                local point = bar.Position
+                owner.Config.ToggleOffsetX = point.X.Offset
+                owner.Config.ToggleOffsetY = point.Y.Offset - TOGGLE_TOP
+                owner:SaveSettings()
+                owner:RefreshToggleStatus()
+            end
+        end
+        local function beginDrag(input)
+            local kind = input.UserInputType
+            if dragPointer then
+                return
+            end
+            if kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1 then
+                return
+            end
+            dragPointer, dragStartPosition, dragStartPoint, dragMoved =
+                input, bar.Position, input.Position, false
+        end
+        scope:Connect(button.InputBegan, beginDrag)
+        scope:Connect(status.InputBegan, beginDrag)
+        scope:Connect(UserInputService.InputChanged, function(input)
+            if not dragPointer or not bar.Parent then
+                return
+            end
+            local kind = input.UserInputType
+            local mouse = kind == Enum.UserInputType.MouseMovement
+                and dragPointer.UserInputType == Enum.UserInputType.MouseButton1
+            if not (input == dragPointer or mouse) then
+                return
+            end
+            local delta = input.Position - dragStartPoint
+            if not dragMoved then
+                if math.abs(delta.X) + math.abs(delta.Y) <= 8 then
+                    return
+                end
+                dragMoved = true
+                owner._toggleDragging = true
+                closeStatusPanel(owner)
+            end
+            bar.Position = UDim2.new(
+                0.5,
+                dragStartPosition.X.Offset + delta.X,
+                0,
+                dragStartPosition.Y.Offset + delta.Y
+            )
+            Utilities.clampToViewport(bar, TOGGLE_MARGIN)
+        end)
+        scope:Connect(UserInputService.InputEnded, function(input)
+            if not dragPointer then
+                return
+            end
+            local mouse = dragPointer.UserInputType == Enum.UserInputType.MouseButton1
+                and input.UserInputType == Enum.UserInputType.MouseButton1
+            if input == dragPointer or mouse then
+                finishDrag()
+            end
+        end)
+        scope:Connect(UserInputService.WindowFocusReleased, finishDrag)
         local okLog, logService = pcall(game.GetService, game, "LogService")
         if okLog and logService and logService.MessageOut then
             scope:Connect(logService.MessageOut, function(_, messageType)
@@ -625,6 +696,7 @@ return function(MiniBlock)
         end
         owner:RefreshToggleStatus()
         scope:AddCleanup(function()
+            owner._toggleDragging = false
             closeStatusPanel(owner)
             if gui.Parent then
                 gui:Destroy()
@@ -818,7 +890,7 @@ return function(MiniBlock)
         self._toggleGui, self._toggleButton, self._gui, self._globalScale = nil, nil, nil, nil
         self._toggleBar, self._toggleStatusLabel, self._toggleStatusText = nil, nil, nil
         self._togglePanel, self._togglePanelRefresh, self._toggleStartedAt = nil, nil, nil
-        self._consoleErrors = nil
+        self._toggleDragging, self._consoleErrors = nil, nil
         self._canvas = nil
         self._visible, self.__alive, self._destroyed = false, false, true
         self.menus = {}
