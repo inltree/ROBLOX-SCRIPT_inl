@@ -1,4 +1,4 @@
-# MiniBlock 20261206-10.5.4 预览与验收
+# MiniBlock 20261206-10.5.5 预览与验收
 
 ## 加载报告
 
@@ -81,6 +81,8 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 - [ ] Showcase 长按收藏后，Utilities → Pin examples 能创建同一快捷按钮。
 - [ ] 快捷按钮与原开关同步；长按快捷按钮只移除收藏。
 - [ ] 两个菜单的收藏汇总到同一快捷面板，按钮多时滚动、窄屏自动减列。
+- [ ] 连续收藏超过一屏后，新快捷按钮自动滚到可见位置；收藏总数不受限制。
+- [ ] 按钮、复选框、输入等非 toggle 控件不能收藏；同一个 toggle 只生成一个快捷按钮。
 - [ ] Utilities → Notifications：四角、同一 Key 更新、容量、长文字预览正常。
 - [ ] Utilities → Diagnostics：生成诊断错误、读取错误数、复制最近错误正常。
 - [ ] 临时窗口可创建并销毁；隐藏两秒后自动恢复；销毁界面无残留窗口。
@@ -89,7 +91,7 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 
 - [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` 能正常出现界面。
 - [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有回落到本地目录。
-- [ ] 首次加载后存在 `MiniBlock/cache/20261206-10.5.4/` 缓存（支持 `writefile` 时）；断网后仍能启动。
+- [ ] 首次加载后存在 `MiniBlock/cache/20261206-10.5.5/` 缓存（支持 `writefile` 时）；断网后仍能启动。
 - [ ] 网页 Demo 地址能打开完整演示。
 - [ ] 网页入口加载后，修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
 

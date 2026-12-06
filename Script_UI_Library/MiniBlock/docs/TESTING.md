@@ -1,4 +1,4 @@
-# MiniBlock 20261206-10.5.4 Testing Checklist
+# MiniBlock 20261206-10.5.5 Testing Checklist
 
 ## Load report
 
@@ -81,6 +81,8 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Showcase pins survive into the shared shortcut panel; Utilities → Pin examples creates a shortcut.
 - [ ] Shortcut buttons stay in sync with their toggles; holding one only removes it.
 - [ ] Shortcuts from two menus share one panel and scroll on small screens.
+- [ ] After filling more than one screen, a new pin scrolls into view; the total is unlimited.
+- [ ] Only toggles can be pinned; each toggle produces at most one shortcut.
 - [ ] Utilities → Notifications: four corners, keyed update, capacity and long text work.
 - [ ] Utilities → Diagnostics: generate, read and copy errors work.
 - [ ] Temporary windows destroy cleanly; hide-for-two-seconds restores; destroy leaves no UI.
@@ -96,7 +98,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.4/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.5/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

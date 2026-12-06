@@ -1369,6 +1369,12 @@ return function(MiniBlock)
             end
         end)
         refreshShortcuts()
+        -- Keep the newest pin visible even when the panel is already full.
+        local content = MiniBlock._shortcutContent
+        if content and content.Parent and not MiniBlock.Config.ShortcutCollapsed then
+            content.CanvasPosition =
+                Vector2.new(0, math.max(0, content.CanvasSize.Y.Offset - content.Size.Y.Offset))
+        end
         return true
     end
 

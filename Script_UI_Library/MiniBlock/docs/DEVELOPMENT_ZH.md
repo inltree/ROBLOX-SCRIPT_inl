@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.4
+版本：20261206-10.5.5
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.4` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.5` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.4 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.5 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.4/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.5/`。
 
 ### 本地加载
 
@@ -224,7 +224,7 @@ MiniBlock:ToggleStatusPanel()
 
 ## 快捷面板与通知
 
-长按开关约 0.5 秒创建快捷按钮，长按动作不会切换功能；长按快捷按钮只移除收藏。所有菜单的收藏汇总到同一个快捷面板，按首次收藏顺序排列，可拖动、折叠、滚动，列数受宽度限制。
+长按开关约 0.5 秒创建快捷按钮，长按动作不会切换功能；长按快捷按钮只移除收藏。只有 toggle 可以收藏，每个 toggle 最多一个快捷按钮；收藏总数没有上限，面板在 `ShortcutMaxHeight` 内滚动，新增后会自动滚到最新按钮。所有菜单的收藏汇总到同一个快捷面板，按首次收藏顺序排列，可拖动、折叠，列数受宽度限制。
 
 ```lua
 MiniBlock:SetShortcutsCollapsed(false, false)
@@ -337,7 +337,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.4
+Version: 20261206-10.5.5
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
