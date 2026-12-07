@@ -112,6 +112,7 @@ local DataCache = {
 }
 local DisplayRecords = {}
 local DisplayThread = nil
+local NameCache = {}
 
 local function currentCharacter()
     return LocalPlayer.Character
@@ -143,6 +144,8 @@ local function currentFloor()
 end
 
 local taskSummary
+local nearestSummary
+local targetPart
 
 local function displayStatus()
     if EntityDisplay and ItemDisplay then
@@ -174,6 +177,7 @@ local function syncCapsule()
                 end },
                 { Name = "显示", Get = displayStatus },
                 { Name = "任务", Get = taskSummary },
+                { Name = "靠近", Get = nearestSummary },
             },
         }, false)
         if type(MiniBlock.SetStatusVisible) == "function" then
@@ -265,20 +269,60 @@ end)
 --==========================================================================
 -- 距离显示
 --==========================================================================
+local function normalizedName(value)
+    return tostring(value):lower():gsub("[^%w]", "")
+end
+
+local function resolveName(names, raw)
+    if not names then
+        return nil
+    end
+    local direct = names[raw]
+    if direct then
+        return direct
+    end
+    local normalized = normalizedName(raw)
+    for key, value in pairs(names) do
+        if normalizedName(key) == normalized then
+            return value
+        end
+    end
+    local singular = normalized:gsub("s$", "")
+    for key, value in pairs(names) do
+        if normalizedName(key):gsub("s$", "") == singular then
+            return value
+        end
+    end
+    return nil
+end
+
 local function displayName(model, kind)
     local name = model.Name
     local base = name:gsub("%d+$", "")
     local chinese = MiniBlock and MiniBlock.Config and MiniBlock.Config.Language == "zh-cn"
+    local cacheKey = name .. "|" .. kind .. "|" .. (chinese and "zh" or "en")
+    local cached = NameCache[cacheKey]
+    if cached then
+        return cached
+    end
     local names, namesEn
     if kind == "entity" then
         names, namesEn = DataCache.entityMappings, DataCache.entityMappingsEn
     else
         names, namesEn = DataCache.itemMappings, DataCache.itemMappingsEn
     end
+    local result
     if chinese then
-        return names[name] or names[base] or namesEn[name] or namesEn[base] or name
+        result = resolveName(names, name)
+            or resolveName(names, base)
+            or resolveName(namesEn, name)
+            or resolveName(namesEn, base)
+    else
+        result = resolveName(namesEn, name) or resolveName(namesEn, base)
     end
-    return namesEn[name] or namesEn[base] or name
+    result = result or name
+    NameCache[cacheKey] = result
+    return result
 end
 
 local function createDisplay(model, kind)
@@ -406,6 +450,7 @@ task.spawn(function()
         return HttpService:JSONDecode(response)
     end)
     if ok and type(result) == "table" then
+        NameCache = {}
         DataCache.entityMappings = result.entityMappings or {}
         DataCache.entityMappingsEn = result.entityMappingsEn or {}
         DataCache.itemMappings = result.itemMappings or {}
@@ -525,10 +570,74 @@ local function chooseRandom()
 end
 
 --==========================================================================
+-- 实体靠近提示
+--==========================================================================
+local function nearestEntity()
+    local root = currentRoot()
+    local folder = Workspace:FindFirstChild("NPCS")
+    if not root or not folder then
+        return nil, nil
+    end
+    local best, bestDistance
+    for _, descendant in ipairs(folder:GetDescendants()) do
+        if descendant:IsA("Model") and not (descendant.Parent and descendant.Parent:IsA("Model")) then
+            local part = targetPart(descendant)
+            if part then
+                local distance = (root.Position - part.Position).Magnitude
+                if not bestDistance or distance < bestDistance then
+                    best, bestDistance = descendant, distance
+                end
+            end
+        end
+    end
+    return best, bestDistance
+end
+
+function nearestSummary()
+    if not EntityAlert then
+        return "-"
+    end
+    if NearestEntity and NearestDistance then
+        return string.format("%s %.0f米", displayName(NearestEntity, "entity"), NearestDistance)
+    end
+    return "安全"
+end
+
+local function updateEntityAlert()
+    if not EntityAlert or Stopped then
+        NearestEntity, NearestDistance = nil, nil
+        return
+    end
+    local now = os.clock()
+    if now < NextAlertScan then
+        return
+    end
+    NextAlertScan = now + 0.4
+    local model, distance = nearestEntity()
+    NearestEntity, NearestDistance = model, distance
+    if model and distance and distance <= AlertDistance then
+        if model ~= LastAlertModel or now - LastAlertAt > 6 then
+            LastAlertModel = model
+            LastAlertAt = now
+            notify(string.format("实体靠近: %s (%.0f米)", displayName(model, "entity"), distance), false)
+        end
+    elseif LastAlertModel and (not model or (distance and distance > AlertDistance + 8)) then
+        LastAlertModel = nil
+    end
+end
+
+--==========================================================================
 -- 自动任务辅助
 --==========================================================================
 local AutoTask = false
 local AutoTaskControl = nil
+local EntityAlert = false
+local AlertDistance = 30
+local NearestEntity = nil
+local NearestDistance = nil
+local LastAlertModel = nil
+local LastAlertAt = 0
+local NextAlertScan = 0
 local TaskThread = nil
 
 local function taskData()
@@ -567,7 +676,7 @@ function taskSummary()
     return data.text .. " " .. data.progress
 end
 
-local function targetPart(target)
+function targetPart(target)
     if not target then
         return nil
     end
@@ -722,6 +831,31 @@ local function buildUi()
             end,
         },
         {
+            Name = "实体靠近提示",
+            Type = "toggle",
+            Status = false,
+            Default = EntityAlert,
+            Icon = "lucide:radar",
+            Callback = function(value)
+                EntityAlert = value == true
+                LastAlertModel, LastAlertAt = nil, 0
+                NextAlertScan = 0
+                syncCapsule()
+                notify("靠近提示: " .. (EntityAlert and "开启" or "关闭"))
+            end,
+        },
+        {
+            Name = "提示距离",
+            Type = "input",
+            Icon = "lucide:ruler",
+            Placeholder = "默认 30",
+            Default = tostring(AlertDistance),
+            Callback = function(value)
+                AlertDistance = math.clamp(tonumber(value) or 30, 5, 200)
+                notify("提示距离: " .. tostring(AlertDistance))
+            end,
+        },
+        {
             Name = "目标显示",
             Type = "toggle",
             Status = false,
@@ -852,6 +986,7 @@ local function buildUi()
                     ))
                 end)
                 if ok and type(result) == "table" then
+                    NameCache = {}
                     DataCache.entityMappings = result.entityMappings or {}
                     DataCache.entityMappingsEn = result.entityMappingsEn or {}
                     DataCache.itemMappings = result.itemMappings or {}
@@ -879,6 +1014,7 @@ task.spawn(function()
         if NightVision then
             applyNightVision()
         end
+        updateEntityAlert()
         local humanoid = currentHumanoid()
         if humanoid then
             pcall(function()
@@ -907,6 +1043,8 @@ Environment.__MEGEndlessState = {
             PromptHoldConnection = nil
         end
         AutoTask = false
+        EntityAlert = false
+        NearestEntity, NearestDistance = nil, nil
         EntityDisplay, ItemDisplay = false, false
         clearDisplays(nil)
         if MiniBlock then
