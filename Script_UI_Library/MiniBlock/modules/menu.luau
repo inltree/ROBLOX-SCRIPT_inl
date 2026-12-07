@@ -2115,6 +2115,8 @@ return function(MiniBlock)
                     self.picker = nil
                     self.pickerItems = nil
                     self.colorSync = nil
+                    self.pickerContent = nil
+                    self.pickerHeader = nil
                     if self.pickerScope then
                         self.pickerScope:Destroy()
                         self.pickerScope = nil
