@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 12.3.17.1
+Version: 12.3.17.2
 
-Versioning: `total.today.minor.patch`. Example: `12.3.17.1` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.17.2` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 2.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.17.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.17.2 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
 
 ## Features
 
@@ -79,7 +79,7 @@ The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 12.3.17.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.17.2 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 The fields are version, entry, loaded/total modules, local/web counts, the resolved base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Local`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:
@@ -158,7 +158,7 @@ MiniBlock:DestroyMenu("player-panel")
 | checkbox | Square checkbox with a Tora-style image tick clipped open from the left; boolean Default; supports pin, but never enters feature status |
 | button | Runs Callback; with Details only, clicking the row also opens details; supports pin |
 | submenu | Creates a draggable, collapsible, scrollable child menu; supports pin |
-| dropdown | Opens a detached, draggable choices window. `Multi = true` toggles several values; `Get()` returns a table, otherwise a string. Selecting never closes it; only clicking the creator row toggles it. |
+| dropdown | Opens a detached, draggable choices window placed below/above the creator row (or beside it when space is tight), so it never covers the clicked row. `Multi = true` toggles several values; `Get()` returns a table, otherwise a string. Selecting never closes it; only clicking the creator row toggles it. |
 | input | Text field, Enter submits; `Placeholder` / `PlaceholderKey` |
 | color | Opens a draggable visual picker with live preview, HEX input, RGB sliders and preset swatches. Choosing a color keeps it open; only the creator row closes it. |
 | keybind | Click to listen for a keyboard key; stores the key name and fires Callback |
@@ -528,9 +528,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.17.1
+Version: 12.3.17.2
 
-Versioning: `total.today.minor.patch`. Example: `12.3.17.1` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.17.2` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 2.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

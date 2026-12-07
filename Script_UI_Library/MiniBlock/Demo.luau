@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 12.3.17.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 12.3.17.2 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local networkUrl =
@@ -254,7 +254,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 12.3.17.1",
+                "MiniBlock 12.3.17.2",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -1014,7 +1014,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 12.3.17.1",
+    "MiniBlock 12.3.17.2",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

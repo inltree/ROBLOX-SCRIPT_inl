@@ -2263,6 +2263,52 @@ return function(MiniBlock)
         keybind = true,
     }
 
+    local function floatingPosition(creator, point, width, height)
+        local canvas = Utilities.canvasSize()
+        local topLeft = creator and Utilities.toCanvas(creator.AbsolutePosition)
+            or Vector2.new(0, 0)
+        local rowWidth = creator and creator.AbsoluteSize.X or 0
+        local rowHeight = creator and creator.AbsoluteSize.Y or 0
+        local target = point and Utilities.toCanvas(point) or nil
+        local gap = 8
+        local below = topLeft.Y + rowHeight + gap
+        local above = topLeft.Y - height - gap
+        local y
+        if below + height <= canvas.Y - 6 then
+            y = below
+        elseif above >= 6 then
+            y = above
+        else
+            y = target and target.Y + 14 or below
+        end
+        local x
+        if target then
+            x = target.X + 14
+            if x + width > canvas.X - 6 then
+                x = target.X - width - 14
+            end
+        else
+            x = topLeft.X
+        end
+        x = math.clamp(x, 6, math.max(6, canvas.X - width - 6))
+        y = math.clamp(y, 6, math.max(6, canvas.Y - height - 6))
+        if creator then
+            local rowTop, rowBottom = topLeft.Y, topLeft.Y + rowHeight
+            if y < rowBottom and y + height > rowTop then
+                local right = topLeft.X + rowWidth + gap
+                local left = topLeft.X - width - gap
+                local sideY =
+                    math.clamp(target and target.Y or rowTop, 6, math.max(6, canvas.Y - height - 6))
+                if right + width <= canvas.X - 6 then
+                    x, y = right, sideY
+                elseif left >= 6 then
+                    x, y = left, sideY
+                end
+            end
+        end
+        return x, y
+    end
+
     local function activateSubmenu(control)
         local menu, name = control.menu, control.name
         local child = menu.children[name]
@@ -2271,6 +2317,15 @@ return function(MiniBlock)
             -- not just an expand/collapse control for its header.
             if child.frame.Visible == false then
                 child:Show(true)
+                if child.SetPosition then
+                    local x, y = floatingPosition(
+                        control.row,
+                        control.lastPointer,
+                        child.frame.Size.X.Offset,
+                        child.frame.Size.Y.Offset
+                    )
+                    child:SetPosition(x, y)
+                end
             else
                 child:Show(false)
             end
@@ -2288,19 +2343,13 @@ return function(MiniBlock)
             if child then
                 menu.children[name] = child
                 child:Toggle()
-                local point = control.lastPointer
-                if point and child.SetPosition then
-                    local canvas = Utilities.canvasSize()
-                    local target = Utilities.toCanvas(point)
-                    local width = child.frame.Size.X.Offset
-                    local height = child.frame.Size.Y.Offset
-                    local x, y = target.X + 12, target.Y + 12
-                    if x + width > canvas.X - 6 then
-                        x = target.X - width - 12
-                    end
-                    if y + height > canvas.Y - 6 then
-                        y = target.Y - height - 12
-                    end
+                if child.SetPosition then
+                    local x, y = floatingPosition(
+                        control.row,
+                        control.lastPointer,
+                        child.frame.Size.X.Offset,
+                        child.frame.Size.Y.Offset
+                    )
                     child:SetPosition(x, y)
                 end
             end
@@ -2328,6 +2377,7 @@ return function(MiniBlock)
                 end)
             end
         elseif kind == "dropdown" or kind == "color" then
+            control.openAnchor = control.shortcut or control.row
             control:SetOpen(not control.open)
         elseif kind == "submenu" then
             activateSubmenu(control)
@@ -2963,29 +3013,16 @@ return function(MiniBlock)
                 end
                 local itemHeight =
                     math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
-                local rowHeight = math.max(1, row.AbsoluteSize.Y)
-                local anchor = Utilities.toCanvas(row.AbsolutePosition)
                 local width = math.clamp(row.AbsoluteSize.X, 160, 280)
                 local visibleRows = math.min(#choices, 6)
                 local contentHeight = math.max(itemHeight + 8, visibleRows * (itemHeight + 2) + 8)
                 local headerHeight = 28
                 local panelHeight = headerHeight + contentHeight + 6
-                local canvas = Utilities.canvasSize()
-                local x, y
-                if openPoint then
-                    local target = Utilities.toCanvas(openPoint)
-                    x, y = target.X + 12, target.Y + 12
-                    if x + width > canvas.X - 6 then
-                        x = target.X - width - 12
-                    end
-                    if y + panelHeight > canvas.Y - 6 then
-                        y = target.Y - panelHeight - 12
-                    end
-                else
-                    x, y = anchor.X, anchor.Y + rowHeight + 6
+                local creator = self.openAnchor
+                if not creator or not creator.Parent then
+                    creator = row
                 end
-                x = math.clamp(x, 6, math.max(6, canvas.X - width - 6))
-                y = math.clamp(y, 6, math.max(6, canvas.Y - panelHeight - 6))
+                local x, y = floatingPosition(creator, openPoint, width, panelHeight)
                 local panel = Utilities.create("Frame", {
                     Name = "ChoicesWindow_" .. index,
                     Size = UDim2.fromOffset(width, panelHeight),
@@ -3401,7 +3438,8 @@ return function(MiniBlock)
                 elseif optionType == "submenu" then
                     activateSubmenu(control)
                 elseif optionType == "dropdown" or optionType == "color" then
-                    control:SetOpen(not control.open)
+                    control.openAnchor = row
+                    control:SetOpen(not control.open, control.lastPointer)
                 elseif optionType == "keybind" then
                     control:Listen()
                 end

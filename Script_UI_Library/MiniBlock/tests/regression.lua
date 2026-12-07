@@ -1295,6 +1295,30 @@ assert(
     "menu relayout moved the floating picker"
 )
 choices:SetOpen(false)
+do
+    local function clickAt(button, point)
+        local event = { UserInputType = Enum.UserInputType.Touch, Position = point }
+        button.InputBegan:Fire(event)
+        input.InputEnded:Fire(event)
+        button.Activated:Fire()
+    end
+    choices:SetOpen(false)
+    clickAt(choices.row, Vector2.new(120, 160))
+    assert(choices.open, "row-created dropdown did not open")
+    __mbPickerX = choices.picker.Position.X.Offset
+    __mbPickerY = choices.picker.Position.Y.Offset
+    choices:SetOpen(false)
+    clickAt(choices.row, Vector2.new(360, 240))
+    assert(
+        choices.open
+            and (
+                choices.picker.Position.X.Offset ~= __mbPickerX
+                or choices.picker.Position.Y.Offset ~= __mbPickerY
+            ),
+        "reopened dropdown reused the old row anchor"
+    )
+    choices:SetOpen(false)
+end
 choices:SetOpen(true)
 local edgeCanvas = MiniBlock.U.canvasSize()
 choices:SetOpen(false)
@@ -1720,7 +1744,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.17.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.17.2" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -2378,7 +2402,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.17.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.17.2" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2403,7 +2427,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.17%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.17%.2")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),
