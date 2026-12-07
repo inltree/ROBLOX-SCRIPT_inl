@@ -1,8 +1,8 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **12.3.9.2**.
+Modular floating UI library for Roblox Luau. Current version: **12.3.10.1**.
 
-Versioning: `total.today.minor.patch`. Example: `12.3.9.2` = 12th update overall, 3rd that day, 9th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.10.1` = 12th update overall, 3rd that day, 10th cumulative minor release, patch 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color, slider, label, divider and keybind controls
@@ -13,21 +13,15 @@ Versioning: `total.today.minor.patch`. Example: `12.3.9.2` = 12th update overall
 - WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets; no built-in emoji fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
 - Chinese / English UI, diagnostics and persistent settings
-- Direct loader entry, local modules and GitHub raw loading
+- Direct network-only loader from GitHub raw; no local module copies or cache
 
 ## Quick start
 
-Web:
+Network only (`loadstring` + `game:HttpGet`):
 
 ```lua
 local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock failed to load")
-```
-
-Local:
-
-```lua
-local MiniBlock = loadstring(readfile("MiniBlock/loader/MiniBlock.lua"))()
 ```
 
 Demo:
@@ -116,4 +110,4 @@ MiniBlock/
 └── README_ZH-CN.md       简体中文
 ```
 
-Web deployment lives in `Script_UI_Library/MiniBlock/`. The loader resolves modules from the repository; the optional local cache is versioned and can be disabled by clearing `MiniBlock/cache/`.
+The loader fetches every module from `Script_UI_Library/MiniBlock/modules/` on GitHub raw. Local module files and the old cache are no longer read, so an update can never mix old and new child-window layouts.

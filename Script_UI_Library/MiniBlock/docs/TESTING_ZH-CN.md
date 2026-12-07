@@ -1,4 +1,4 @@
-# MiniBlock 12.3.9.2 预览与验收
+# MiniBlock 12.3.10.1 预览与验收
 
 ## 加载报告
 
@@ -16,7 +16,7 @@ local environment = type(getgenv) == "function" and getgenv() or _G
 if environment.MiniBlock then
     environment.MiniBlock:Destroy()
 end
-loadstring(readfile("MiniBlock/Demo.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
 网页 Demo：
@@ -92,10 +92,10 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 ## GitHub 网页部署
 
 - [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` 能正常出现界面。
-- [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有回落到本地目录。
-- [ ] 首次加载后存在 `MiniBlock/cache/12.3.9.2/` 缓存（支持 `writefile` 时）；断网后仍能启动。
+- [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有本地模块或缓存回退。
+- [ ] 断网时报告 `MiniBlock-E1002`，不会读取本地模块或旧缓存。
 - [ ] 网页 Demo 地址能打开完整演示。
-- [ ] 网页入口加载后，修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
+- [ ] Demo 使用网络入口；修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
 
 ## 自动检查
 

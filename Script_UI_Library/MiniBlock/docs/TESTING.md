@@ -1,8 +1,8 @@
-# MiniBlock 12.3.9.2 Testing Checklist
+# MiniBlock 12.3.10.1 Testing Checklist
 
 ## Load report
 
-- [ ] A successful load prints exactly one compact `[MiniBlock] ...` line with version, source, module count, cache count and elapsed time.
+- [ ] A successful load prints exactly one compact `[MiniBlock] ...` line with version, entry web, module count, base path and elapsed time.
 - [ ] `MiniBlock.LoadStats.Modules == 8` and `Total == 8`; Source matches the actual load path.
 - [ ] Breaking a module on purpose makes the bootstrap error appear in the clipboard automatically.
 - [ ] Separators use ` · ` consistently, with no stray double spaces or indentation.
@@ -16,7 +16,7 @@ local environment = type(getgenv) == "function" and getgenv() or _G
 if environment.MiniBlock then
     environment.MiniBlock:Destroy()
 end
-loadstring(readfile("MiniBlock/Demo.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
 Web demo:
@@ -123,7 +123,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/12.3.9.2/` is created; offline reload still starts.
+- [ ] With network disabled, loading reports `MiniBlock-E1002`; no local module fallback or stale cache is used.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

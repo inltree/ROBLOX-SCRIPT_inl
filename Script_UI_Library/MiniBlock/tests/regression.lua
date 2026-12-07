@@ -1165,6 +1165,23 @@ assert(
         and choiceCalls == 0,
     "dropdown cycled instead of opening"
 )
+do
+    local picker, content = choices.picker, choices.pickerContent
+    assert(
+        picker
+            and content
+            and content.Position.Y.Offset + content.Size.Y.Offset <= picker.Size.Y.Offset,
+        "dropdown content is clipped by its window"
+    )
+    for index = 2, #choices.pickerItems do
+        local previous = choices.pickerItems[index - 1].row
+        local current = choices.pickerItems[index].row
+        assert(
+            previous.Position.Y.Offset + previous.Size.Y.Offset <= current.Position.Y.Offset,
+            "dropdown rows overlap"
+        )
+    end
+end
 assert(
     choices.picker.Position.Y.Offset >= choices.row.Position.Y.Offset + choices.row.Size.Y.Offset,
     "choice list overlaps caption"
@@ -1586,16 +1603,24 @@ for _, listener in ipairs(heartbeat.listeners) do
 end
 -- Exercise real entry loader and Demo wiring with the same model.
 loadstring = load
-readfile = function(path)
-    local localPath = path:gsub("^MiniBlock/", "")
-    local file = assert(io.open(localPath, "r"))
+__mbNormalGet = game.HttpGet
+game.HttpGet = function(_, url)
+    if url:match("/loader/MiniBlock%.luau$") then
+        local file = assert(io.open("loader/MiniBlock.lua", "r"))
+        local source = file:read("*a")
+        file:close()
+        return source
+    end
+    local moduleName = url:match("/([%w_]+)%.luau$")
+    assert(moduleName, "unexpected loader URL " .. tostring(url))
+    local file = assert(io.open("modules/" .. moduleName .. ".lua", "r"))
     local source = file:read("*a")
     file:close()
     return source
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.9.2" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.10.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1970,27 +1995,27 @@ loaded._toggleButton.Activated:Fire(restoreTouch)
 assert(loaded._visible == true, "visibility button lost a late activation")
 assert(#failures == 0, table.concat(failures, "\n"))
 loaded:Destroy()
-local normalRead = readfile
-readfile = function(path)
-    if path:match("/status%.lua$") then
-        error("missing module regression")
+__mbModuleGet = game.HttpGet
+game.HttpGet = function(_, url)
+    if url:match("/status%.luau$") then
+        return nil
     end
-    return normalRead(path)
+    return __mbModuleGet(_, url)
 end
 assert(assert(loadfile("loader/MiniBlock.lua"))() == nil)
 assert(clipboard:match("MiniBlock%-E1002"), "missing module mislabeled as compilation error")
-readfile = function(path)
-    if path:match("/util%.lua$") then
+game.HttpGet = function(_, url)
+    if url:match("/util%.luau$") then
         return "error('startup regression failure')"
     end
-    return normalRead(path)
+    return __mbModuleGet(_, url)
 end
 assert(assert(loadfile("loader/MiniBlock.lua"))() == nil)
 assert(
     clipboard:match("MiniBlock%-E1004") and not clipboard:match("Traceback: unavailable"),
     "startup traceback missing"
 )
-readfile = normalRead
+game.HttpGet = __mbModuleGet
 assert(#failures == 2, "unexpected bootstrap error count")
 failures = {}
 assert(#failures == 0, table.concat(failures, "\n"))
@@ -2096,15 +2121,12 @@ game.HttpGet = function(_, url)
     file:close()
     return source
 end
-_G.MiniBlockPreferWeb = true
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.9.2" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.10.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
-_G.MiniBlockPreferWeb = nil
-game.HttpGet = nil
 -- Successful loads print one compact line and expose the same numbers.
 local captured = {}
 local originalPrint = print
@@ -2117,8 +2139,8 @@ assert(
     statsInstance.LoadStats
         and statsInstance.LoadStats.Modules == 8
         and statsInstance.LoadStats.Total == 8
-        and statsInstance.LoadStats.Local == 8
-        and statsInstance.LoadStats.Entry == "local"
+        and statsInstance.LoadStats.Web == 8
+        and statsInstance.LoadStats.Entry == "web"
         and statsInstance.LoadStats.ModuleSources
         and statsInstance.LoadStats.ModuleSources.menu
         and statsInstance.LoadStats.ElapsedMs >= 0,
@@ -2126,11 +2148,10 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.9%.2")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.10%.1")
         and captured[1]:match("modules 8/8")
-        and captured[1]:match("entry local")
-        and captured[1]:match("base MiniBlock/modules/")
-        and captured[1]:match("cache MiniBlock/cache/"),
+        and captured[1]:match("entry web")
+        and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),
     "load report missing or malformed"
 )
 statsInstance:Destroy()

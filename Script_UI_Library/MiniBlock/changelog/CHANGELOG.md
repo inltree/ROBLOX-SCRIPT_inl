@@ -4,7 +4,19 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.9.2] - 2026-12-07
+## [12.3.10.1] - 2026-12-07
+
+### Fixed
+
+- Dropdown choices were refreshed without positions, so every row sat at y=0 and overlapped; rows now get a position and size, and the child window/content height includes padding.
+
+### Changed
+
+- Demo and loader are network-only: local module loading, the module cache, `MiniBlockPreferWeb`, `LoadStats.Local`, `LoadStats.Cache` and `CacheDir` are removed.
+- Load report is now `version | entry web | modules | base | ms`; network failures report `MiniBlock-E1002`.
+
+
+## [12.3.10.1] - 2026-12-07
 
 ### Fixed
 
@@ -18,17 +30,17 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ### Changed
 
-- Version schema is now `total.today.minor.patch`; `12.3.9.2` means 12th update overall, 3rd today, 9th cumulative minor release, patch 2.
+- Version schema is now `total.today.minor.patch`; `12.3.10.1` means 12th update overall, 3rd today, 9th cumulative minor release, patch 2.
 
 
-## [12.3.9.2] - 2026-12-07
+## [12.3.10.1] - 2026-12-07
 
 ### Fixed
 
 - Dropdown windows no longer read the nonexistent `Frame.VisibleChanged` member; they use `GetPropertyChangedSignal("Visible")`, fixing `MiniBlock-E2002` when opening a dropdown.
 
 
-## [12.3.9.2] - 2026-12-07
+## [12.3.10.1] - 2026-12-07
 
 ### Added
 

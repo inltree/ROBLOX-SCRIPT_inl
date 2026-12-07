@@ -2216,7 +2216,8 @@ return function(MiniBlock)
                 local width = math.clamp(row.AbsoluteSize.X, 160, 280)
                 local visibleRows = math.min(#choices, 6)
                 local contentHeight = math.max(itemHeight + 8, visibleRows * (itemHeight + 2) + 8)
-                local panelHeight = 26 + contentHeight
+                local headerHeight = 28
+                local panelHeight = headerHeight + contentHeight + 6
                 local canvas = Utilities.canvasSize()
                 local x, y
                 if openPoint then
@@ -2284,7 +2285,7 @@ return function(MiniBlock)
                 local content = Utilities.create("ScrollingFrame", {
                     Name = "ChoicesContent",
                     Size = UDim2.new(1, -8, 0, contentHeight),
-                    Position = UDim2.fromOffset(4, 30),
+                    Position = UDim2.fromOffset(4, headerHeight),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ScrollBarThickness = 3,
@@ -2559,6 +2560,7 @@ return function(MiniBlock)
                 end
                 local theme = MiniBlock.Theme
                 local height = math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
+                local listTop = control.pickerListTop or 0
                 control.picker.BackgroundColor3 = theme.bg
                 control.picker.BackgroundTransparency = theme.panelTransparency
                 control.pickerHeader.TextColor3, control.pickerHeader.Font = theme.text, theme.font
@@ -2571,6 +2573,7 @@ return function(MiniBlock)
                             and item.value.B == control.value.B
                     end
                     item.row.Size = UDim2.new(1, -8, 0, height)
+                    item.row.Position = UDim2.fromOffset(4, listTop + 4 + (pos - 1) * (height + 2))
                     item.row.BackgroundColor3 = selected and theme.bgSoft or theme.panel
                     item.row.TextColor3, item.row.Font, item.row.TextSize =
                         selected and theme.accent or theme.text,
@@ -2584,13 +2587,13 @@ return function(MiniBlock)
                         optionType == "color" and colorCaption(item.value) or tostring(item.value)
                     )
                 end
-                local contentHeight = math.max(height + 8, 8 + #control.pickerItems * (height + 2))
+                local contentHeight =
+                    math.max(height + 8, listTop + 8 + #control.pickerItems * (height + 2))
+                local visibleContent = math.min(contentHeight, 240)
                 control.pickerContent.CanvasSize = UDim2.fromOffset(0, contentHeight)
-                control.picker.Size = UDim2.fromOffset(
-                    control.picker.Size.X.Offset,
-                    30 + math.min(contentHeight, 240)
-                )
-                control.pickerContent.Size = UDim2.new(1, -8, 0, math.min(contentHeight, 240))
+                control.picker.Size =
+                    UDim2.fromOffset(control.picker.Size.X.Offset, 28 + visibleContent + 6)
+                control.pickerContent.Size = UDim2.new(1, -8, 0, visibleContent)
             end
             scope:AddCleanup(function()
                 if control.pickerScope then
