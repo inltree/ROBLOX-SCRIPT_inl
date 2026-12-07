@@ -1,375 +1,757 @@
 --[[
-    M.E.G. Endless Reality 脚本 - 基于 Tora UI 库
-    优化版本：去除卡密系统，优化结构逻辑
-    game:GetService("ReplicatedStorage"):WaitForChild("Events"):WaitForChild("GradeStuff"):FireServer() -- 提交任务
-    game:GetService("ReplicatedStorage"):WaitForChild("Events"):WaitForChild("LevelPickEvent"):FireServer() -- 层级选择
-    game:GetService("ReplicatedStorage"):WaitForChild("Events"):WaitForChild("LevelOpt1Picked"):FireServer() -- 选择楼层 LevelOpt1Picked,LevelOpt2Picked,LevelOpt3Picked
-    game:GetService("Players").LocalPlayer.Character:WaitForChild("DeathEvent"):FireServer() -- 死亡卡服额
+    M.E.G. Endless Reality · MiniBlock UI
+    UI 优先执行器本地 MiniBlock，缺失时回退 GitHub。
+    GameDump 已确认 Workspace.NPCS / Puzzle / PowerBox / Party 与 Elevators 结构。
 ]]
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 
-local Tora_Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/Tora_Library/Tora_Library.luau", true))()
-local Window_1 = Tora_Library:CreateWindow("M.E.G. Endless Reality")
-local Window_2 = Tora_Library:CreateWindow("层级功能")
-local Window_3 = Tora_Library:CreateWindow("其它功能")
+--==========================================================================
+-- 重复执行清理
+--==========================================================================
+local Environment = _G
+if type(getgenv) == "function" then
+    local ok, value = pcall(getgenv)
+    if ok and type(value) == "table" then
+        Environment = value
+    end
+end
+if Environment.__MEGEndlessState then
+    pcall(function()
+        Environment.__MEGEndlessState.stop()
+    end)
+    Environment.__MEGEndlessState = nil
+end
+local Stopped = false
 
-local Tab_Universal = Window_1:AddFolder("通用功能")
-local Tab_Hierarchy = Window_2:AddFolder("主要功能")
-local Tab_Select = Window_2:AddFolder("选择功能")
-local Tab_Other = Window_3:AddFolder("固定传送(大概无法使用)")
-
-local IsNightVisionOn = false
-local WalkSpeed = 16
-local IsHoldPromptDisabled = false
-local DefaultLighting = {
-    Ambient = game.Lighting.Ambient,
-    Brightness = game.Lighting.Brightness
-}
-
-local TrackedObjects = {}
-local IsEntityDisplayOn = false
-local IsItemDisplayOn = false
-local Thread_EntityDisplay = nil
-local Thread_ItemDisplay = nil
-
-Tab_Universal:AddToggle({
-    text = "夜视功能",
-    default = false,
-    callback = function(State)
-        IsNightVisionOn = State
-        if State then
-            game.Lighting.Ambient = Color3.new(1, 1, 1)
-            game.Lighting.Brightness = 1
-        else
-            game.Lighting.Ambient = DefaultLighting.Ambient
-            game.Lighting.Brightness = DefaultLighting.Brightness
+--==========================================================================
+-- MiniBlock 加载
+--==========================================================================
+local MINIBLOCK_URL =
+    "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
+local MINIBLOCK_LOCAL = { "MiniBlock/MiniBlock.lua", "MiniBlock/loader/MiniBlock.lua" }
+local MiniBlock
+do
+    local function trySource(source, label)
+        if type(source) ~= "string" or source == "" or type(loadstring) ~= "function" then
+            return nil
         end
-    end
-})
-
-Tab_Universal:AddSlider({
-    text = "移动速度",
-    min = 0,
-    max = 1000,
-    default = 16,
-    callback = function(Value)
-        WalkSpeed = Value
-    end
-})
-
-Tab_Universal:AddToggle({
-    text = "取消按钮长按交互",
-    default = false,
-    callback = function(State)
-        IsHoldPromptDisabled = State
-    end
-})
-
-local function MaintainSettingsLoop()
-    while task.wait(0.1) do
-        -- 夜视效果
-        if IsNightVisionOn then
-            game.Lighting.Ambient = Color3.new(1, 1, 1)
-            game.Lighting.Brightness = 1
+        local ok, result = pcall(function()
+            local chunk = loadstring(source, "@" .. tostring(label))
+            return chunk and chunk()
+        end)
+        if ok and type(result) == "table" and result.Menu then
+            return result
         end
-        
-        local Character = LocalPlayer.Character
-        if Character then
-            local Humanoid = Character:FindFirstChild("Humanoid")
-            if Humanoid then
-                pcall(function() Humanoid.WalkSpeed = WalkSpeed end)
+        return nil
+    end
+
+    if type(readfile) == "function" then
+        for _, path in ipairs(MINIBLOCK_LOCAL) do
+            local ok, source = pcall(readfile, path)
+            if ok then
+                MiniBlock = trySource(source, path)
+                if MiniBlock then
+                    break
+                end
             end
         end
+    end
+    if not MiniBlock and game and type(game.HttpGet) == "function" then
+        local ok, source = pcall(function()
+            return game:HttpGet(MINIBLOCK_URL)
+        end)
+        if ok then
+            MiniBlock = trySource(source, "MiniBlock.luau")
+        end
+    end
+end
 
-        if IsHoldPromptDisabled then
+local function notify(message, good)
+    if MiniBlock and type(MiniBlock.Notify) == "function" then
+        pcall(MiniBlock.Notify, MiniBlock, "M.E.G. 无尽现实", tostring(message), good ~= false, {
+            Icon = good == false and "lucide:triangle-alert" or "lucide:info",
+            Key = "meg-endless",
+        })
+    else
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "M.E.G. 无尽现实",
+                Text = tostring(message),
+                Duration = 2,
+            })
+        end)
+    end
+end
+
+--==========================================================================
+-- 状态
+--==========================================================================
+local NightVision = false
+local WalkSpeed = 16
+local PromptHoldDisabled = false
+local EntityDisplay = false
+local ItemDisplay = false
+local DefaultLighting = {
+    Ambient = Lighting.Ambient,
+    Brightness = Lighting.Brightness,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+}
+
+local DataCache = { entityMappings = {}, itemMappings = {} }
+local DisplayRecords = {}
+local DisplayThread = nil
+
+local function currentCharacter()
+    return LocalPlayer.Character
+end
+
+local function currentRoot()
+    local character = currentCharacter()
+    return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+local function currentHumanoid()
+    local character = currentCharacter()
+    return character and character:FindFirstChild("Humanoid")
+end
+
+local function currentFloor()
+    local ok, map = pcall(function()
+        return ReplicatedStorage.SelectedMap
+    end)
+    if ok and map then
+        local name = map.Value
+        local number = map:FindFirstChild("SelectedNum")
+        if number and number.Value ~= nil then
+            return tostring(name) .. " #" .. tostring(number.Value)
+        end
+        return tostring(name or "-")
+    end
+    return "-"
+end
+
+local function displayStatus()
+    if EntityDisplay and ItemDisplay then
+        return "实体+物品"
+    end
+    if EntityDisplay then
+        return "实体"
+    end
+    if ItemDisplay then
+        return "物品"
+    end
+    return "关闭"
+end
+
+local function syncCapsule()
+    if not MiniBlock then
+        return
+    end
+    pcall(function()
+        MiniBlock:SetToggleStatus({
+            Template = "",
+            Time = false,
+            Uptime = false,
+            Errors = false,
+            Fields = {
+                { Name = "楼层", Get = currentFloor },
+                { Name = "速度", Get = function()
+                    return tostring(WalkSpeed)
+                end },
+                { Name = "显示", Get = displayStatus },
+            },
+        }, false)
+        if type(MiniBlock.SetStatusVisible) == "function" then
+            MiniBlock:SetStatusVisible(true, false)
+        end
+    end)
+end
+
+--==========================================================================
+-- 夜视 / 速度
+--==========================================================================
+local function applyNightVision()
+    if NightVision then
+        Lighting.Ambient = Color3.new(1, 1, 1)
+        Lighting.Brightness = 1
+        Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+    else
+        Lighting.Ambient = DefaultLighting.Ambient
+        Lighting.Brightness = DefaultLighting.Brightness
+        Lighting.OutdoorAmbient = DefaultLighting.OutdoorAmbient
+    end
+end
+
+local function setWalkSpeed(value)
+    WalkSpeed = math.clamp(tonumber(value) or 16, 0, 1000)
+    local humanoid = currentHumanoid()
+    if humanoid then
+        pcall(function()
+            humanoid.WalkSpeed = WalkSpeed
+        end)
+    end
+end
+
+--==========================================================================
+-- 长按提示
+--==========================================================================
+local PromptOriginals = {}
+local PromptAddedConnection
+local PromptHoldConnection
+
+local function applyPrompt(prompt)
+    if not PromptHoldDisabled or not prompt or not prompt:IsA("ProximityPrompt") then
+        return
+    end
+    if PromptOriginals[prompt] == nil then
+        PromptOriginals[prompt] = prompt.HoldDuration
+    end
+    pcall(function()
+        prompt.HoldDuration = 0
+    end)
+end
+
+local function refreshPrompts()
+    if not PromptHoldDisabled then
+        return
+    end
+    pcall(function()
+        for _, descendant in ipairs(Workspace:GetDescendants()) do
+            if descendant:IsA("ProximityPrompt") then
+                applyPrompt(descendant)
+            end
+        end
+    end)
+end
+
+local function restorePrompts()
+    for prompt, duration in pairs(PromptOriginals) do
+        if prompt and prompt.Parent then
             pcall(function()
-                for _, Prompt in ipairs(ProximityPromptService:GetChildren()) do
-                    if Prompt:IsA("ProximityPrompt") then
-                        Prompt.HoldDuration = 0
-                    end
-                end
+                prompt.HoldDuration = duration
             end)
         end
     end
+    PromptOriginals = {}
 end
-spawn(MaintainSettingsLoop)
 
-ProximityPromptService.PromptButtonHoldBegan:Connect(function(Prompt)
-    if IsHoldPromptDisabled then
-        Prompt.HoldDuration = 0
+PromptHoldConnection = ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
+    if PromptHoldDisabled then
+        applyPrompt(prompt)
     end
 end)
 
-Tab_Hierarchy:AddButton({
-    text = "传送电梯",
-    callback = function()
-        local locations = {
-            workspace.SpawnLocation,
-            workspace.Elevators.Level0Elevator.SpawnPart,
-            workspace.Elevators.Level0Elevator.SpawnLocation
-        }
-        
-        local target = locations[math.random(1, #locations)]
-        LocalPlayer.Character:MoveTo(target.Position + Vector3.new(0, 2, 0))
+PromptAddedConnection = Workspace.DescendantAdded:Connect(function(descendant)
+    if PromptHoldDisabled and descendant:IsA("ProximityPrompt") then
+        applyPrompt(descendant)
     end
-})
+end)
 
-local function CreateDistanceDisplay(TargetModel, TextColor, DisplayText)
-    if not TargetModel or not TargetModel:IsA("Model") or TrackedObjects[TargetModel] then
+--==========================================================================
+-- 距离显示
+--==========================================================================
+local function displayName(model, kind)
+    if kind == "entity" then
+        return DataCache.entityMappings[model.Name] or model.Name
+    end
+    return DataCache.itemMappings[model.Name] or model.Name
+end
+
+local function createDisplay(model, kind)
+    if not model:IsA("Model") or DisplayRecords[model] then
         return
     end
+    if model.Parent and model.Parent:IsA("Model") then
+        return
+    end
+    local basePart = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+    if not basePart then
+        return
+    end
+    local stale = basePart:FindFirstChild("Distance_Billboard")
+    if stale then
+        stale:Destroy()
+    end
 
-    local BasePart = TargetModel.PrimaryPart or TargetModel:FindFirstChildWhichIsA("BasePart")
-    if not BasePart then return end
-    if BasePart:FindFirstChild("Distance_Billboard") then return end
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "Distance_Billboard"
+    billboard.Size = UDim2.new(0, 220, 0, 46)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.AlwaysOnTop = true
+    billboard.ResetOnSpawn = false
+    billboard.Parent = basePart
 
-    local Billboard = Instance.new("BillboardGui")
-    Billboard.Name = "Distance_Billboard"
-    Billboard.Size = UDim2.new(0, 200, 0, 50)
-    Billboard.StudsOffset = Vector3.new(0, 2, 0)
-    Billboard.AlwaysOnTop = true
-    Billboard:SetAttribute("IsDistanceDisplay", true)
-    Billboard.Parent = BasePart
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = kind == "entity" and Color3.new(1, 0.25, 0.25)
+        or Color3.new(0.35, 1, 0.35)
+    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+    label.TextStrokeTransparency = 0
+    label.Font = Enum.Font.SourceSansBold
+    label.TextSize = 18
+    label.Text = displayName(model, kind)
+    label.Parent = billboard
 
-    local DistanceLabel = Instance.new("TextLabel")
-    DistanceLabel.Size = UDim2.new(1, 0, 1, 0)
-    DistanceLabel.BackgroundTransparency = 1
-    DistanceLabel.TextColor3 = TextColor
-    DistanceLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
-    DistanceLabel.TextStrokeTransparency = 0
-    DistanceLabel.Font = Enum.Font.SourceSansBold
-    DistanceLabel.TextSize = 18
-    DistanceLabel.Text = DisplayText
-    DistanceLabel.Parent = Billboard
+    DisplayRecords[model] = {
+        kind = kind,
+        base = basePart,
+        billboard = billboard,
+        label = label,
+    }
+end
 
-    spawn(function()
-        TrackedObjects[TargetModel] = true
-        while TargetModel.Parent and BasePart.Parent and TrackedObjects[TargetModel] do
-            local HumanoidRootPart = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-            if HumanoidRootPart then
-                local Distance = (HumanoidRootPart.Position - BasePart.Position).Magnitude
-                DistanceLabel.Text = string.format("%s\n%.1f米", DisplayText, Distance)
+local function clearDisplays(kind)
+    for model, record in pairs(DisplayRecords) do
+        if not kind or record.kind == kind then
+            if record.billboard and record.billboard.Parent then
+                record.billboard:Destroy()
             end
-            task.wait(0.1)
+            DisplayRecords[model] = nil
         end
-        if Billboard and Billboard.Parent then Billboard:Destroy() end
-        TrackedObjects[TargetModel] = nil
+    end
+end
+
+local function scanFolder(folder, kind)
+    if not folder then
+        return
+    end
+    for _, descendant in ipairs(folder:GetDescendants()) do
+        if descendant:IsA("Model") then
+            createDisplay(descendant, kind)
+        end
+    end
+end
+
+local function scanDisplays()
+    if EntityDisplay then
+        scanFolder(Workspace:FindFirstChild("NPCS"), "entity")
+    end
+    if ItemDisplay then
+        for _, folderName in ipairs({ "Puzzle", "PowerBox", "Party" }) do
+            scanFolder(Workspace:FindFirstChild(folderName), "item")
+        end
+    end
+end
+
+local function updateDisplays()
+    local root = currentRoot()
+    if not root then
+        return
+    end
+    for model, record in pairs(DisplayRecords) do
+        if not model.Parent or not record.base.Parent or not record.billboard.Parent then
+            if record.billboard and record.billboard.Parent then
+                record.billboard:Destroy()
+            end
+            DisplayRecords[model] = nil
+        else
+            local distance = (root.Position - record.base.Position).Magnitude
+            record.label.Text = string.format(
+                "%s\n%.1f米",
+                displayName(model, record.kind),
+                distance
+            )
+        end
+    end
+end
+
+local function startDisplayThread()
+    if DisplayThread then
+        return
+    end
+    DisplayThread = task.spawn(function()
+        while not Stopped and (EntityDisplay or ItemDisplay) do
+            scanDisplays()
+            updateDisplays()
+            task.wait(0.35)
+        end
+        DisplayThread = nil
     end)
 end
 
-local function ClearAllDistanceDisplays()
-    for Model in pairs(TrackedObjects) do
-        if Model:IsA("Model") then
-            local BasePart = Model.PrimaryPart or Model:FindFirstChildWhichIsA("BasePart")
-            if BasePart then
-                local Billboard = BasePart:FindFirstChild("Distance_Billboard")
-                if Billboard then Billboard:Destroy() end
-            end
-        end
-    end
-    TrackedObjects = {}
-
-    for _, Part in ipairs(game.Workspace:GetDescendants()) do
-        if Part:IsA("BasePart") then
-            local Billboard = Part:FindFirstChild("Distance_Billboard")
-            if Billboard then Billboard:Destroy() end
-        end
-    end
-end
-
-local function FindAllModelsInFolder(TargetFolder)
-    local Models = {}
-    for _, Child in ipairs(TargetFolder:GetDescendants()) do
-        if Child:IsA("Model") then
-            table.insert(Models, Child)
-        end
-    end
-    return Models
-end
-
-local Data_Cache = nil
+--==========================================================================
+-- 数据映射
+--==========================================================================
 task.spawn(function()
-    local success, result = pcall(function()
-        local response = game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/Data.json", true)
+    local ok, result = pcall(function()
+        local response = game:HttpGet(
+            "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/Data.json",
+            true
+        )
         return HttpService:JSONDecode(response)
     end)
-
-    if success and result then
-        Data_Cache = result
-        print("映射表加载成功")
+    if ok and type(result) == "table" then
+        DataCache.entityMappings = result.entityMappings or {}
+        DataCache.itemMappings = result.itemMappings or {}
     else
-        warn("映射表加载失败：", result or "未知错误")
-        Data_Cache = {entityMappings={}, itemMappings={}}
+        notify("映射表加载失败，使用模型原名", false)
     end
 end)
 
-local function GetEntityDisplayName(model)
-    if not Data_Cache then return model.Name end
-    return Data_Cache.entityMappings[model.Name] or model.Name
-end
-
-local function GetItemDisplayName(model)
-    if not Data_Cache then return model.Name end
-    return Data_Cache.itemMappings[model.Name] or model.Name
-end
-
-Tab_Hierarchy:AddToggle({
-    text = "实体显示",
-    default = false,
-    callback = function(State)
-        IsEntityDisplayOn = State
-
-        if not State then
-            if Thread_EntityDisplay then Thread_EntityDisplay = nil end
-            ClearAllDistanceDisplays()
-            return
-        end
-
-        Thread_EntityDisplay = spawn(function()
-            while IsEntityDisplayOn do
-                local NPCsFolder = game.Workspace:FindFirstChild("NPCS")
-                if NPCsFolder then
-                    local AllNPCModels = FindAllModelsInFolder(NPCsFolder)
-                    for _, Model in ipairs(AllNPCModels) do
-                        if not TrackedObjects[Model] then
-                            local displayName = GetEntityDisplayName(Model)
-                            CreateDistanceDisplay(Model, Color3.new(1, 0, 0), displayName)
-                        end
-                    end
-                end
-                task.wait(0.5)
-            end
+--==========================================================================
+-- 传送
+--==========================================================================
+local function moveTo(position)
+    local character = currentCharacter()
+    if character and position then
+        pcall(function()
+            character:MoveTo(position + Vector3.new(0, 2, 0))
         end)
     end
-})
+end
 
-Tab_Hierarchy:AddToggle({
-    text = "目标显示",
-    default = false,
-    callback = function(State)
-        IsItemDisplayOn = State
-
-        if not State then
-            if Thread_ItemDisplay then Thread_ItemDisplay = nil end
-            ClearAllDistanceDisplays()
-            return
+local function teleportElevator()
+    local elevators = Workspace:FindFirstChild("Elevators")
+    local elevator = elevators and elevators:FindFirstChild("Level0Elevator")
+    if not elevator then
+        notify("未找到电梯", false)
+        return
+    end
+    local targets = {
+        elevator:FindFirstChild("SpawnPart"),
+        elevator:FindFirstChild("SpawnLocation"),
+        Workspace:FindFirstChild("SpawnLocation"),
+    }
+    local valid = {}
+    for _, part in ipairs(targets) do
+        if part and part:IsA("BasePart") then
+            valid[#valid + 1] = part
         end
-
-        Thread_ItemDisplay = spawn(function()
-            while IsItemDisplayOn do
-                local PuzzleFolder = game.Workspace:FindFirstChild("Puzzle")
-                if PuzzleFolder then
-                    local AllPuzzleModels = FindAllModelsInFolder(PuzzleFolder)
-                    for _, Model in ipairs(AllPuzzleModels) do
-                        if not TrackedObjects[Model] then
-                            local displayName = GetItemDisplayName(Model)
-                            CreateDistanceDisplay(Model, Color3.new(0, 1, 0), displayName)
-                        end
-                    end
-                end
-
-                local PowerBoxFolder = game.Workspace:FindFirstChild("PowerBox")
-                if PowerBoxFolder then
-                    local AllPowerBoxModels = FindAllModelsInFolder(PowerBoxFolder)
-                    for _, Model in ipairs(AllPowerBoxModels) do
-                        if not TrackedObjects[Model] then
-                            local displayName = GetItemDisplayName(Model)
-                            CreateDistanceDisplay(Model, Color3.new(0, 1, 0), displayName)
-                        end
-                    end
-                end
-
-                local PartyFolder = game.Workspace:FindFirstChild("Party")
-                if PartyFolder then
-                    local AllPartyModels = FindAllModelsInFolder(PartyFolder)
-                    for _, Model in ipairs(AllPartyModels) do
-                        if not TrackedObjects[Model] then
-                            local displayName = GetItemDisplayName(Model)
-                            CreateDistanceDisplay(Model, Color3.new(0, 1, 0), displayName)
-                        end
-                    end
-                end
-
-                task.wait(0.5)
-            end
-        end)
     end
-})
-
-Tab_Select:AddButton({
-    text = "一键选择地图和任务提交",
-    flag = "button",
-    callback = function()
-        ReplicatedStorage.Events.GradeStuff:FireServer()
-        ReplicatedStorage.Events.LevelPickEvent:FireServer()
-        
-        local levelOpts = {"LevelOpt1Picked", "LevelOpt2Picked", "LevelOpt3Picked"}
-        local randomEvent = levelOpts[math.random(1, #levelOpts)]
-        ReplicatedStorage.Events[randomEvent]:FireServer()
-        print("选择成功！\nTips: 请不要在电梯运行中点击此按钮\n否则出现无限地图生成循环\n请在生成完毕后电梯门打开后进行再次点击进行刷新任务可以多次！")
+    if #valid == 0 then
+        notify("电梯位置不可用", false)
+        return
     end
-})
+    local target = valid[math.random(1, #valid)]
+    moveTo(target.Position)
+    notify("已传送到电梯")
+end
 
-Tab_Select:AddLabel({
-    text = "点击上方按钮一次后，打开控制台查看提示信息"
-})
-
-Tab_Select:AddButton({
-    text = "直接死亡(测试)",
-    flag = "button",
-    callback = function()
-    LocalPlayer.Character.DeathEvent:FireServer()
-    end
-})
-
-local Targets = {
-    ["!-ExitTeleport"] = "ExitTeleport",
-    ["零食-BoothTables"] = "BoothTables",
-    ["零食-Booths"] = "Booths", 
-    ["矩阵-TV"] = "tv",
-    ["矩阵-KeyGrabber"] = "KeyGrabber",
-    ["记忆-DinosaurPlush"] = "DinosaurPlush",
+local TargetRooms = {
+    ["ExitTeleport"] = "ExitTeleport",
+    ["BoothTables"] = "BoothTables",
+    ["Booths"] = "Booths",
+    ["TV"] = "tv",
+    ["KeyGrabber"] = "KeyGrabber",
+    ["DinosaurPlush"] = "DinosaurPlush",
 }
 
-for name, targetName in pairs(Targets) do
-    Tab_Other:AddButton({
-        text = "传送-" .. name,
-        callback = function()
-            local foundObjects = {}
-            
-            for _, room in ipairs(workspace.Rooms:GetDescendants()) do
-                if room.Name == "NewRoom" then
-                    for _, targetObj in ipairs(room:GetDescendants()) do
-                        if targetObj.Name == targetName then
-                            table.insert(foundObjects, {
-                                Object = targetObj,
-                                Path = targetObj:GetFullName()
-                            })
-                        end
-                    end
-                end
-            end
-            
-            if #foundObjects > 0 then
-                local randomTarget = foundObjects[math.random(1, #foundObjects)]
-                LocalPlayer.Character:MoveTo(randomTarget.Object.Position + Vector3.new(0, 1, 0))
-                print("已传送至对应层级目标: " .. randomTarget.Path)
-            else
-                warn("未寻找到对应层级目标: " .. targetName)
-            end
+local function teleportTarget(targetName)
+    local rooms = Workspace:FindFirstChild("Rooms")
+    if not rooms then
+        notify("房间尚未生成", false)
+        return
+    end
+    local found = {}
+    for _, descendant in ipairs(rooms:GetDescendants()) do
+        if descendant.Name == targetName then
+            found[#found + 1] = descendant
         end
-    })
+    end
+    if #found == 0 then
+        notify("未找到目标: " .. targetName, false)
+        return
+    end
+    local target = found[math.random(1, #found)]
+    if target:IsA("BasePart") then
+        moveTo(target.Position)
+    elseif target:IsA("Model") and target.PrimaryPart then
+        moveTo(target.PrimaryPart.Position)
+    else
+        local part = target:FindFirstChildWhichIsA("BasePart", true)
+        if part then
+            moveTo(part.Position)
+        end
+    end
+    notify("已传送: " .. targetName)
 end
 
-Tab_Other:AddLabel({
-    text = "Waiting for production｜等待制作"
-})
+--==========================================================================
+-- 层级事件
+--==========================================================================
+local SelectCooldown = 0
 
-print("M.E.G. Endless Reality_Script 加载完成")
+local function fireEvent(name)
+    local events = ReplicatedStorage:FindFirstChild("Events")
+    local event = events and events:FindFirstChild(name)
+    if event and event:IsA("RemoteEvent") then
+        event:FireServer()
+        return true
+    end
+    return false
+end
 
-Tora_Library:Init()
+local function chooseOption(index)
+    if os.clock() < SelectCooldown then
+        notify("操作太快，请稍等", false)
+        return
+    end
+    SelectCooldown = os.clock() + 2
+    fireEvent("GradeStuff")
+    fireEvent("LevelPickEvent")
+    fireEvent("LevelOpt" .. tostring(index) .. "Picked")
+    notify("已选择方案 " .. tostring(index))
+end
+
+local function chooseRandom()
+    chooseOption(math.random(1, 3))
+end
+
+--==========================================================================
+-- UI
+--==========================================================================
+local function buildUi()
+    if not MiniBlock then
+        return
+    end
+    pcall(function()
+        MiniBlock:UseConfig("MEGEndless_" .. tostring(game.PlaceId), { Load = true, Save = true })
+    end)
+
+    local options = {
+        { Name = "通用功能", Type = "label" },
+        {
+            Name = "夜视功能",
+            Type = "toggle",
+            Status = false,
+            Default = NightVision,
+            Icon = "lucide:moon",
+            Callback = function(value)
+                NightVision = value == true
+                applyNightVision()
+                notify("夜视: " .. (NightVision and "开启" or "关闭"))
+            end,
+        },
+        {
+            Name = "移动速度",
+            Type = "input",
+            Icon = "lucide:gauge",
+            Placeholder = "0 - 1000",
+            Default = tostring(WalkSpeed),
+            Callback = function(value)
+                setWalkSpeed(value)
+                syncCapsule()
+                notify("移动速度: " .. tostring(WalkSpeed))
+            end,
+        },
+        {
+            Name = "取消长按交互",
+            Type = "toggle",
+            Status = false,
+            Default = PromptHoldDisabled,
+            Icon = "lucide:hand",
+            Callback = function(value)
+                PromptHoldDisabled = value == true
+                if PromptHoldDisabled then
+                    refreshPrompts()
+                else
+                    restorePrompts()
+                end
+                notify("长按交互: " .. (PromptHoldDisabled and "取消" or "恢复"))
+            end,
+        },
+        { Name = "显示功能", Type = "label" },
+        {
+            Name = "实体显示",
+            Type = "toggle",
+            Status = false,
+            Default = EntityDisplay,
+            Icon = "lucide:eye",
+            Callback = function(value)
+                EntityDisplay = value == true
+                if EntityDisplay then
+                    startDisplayThread()
+                else
+                    clearDisplays("entity")
+                end
+                syncCapsule()
+            end,
+        },
+        {
+            Name = "目标显示",
+            Type = "toggle",
+            Status = false,
+            Default = ItemDisplay,
+            Icon = "lucide:target",
+            Callback = function(value)
+                ItemDisplay = value == true
+                if ItemDisplay then
+                    startDisplayThread()
+                else
+                    clearDisplays("item")
+                end
+                syncCapsule()
+            end,
+        },
+        {
+            Name = "清除所有显示",
+            Type = "button",
+            Icon = "lucide:eraser",
+            Callback = function()
+                EntityDisplay, ItemDisplay = false, false
+                clearDisplays(nil)
+                syncCapsule()
+                notify("已清除显示")
+            end,
+        },
+        { Name = "层级功能", Type = "label" },
+        {
+            Name = "提交并刷新任务",
+            Type = "button",
+            Icon = "lucide:check",
+            Callback = function()
+                fireEvent("GradeStuff")
+                fireEvent("LevelPickEvent")
+                notify("已提交/刷新任务")
+            end,
+        },
+        {
+            Name = "自动选择方案",
+            Type = "button",
+            Icon = "lucide:dice-5",
+            Callback = chooseRandom,
+        },
+        {
+            Name = "选择方案 1",
+            Type = "button",
+            Icon = "lucide:door-open",
+            Callback = function()
+                chooseOption(1)
+            end,
+        },
+        {
+            Name = "选择方案 2",
+            Type = "button",
+            Icon = "lucide:door-open",
+            Callback = function()
+                chooseOption(2)
+            end,
+        },
+        {
+            Name = "选择方案 3",
+            Type = "button",
+            Icon = "lucide:door-open",
+            Callback = function()
+                chooseOption(3)
+            end,
+        },
+        {
+            Name = "直接死亡（测试）",
+            Type = "button",
+            Icon = "lucide:skull",
+            Callback = function()
+                local character = currentCharacter()
+                local deathEvent = character and character:FindFirstChild("DeathEvent")
+                if deathEvent and deathEvent:IsA("RemoteEvent") then
+                    deathEvent:FireServer()
+                else
+                    notify("DeathEvent 不可用", false)
+                end
+            end,
+        },
+        { Name = "传送功能", Type = "label" },
+        {
+            Name = "传送电梯",
+            Type = "button",
+            Icon = "lucide:elevator",
+            Callback = teleportElevator,
+        },
+    }
+
+    for label, targetName in pairs(TargetRooms) do
+        options[#options + 1] = {
+            Name = "传送-" .. label,
+            Type = "button",
+            Icon = "lucide:map-pin",
+            Callback = function()
+                teleportTarget(targetName)
+            end,
+        }
+    end
+
+    options[#options + 1] = { Name = "数据加载提示", Type = "label" }
+    options[#options + 1] = {
+        Name = "重新加载映射表",
+        Type = "button",
+        Icon = "lucide:refresh",
+        Callback = function()
+            task.spawn(function()
+                local ok, result = pcall(function()
+                    return HttpService:JSONDecode(game:HttpGet(
+                        "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/Data.json",
+                        true
+                    ))
+                end)
+                if ok and type(result) == "table" then
+                    DataCache.entityMappings = result.entityMappings or {}
+                    DataCache.itemMappings = result.itemMappings or {}
+                                notify("映射表已更新")
+                else
+                    notify("映射表加载失败", false)
+                end
+            end)
+        end,
+    }
+
+    MiniBlock:Menu("M.E.G. 无尽现实", options, { Icon = "lucide:building-2" })
+    syncCapsule()
+end
+
+pcall(buildUi)
+
+--==========================================================================
+-- 主循环
+--==========================================================================
+task.spawn(function()
+    while not Stopped do
+        if NightVision then
+            applyNightVision()
+        end
+        local humanoid = currentHumanoid()
+        if humanoid then
+            pcall(function()
+                humanoid.WalkSpeed = WalkSpeed
+            end)
+        end
+        task.wait(0.2)
+    end
+end)
+
+Environment.__MEGEndlessState = {
+    stop = function()
+        Stopped = true
+        NightVision = false
+        applyNightVision()
+        WalkSpeed = 16
+        setWalkSpeed(16)
+        PromptHoldDisabled = false
+        restorePrompts()
+        if PromptAddedConnection then
+            PromptAddedConnection:Disconnect()
+            PromptAddedConnection = nil
+        end
+        if PromptHoldConnection then
+            PromptHoldConnection:Disconnect()
+            PromptHoldConnection = nil
+        end
+        EntityDisplay, ItemDisplay = false, false
+        clearDisplays(nil)
+        if MiniBlock then
+            pcall(MiniBlock.Destroy, MiniBlock)
+        end
+    end,
+}
+
+if type(MiniBlock) == "table" and type(MiniBlock.Notify) == "function" then
+    notify("脚本已加载")
+else
+    notify("MiniBlock 加载失败，核心功能仍会运行", false)
+end
