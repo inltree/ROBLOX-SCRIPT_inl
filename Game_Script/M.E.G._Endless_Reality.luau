@@ -923,6 +923,52 @@ local function startAutoTask()
 end
 
 --==========================================================================
+-- 任务目标下拉
+--==========================================================================
+local TargetOptionEntries = {}
+local TeleportMenu = nil
+
+local function currentTargetOptions()
+    TargetOptionEntries = {}
+    local options = {}
+    for label, targetName in pairs(TargetRooms) do
+        local _, count = findRoomTarget(targetName)
+        if count and count > 0 then
+            options[#options + 1] = label
+            TargetOptionEntries[label] = { targetName = targetName }
+        end
+    end
+    local data = taskData()
+    if data and data.target then
+        options[#options + 1] = "任务目标"
+        TargetOptionEntries["任务目标"] = { object = data.target }
+    end
+    if #options == 0 then
+        options[1] = "暂无目标"
+    end
+    return options
+end
+
+local function teleportSelected(label)
+    local entry = TargetOptionEntries[label]
+    if not entry then
+        notify("目标缺失", false)
+        return
+    end
+    if entry.object then
+        local position = targetPartPosition(entry.object)
+        if position then
+            moveTo(position)
+            notify("已传送: " .. (taskTargetName(entry.object) or "任务目标"))
+        else
+            notify("位置缺失", false)
+        end
+        return
+    end
+    teleportTarget(entry.targetName)
+end
+
+--==========================================================================
 -- UI
 --==========================================================================
 local function buildUi()
@@ -1132,18 +1178,27 @@ local function buildUi()
             Icon = "lucide:elevator",
             Callback = teleportElevator,
         },
-    }
-
-    for label, targetName in pairs(TargetRooms) do
-        options[#options + 1] = {
-            Name = "传送-" .. label,
-            Type = "button",
+        {
+            Name = "目标选择",
+            Type = "dropdown",
             Icon = "lucide:map-pin",
-            Callback = function()
-                teleportTarget(targetName)
+            Options = function()
+                return currentTargetOptions()
             end,
-        }
-    end
+            Callback = teleportSelected,
+        },
+        {
+            Name = "刷新目标",
+            Type = "button",
+            Icon = "lucide:refresh",
+            Callback = function()
+                if TeleportMenu and TeleportMenu.RefreshOptions then
+                    TeleportMenu:RefreshOptions("目标选择")
+                end
+                notify("目标已刷新")
+            end,
+        },
+    }
 
     options[#options + 1] = { Name = "数据提示", Type = "label" }
     options[#options + 1] = {
@@ -1162,6 +1217,7 @@ local function buildUi()
     }
 
     local menu = MiniBlock:Menu("M.E.G. 无尽现实", options, { Icon = "lucide:building-2" })
+    TeleportMenu = menu
     AutoTaskControl = menu and menu.controls and menu.controls["自动任务辅助"] or nil
     syncCapsule()
 end
