@@ -13,15 +13,41 @@
         "Partygoer_Invasion": "派对客_入侵",
         "SkinStealer": "窃皮者",
         "Strider": "视觉之神",
-        "Smiler": "笑魇魇",
-        "RunSmilers": "奔跑笑魇魇",
+        "Smiler": "笑魇",
+        "RunSmilers": "奔跑笑魇",
         "Strangler": "绞杀者",
         "ThePhone": "电话实体",
         "Transporter": "传送者",
         "Twin": "双胞胎",
         "TheVirus": "病毒",
         "Window": "窗户",
-        "CheaterMedkit": "作弊医疗箱[物品]"
+        "CheaterMedkit": "作弊医疗箱[物品]",
+        "Partygoer": "派对客"
+    },
+    "entityMappingsEn": {
+        "Animation": "Animation",
+        "AraneaMembri": "Spider Legs",
+        "Clump": "Clump",
+        "Duller": "Duller",
+        "Facelings": "Facelings",
+        "Hound": "Hound",
+        "Howler": "Howler",
+        "MemoryWorm": "Memory Worm",
+        "PlayerSkinStealer": "Player Skin Stealer",
+        "Partygoet": "Partygoer",
+        "Partygoer": "Partygoer",
+        "Partygoer_Invasion": "Partygoer Invasion",
+        "SkinStealer": "Skin Stealer",
+        "Strider": "Strider",
+        "Smiler": "Smiler",
+        "RunSmilers": "Running Smilers",
+        "Strangler": "Strangler",
+        "ThePhone": "The Phone",
+        "Transporter": "Transporter",
+        "Twin": "Twin",
+        "TheVirus": "Virus",
+        "Window": "Window",
+        "CheaterMedkit": "Cheater Medkit [Item]"
     },
     "itemMappings": {
         "PowerBox": "电源箱",
@@ -30,5 +56,13 @@
         "Item2": "目标2",
         "ItemL": "目标L",
         "ItemF": "目标F"
+    },
+    "itemMappingsEn": {
+        "PowerBox": "Power Box",
+        "Piece": "Partygoer Poster",
+        "Item": "Objective",
+        "Item2": "Objective 2",
+        "ItemL": "Objective L",
+        "ItemF": "Objective F"
     }
 }

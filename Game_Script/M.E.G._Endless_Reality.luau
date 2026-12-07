@@ -104,7 +104,12 @@ local DefaultLighting = {
     OutdoorAmbient = Lighting.OutdoorAmbient,
 }
 
-local DataCache = { entityMappings = {}, itemMappings = {} }
+local DataCache = {
+    entityMappings = {},
+    entityMappingsEn = {},
+    itemMappings = {},
+    itemMappingsEn = {},
+}
 local DisplayRecords = {}
 local DisplayThread = nil
 
@@ -261,10 +266,19 @@ end)
 -- 距离显示
 --==========================================================================
 local function displayName(model, kind)
+    local name = model.Name
+    local base = name:gsub("%d+$", "")
+    local chinese = MiniBlock and MiniBlock.Config and MiniBlock.Config.Language == "zh-cn"
+    local names, namesEn
     if kind == "entity" then
-        return DataCache.entityMappings[model.Name] or model.Name
+        names, namesEn = DataCache.entityMappings, DataCache.entityMappingsEn
+    else
+        names, namesEn = DataCache.itemMappings, DataCache.itemMappingsEn
     end
-    return DataCache.itemMappings[model.Name] or model.Name
+    if chinese then
+        return names[name] or names[base] or namesEn[name] or namesEn[base] or name
+    end
+    return namesEn[name] or namesEn[base] or name
 end
 
 local function createDisplay(model, kind)
@@ -393,7 +407,9 @@ task.spawn(function()
     end)
     if ok and type(result) == "table" then
         DataCache.entityMappings = result.entityMappings or {}
+        DataCache.entityMappingsEn = result.entityMappingsEn or {}
         DataCache.itemMappings = result.itemMappings or {}
+        DataCache.itemMappingsEn = result.itemMappingsEn or {}
     else
         notify("映射表加载失败，使用模型原名", false)
     end
@@ -837,7 +853,9 @@ local function buildUi()
                 end)
                 if ok and type(result) == "table" then
                     DataCache.entityMappings = result.entityMappings or {}
+                    DataCache.entityMappingsEn = result.entityMappingsEn or {}
                     DataCache.itemMappings = result.itemMappings or {}
+                    DataCache.itemMappingsEn = result.itemMappingsEn or {}
                                 notify("映射表已更新")
                 else
                     notify("映射表加载失败", false)
