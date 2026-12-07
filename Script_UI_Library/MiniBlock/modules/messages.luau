@@ -94,6 +94,14 @@ return function(MiniBlock)
             zh = "已重置到顶部居中。",
         },
         ui_parent = { en = "UI parent", zh = "界面父级" },
+        capsule_settings = { en = "MiniBlock settings", zh = "MiniBlock 设置" },
+        toggle_player = { en = "Player", zh = "玩家" },
+        toggle_ping = { en = "Ping", zh = "延迟" },
+        toggle_health = { en = "Health", zh = "生命" },
+        toggle_position = { en = "Position", zh = "坐标" },
+        toggle_account = { en = "Account age", zh = "账号年龄" },
+        copy_player_info = { en = "Copy player info", zh = "复制玩家信息" },
+        player_info_copied = { en = "Player info copied.", zh = "玩家信息已复制。" },
     }
     local errors = {
         ["MiniBlock-E1001"] = {
@@ -189,9 +197,6 @@ return function(MiniBlock)
         end
         if self.SetVisible and self._gui then
             self:SetVisible(self._visible)
-        end
-        if self._togglePanel and self.ToggleStatusPanel then
-            self:ToggleStatusPanel()
         end
         if persist ~= false and self.SaveSettings then
             self:SaveSettings()

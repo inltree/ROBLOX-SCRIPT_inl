@@ -3,6 +3,7 @@
 return function(MiniBlock)
     local Utilities = MiniBlock.Utilities or MiniBlock.U
     local UserInputService = game:GetService("UserInputService")
+    local PlayersService = game:GetService("Players")
     local menuCounter = 0
 
     local function safeTitle(text)
@@ -121,6 +122,62 @@ return function(MiniBlock)
         return listed and type(list) == "table" and #list or 0
     end
 
+    local function localPlayer()
+        return PlayersService and PlayersService.LocalPlayer or nil
+    end
+
+    local function playerLabel()
+        local player = localPlayer()
+        if not player then
+            return "-"
+        end
+        return tostring(player.DisplayName or player.Name or "-")
+    end
+
+    local function pingValue()
+        local ok, stats = pcall(game.GetService, game, "Stats")
+        if not ok or not stats then
+            return "-"
+        end
+        local okValue, value = pcall(function()
+            return stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+        end)
+        return okValue and string.format("%d ms", math.floor(tonumber(value) or 0)) or "-"
+    end
+
+    local function healthValue()
+        local player = localPlayer()
+        local character = player and player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then
+            return "-"
+        end
+        return string.format(
+            "%d/%d",
+            math.floor(tonumber(humanoid.Health) or 0),
+            math.floor(tonumber(humanoid.MaxHealth) or 0)
+        )
+    end
+
+    local function positionValue()
+        local player = localPlayer()
+        local character = player and player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not root then
+            return "-"
+        end
+        local position = root.Position
+        return string.format("%d,%d,%d", position.X, position.Y, position.Z)
+    end
+
+    local function accountValue()
+        local player = localPlayer()
+        if not player or not player.AccountAge then
+            return "-"
+        end
+        return string.format("%dd", math.floor(tonumber(player.AccountAge) or 0))
+    end
+
     local function toggleStatusConfig()
         local config = MiniBlock.Config
         return {
@@ -130,6 +187,11 @@ return function(MiniBlock)
             Job = config.ToggleShowJob == true,
             Place = config.ToggleShowPlace == true,
             Players = config.ToggleShowPlayers == true,
+            Player = config.ToggleShowPlayer == true,
+            Ping = config.ToggleShowPing == true,
+            Health = config.ToggleShowHealth == true,
+            Position = config.ToggleShowPosition == true,
+            Account = config.ToggleShowAccount == true,
             Template = type(config.ToggleTemplate) == "string" and config.ToggleTemplate or "",
             Extra = type(config.ToggleExtra) == "string" and config.ToggleExtra or "",
         }
@@ -152,6 +214,11 @@ return function(MiniBlock)
             job = dataModelValue("JobId"),
             place = dataModelValue("PlaceId"),
             players = tostring(playerCount()),
+            player = playerLabel(),
+            ping = pingValue(),
+            health = healthValue(),
+            position = positionValue(),
+            account = accountValue(),
             version = tostring(MiniBlock.Version or ""),
             extra = toggleStatusConfig().Extra,
         }
@@ -183,6 +250,21 @@ return function(MiniBlock)
             end
             if config.Players then
                 parts[#parts + 1] = MiniBlock:T("toggle_players") .. " " .. values.players
+            end
+            if config.Player then
+                parts[#parts + 1] = MiniBlock:T("toggle_player") .. " " .. values.player
+            end
+            if config.Ping then
+                parts[#parts + 1] = MiniBlock:T("toggle_ping") .. " " .. values.ping
+            end
+            if config.Health then
+                parts[#parts + 1] = MiniBlock:T("toggle_health") .. " " .. values.health
+            end
+            if config.Position then
+                parts[#parts + 1] = MiniBlock:T("toggle_position") .. " " .. values.position
+            end
+            if config.Account then
+                parts[#parts + 1] = MiniBlock:T("toggle_account") .. " " .. values.account
             end
             for _, field in ipairs(MiniBlock._toggleFields or {}) do
                 local value = field.Value
@@ -258,6 +340,11 @@ return function(MiniBlock)
             Job = "ToggleShowJob",
             Place = "ToggleShowPlace",
             Players = "ToggleShowPlayers",
+            Player = "ToggleShowPlayer",
+            Ping = "ToggleShowPing",
+            Health = "ToggleShowHealth",
+            Position = "ToggleShowPosition",
+            Account = "ToggleShowAccount",
         }
         for key, field in pairs(mapping) do
             if values[key] ~= nil then
@@ -284,9 +371,6 @@ return function(MiniBlock)
             self._toggleFields = fields
         end
         self:RefreshToggleStatus()
-        if type(self._togglePanelRefresh) == "function" then
-            self._togglePanelRefresh()
-        end
         if self._RefreshMenus then
             self:Run("layout.menus", self._RefreshMenus, self)
         end
@@ -403,176 +487,227 @@ return function(MiniBlock)
     end
 
     local function closeStatusPanel(owner)
-        if owner._togglePanel then
-            local panel = owner._togglePanel
-            owner._togglePanel = nil
-            owner._togglePanelRefresh = nil
-            if panel.Parent then
-                panel:Destroy()
-            end
+        local menu = owner._statusMenu
+        if menu and not menu.destroyed and menu.frame and menu.frame.Parent then
+            menu:Show(false)
         end
     end
 
     function MiniBlock:_ToggleStatusPanel()
-        if self._togglePanel and self._togglePanel.Parent then
-            closeStatusPanel(self)
-            return
-        end
-        local gui, bar = self._toggleGui, self._toggleBar
-        if not gui or not gui.Parent or not bar then
-            return
-        end
-        closeStatusPanel(self)
-        local viewport = Utilities.viewport()
-        local width = math.max(150, math.min(230, viewport.X - 16))
-        local flags = {
-            { key = "ToggleShowTime", label = "toggle_time", fallback = true },
-            { key = "ToggleShowUptime", label = "toggle_uptime", fallback = true },
-            { key = "ToggleShowErrors", label = "toggle_errors", fallback = true },
-            { key = "ToggleShowJob", label = "toggle_job", fallback = false },
-            { key = "ToggleShowPlace", label = "toggle_place", fallback = false },
-            { key = "ToggleShowPlayers", label = "toggle_players", fallback = false },
-        }
-        local rowCount = #flags + 3
-        local rowHeight = 28
-        local height = 34 + rowCount * rowHeight + 6
-        local barHeight = bar.Size.Y.Offset > 0 and bar.Size.Y.Offset or TOGGLE_HEIGHT
-        local top = (bar.Position.Y.Offset or TOGGLE_TOP) + barHeight + 6
-        local panel = Utilities.create("Frame", {
-            Name = "StatusPanel",
-            Size = UDim2.fromOffset(width, height),
-            Position = UDim2.new(0.5, bar.Position.X.Offset or 0, 0, top),
-            AnchorPoint = Vector2.new(0.5, 0),
-            BackgroundColor3 = MiniBlock.Theme.bg,
-            BackgroundTransparency = MiniBlock.Theme.panelTransparency,
-            BorderSizePixel = 0,
-            ClipsDescendants = true,
-            ZIndex = 20,
-            Parent = gui,
-        })
-        Utilities.surface(panel, "window")
-        Utilities.theme(panel, "bg")
-        self._togglePanel = panel
-        local scope = Utilities.Scope()
-        local label = Utilities.create("TextLabel", {
-            Name = "Title",
-            Size = UDim2.new(1, -16, 0, 24),
-            Position = UDim2.fromOffset(8, 5),
-            BackgroundTransparency = 1,
-            Font = MiniBlock.Theme.font,
-            TextSize = MiniBlock.Config.TextSize + 1,
-            TextColor3 = MiniBlock.Theme.text,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = self:T("toggle_panel"),
-            ZIndex = 21,
-            Parent = panel,
-        })
-        Utilities.marquee(label, scope)
-        local rows = {}
-        local function addRow(index, text, callback)
-            local row = Utilities.create("TextButton", {
-                Name = "Row" .. index,
-                Size = UDim2.new(1, -12, 0, rowHeight - 3),
-                Position = UDim2.fromOffset(6, 32 + (index - 1) * rowHeight),
-                BackgroundTransparency = 0.9,
-                BorderSizePixel = 0,
-                AutoButtonColor = false,
-                Font = MiniBlock.Theme.fontSoft,
-                TextSize = MiniBlock.Config.TextSize,
-                TextColor3 = MiniBlock.Theme.text,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = text,
-                ZIndex = 21,
-                Parent = panel,
-            })
-            Utilities.surface(row, "control")
-            Utilities.feedback(row, scope)
-            Utilities.press(row, scope, callback)
-            return row
-        end
-        local function flagValue(flag)
-            return flag.fallback and self.Config[flag.key] ~= false or self.Config[flag.key] == true
-        end
-        local function flagText(flag)
-            return self:T(flag.label) .. " · " .. self:T(flagValue(flag) and "on" or "off")
-        end
-        local function refreshRows()
-            for index, entry in ipairs(rows) do
-                if entry.row.Parent then
-                    entry.row.Text = entry.text()
+        local existing = self._statusMenu
+        if existing and not existing.destroyed and existing.frame and existing.frame.Parent then
+            if existing.frame.Visible then
+                existing:Show(false)
+            else
+                existing:Show(true)
+                if not existing.expanded then
+                    existing:Toggle()
                 end
             end
+            return
         end
-        for index, flag in ipairs(flags) do
-            local row
-            row = addRow(index, flagText(flag), function()
-                self.Config[flag.key] = not flagValue(flag)
-                row.Text = flagText(flag)
-                self:RefreshToggleStatus()
-                if self._RefreshMenus then
-                    self:Run("layout.menus", self._RefreshMenus, self)
-                end
-                self:SaveSettings()
-            end)
-            rows[#rows + 1] = {
-                row = row,
-                text = function()
-                    return flagText(flag)
+        if not self._toggleGui or not self._toggleBar then
+            return
+        end
+
+        local themeNames = {}
+        for name in pairs(self.Themes) do
+            themeNames[#themeNames + 1] = name
+        end
+        table.sort(themeNames)
+
+        local player = localPlayer()
+        local function statusToggle(name, key, apiKey)
+            return {
+                Name = name,
+                NameKey = key,
+                Type = "toggle",
+                Status = false,
+                Icon = "lucide:activity",
+                GetValue = function()
+                    return self:GetToggleStatus()[apiKey] == true
+                end,
+                Callback = function(value)
+                    self:SetToggleStatus({ [apiKey] = value }, false)
+                    self:SaveSettings()
                 end,
             }
         end
-        local base = #flags
-        rows[#rows + 1] = {
-            row = addRow(base + 1, self:T("toggle_reset_position"), function()
-                self:ResetTogglePosition()
-                closeStatusPanel(self)
-                if self.Notify then
+        local function copyPlayerInfo()
+            local values = statusValues()
+            local account = player and string.format("%dd", tonumber(player.AccountAge) or 0) or "-"
+            local membership = player
+                    and player.MembershipType == Enum.MembershipType.Premium
+                    and "Premium"
+                or "None"
+            local text = table.concat({
+                "Name: " .. tostring(player and player.Name or "-"),
+                "Display: " .. values.player,
+                "User ID: " .. tostring(player and player.UserId or "-"),
+                "Account age: " .. account,
+                "Membership: " .. membership,
+                "Ping: " .. values.ping,
+                "Health: " .. values.health,
+                "Position: " .. values.position,
+                "Players: " .. values.players,
+                "Place ID: " .. values.place,
+                "Job ID: " .. values.job,
+                "Runtime: " .. values.uptime,
+            }, "\n")
+            local copy = setclipboard or toclipboard
+            if type(copy) == "function" then
+                pcall(copy, text)
+            end
+            self:Notify(
+                self:T("copy_player_info"),
+                self:T("player_info_copied"),
+                true,
+                { Icon = "lucide:copy" }
+            )
+        end
+
+        local menu = self:Menu("Status settings", {
+            {
+                Name = "Language",
+                NameKey = "language",
+                Type = "dropdown",
+                Icon = "lucide:globe",
+                Options = { "en", "zh" },
+                Default = self.Config.Language,
+                GetValue = function()
+                    return self.Config.Language
+                end,
+                Callback = function(value)
+                    self:SetLanguage(value, false)
+                    self:SaveSettings()
+                end,
+            },
+            {
+                Name = "Theme",
+                NameKey = "theme",
+                Type = "dropdown",
+                Icon = "lucide:moon",
+                Options = themeNames,
+                Default = self.Config.Theme,
+                GetValue = function()
+                    return self.Config.Theme
+                end,
+                Callback = function(value)
+                    self:SetTheme(value, false)
+                    self:SaveSettings()
+                end,
+            },
+            statusToggle("Local time", "toggle_time", "Time"),
+            statusToggle("Runtime", "toggle_uptime", "Uptime"),
+            statusToggle("Console errors", "toggle_errors", "Errors"),
+            statusToggle("Players", "toggle_players", "Players"),
+            statusToggle("Job ID", "toggle_job", "Job"),
+            statusToggle("Place ID", "toggle_place", "Place"),
+            statusToggle("Player", "toggle_player", "Player"),
+            statusToggle("Ping", "toggle_ping", "Ping"),
+            statusToggle("Health", "toggle_health", "Health"),
+            statusToggle("Position", "toggle_position", "Position"),
+            statusToggle("Account age", "toggle_account", "Account"),
+            {
+                Name = "Save settings",
+                NameKey = "save",
+                Type = "button",
+                Icon = "lucide:save",
+                Callback = function()
+                    if self:SaveSettings() then
+                        self:Notify(
+                            self:T("settings"),
+                            self:T("saved"),
+                            true,
+                            { Key = "capsule-save" }
+                        )
+                    end
+                end,
+            },
+            {
+                Name = "Reload settings",
+                NameKey = "load_settings",
+                Type = "button",
+                Icon = "lucide:refresh",
+                Callback = function()
+                    self:LoadSettings()
+                    self:RefreshToggleStatus()
                     self:Notify(
-                        self:T("toggle_panel"),
-                        self:T("toggle_reset_done"),
+                        self:T("settings"),
+                        self:T("settings_loaded"),
                         true,
-                        { Key = "toggle-reset" }
+                        { Key = "capsule-reload" }
                     )
-                end
-            end),
-            text = function()
-                return self:T("toggle_reset_position")
-            end,
-        }
-        rows[#rows + 1] = {
-            row = addRow(base + 2, self:T("toggle_clear_errors"), function()
-                self._consoleErrors = 0
-                self:RefreshToggleStatus()
-                refreshRows()
-            end),
-            text = function()
-                return self:T("toggle_clear_errors")
-            end,
-        }
-        rows[#rows + 1] = {
-            row = addRow(base + 3, self:T("close"), function()
-                closeStatusPanel(self)
-            end),
-            text = function()
-                return self:T("close")
-            end,
-        }
-        self._togglePanelRefresh = refreshRows
-        Utilities.clampToViewport(panel, TOGGLE_MARGIN)
-        scope:Connect(panel.Destroying, function()
-            if self._togglePanel == panel then
-                self._togglePanel = nil
-                self._togglePanelRefresh = nil
-            end
-            scope:Destroy()
-        end)
-        scope:AddCleanup(function()
-            if panel.Parent then
-                panel:Destroy()
-            end
-        end)
+                end,
+            },
+            {
+                Name = "Reset defaults",
+                NameKey = "reset_settings",
+                Type = "button",
+                Icon = "lucide:refresh",
+                Callback = function()
+                    self:ResetSettings(false)
+                    self:RefreshToggleStatus()
+                    self:Notify(
+                        self:T("settings"),
+                        self:T("defaults_preview"),
+                        true,
+                        { Key = "capsule-defaults" }
+                    )
+                end,
+            },
+            {
+                Name = "Copy player info",
+                NameKey = "copy_player_info",
+                Type = "button",
+                Icon = "lucide:copy",
+                Callback = copyPlayerInfo,
+            },
+            {
+                Name = "Reset position",
+                NameKey = "toggle_reset_position",
+                Type = "button",
+                Icon = "lucide:arrow-right",
+                Callback = function()
+                    self:ResetTogglePosition()
+                    self:RefreshToggleStatus()
+                end,
+            },
+            {
+                Name = "Clear errors",
+                NameKey = "toggle_clear_errors",
+                Type = "button",
+                Icon = "lucide:trash",
+                Callback = function()
+                    self._consoleErrors = 0
+                    self:RefreshToggleStatus()
+                end,
+            },
+            {
+                Name = "Close",
+                NameKey = "close",
+                Type = "button",
+                Icon = "lucide:x",
+                Callback = function()
+                    self:CloseStatusPanel()
+                end,
+            },
+        }, {
+            isPopup = true,
+            TitleKey = "capsule_settings",
+            Icon = "lucide:settings",
+        })
+
+        if not menu then
+            return
+        end
+        self._statusMenu = menu
+        menu:Show(true)
+        if not menu.expanded then
+            menu:Toggle()
+        end
+        local point = Utilities.toCanvas(self._toggleBar.AbsolutePosition)
+        menu:SetPosition(point.X, point.Y + self._toggleBar.AbsoluteSize.Y + 6)
     end
 
     function MiniBlock:CloseStatusPanel()
@@ -742,9 +877,6 @@ return function(MiniBlock)
         if self._toggleButton and self._toggleButton.Parent then
             self:RefreshToggleStatus()
         end
-        if self._togglePanel and self._togglePanel.Parent then
-            Utilities.clampToViewport(self._togglePanel, TOGGLE_MARGIN)
-        end
     end
 
     function MiniBlock:Init()
@@ -889,7 +1021,7 @@ return function(MiniBlock)
         end
         self._toggleGui, self._toggleButton, self._gui, self._globalScale = nil, nil, nil, nil
         self._toggleBar, self._toggleStatusLabel, self._toggleStatusText = nil, nil, nil
-        self._togglePanel, self._togglePanelRefresh, self._toggleStartedAt = nil, nil, nil
+        self._statusMenu, self._toggleStartedAt = nil, nil
         self._toggleDragging, self._consoleErrors = nil, nil
         self._canvas = nil
         self._visible, self.__alive, self._destroyed = false, false, true

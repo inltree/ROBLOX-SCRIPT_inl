@@ -1,4 +1,4 @@
-# MiniBlock 20261206-10.5.7 Testing Checklist
+# MiniBlock 20261206-10.5.8 Testing Checklist
 
 ## Load report
 
@@ -71,7 +71,9 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] The button and status text share one rounded background, with no text outside the capsule.
 - [ ] The capsule starts centered; holding the button or status area drags it, a tap does not move it, and the position persists.
 - [ ] Local time, runtime and error count update every second.
-- [ ] Console errors increase the count; the status panel can clear it.
+- [ ] Console errors increase the count; the capsule settings submenu can clear it.
+- [ ] Clicking the status area opens the full settings submenu with language, theme, save/reload/reset, all status fields, copy player info, reset position and close.
+- [ ] Player, ping, health, position and account-age toggles update the capsule; copying player info reaches the clipboard.
 - [ ] Settings → Status bar toggles Job ID, Place ID and players, and accepts template/custom text.
 - [ ] A template such as `{time} · E{errors} · {job}` overrides field switches; clearing it restores fields.
 - [ ] With all fields off a small entry remains; reset position still centers the capsule.
@@ -105,7 +107,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.7/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261206-10.5.8/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

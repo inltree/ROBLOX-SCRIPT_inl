@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.7
+版本：20261206-10.5.8
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.7` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.8` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.7 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.8 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.7/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.8/`。
 
 ### 本地加载
 
@@ -203,6 +203,11 @@ MiniBlock:SetToggleStatus({
     Job = true,        -- 工作编号
     Place = true,      -- 地图编号
     Players = false,   -- 玩家数
+    Player = false,    -- 玩家名
+    Ping = false,      -- 延迟
+    Health = false,    -- 生命
+    Position = false,  -- 坐标
+    Account = false,   -- 账号年龄
     Extra = "",        -- 追加文字
     -- Fields = { {Name = "帧率", Get = function() return 60 end} },
 }, false)
@@ -218,9 +223,9 @@ MiniBlock:RefreshToggleStatus()
 MiniBlock:ToggleStatusPanel()
 ```
 
-占位符：`{time}`、`{uptime}`、`{errors}`、`{job}`、`{place}`、`{players}`、`{version}`、`{extra}`。模板非空时优先使用模板，`Fields` 不参与；模板为空时 `Fields` 按“名称 值”追加。`Fields.Get` 抛错时跳过该条。
+占位符：`{time}`、`{uptime}`、`{errors}`、`{job}`、`{place}`、`{players}`、`{player}`、`{ping}`、`{health}`、`{position}`、`{account}`、`{version}`、`{extra}`。模板非空时优先使用模板，`Fields` 不参与；模板为空时 `Fields` 按“名称 值”追加。`Fields.Get` 抛错时跳过该条。
 
-点击状态区打开设置面板：六个字段开关、重置默认位置、清零报错计数、关闭。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
+点击状态区打开完整设置子窗口：语言、主题、保存/重载/恢复默认配置、全部状态字段开关、复制玩家信息、重置默认位置、清零报错计数和关闭。玩家信息包含名称、User ID、账号年龄、会员状态、延迟、生命、坐标、地图/服务器与运行时间。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
 
 ## 快捷面板与通知
 
@@ -279,7 +284,9 @@ MiniBlock:SaveSettings()
 | HoverEffects / ReducedMotion | 按下反馈 / 减少动画 |
 | ShowStatus / ShowNotifications | 状态面板 / 通知开关 |
 | ToggleShowTime / ToggleShowUptime / ToggleShowErrors | 顶部状态字段 |
-| ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | 顶部标识字段 |
+| ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | 服务器标识字段 |
+| ToggleShowPlayer / ToggleShowPing / ToggleShowHealth | 玩家 / 延迟 / 生命 |
+| ToggleShowPosition / ToggleShowAccount | 坐标 / 账号年龄 |
 | ToggleTemplate / ToggleExtra | 模板 / 自定义文字 |
 | ToggleOffsetX / ToggleOffsetY | 顶部胶囊偏移 |
 | GuiParent | `core` 优先 CoreGui（默认）或 `player` 优先 PlayerGui |
@@ -351,7 +358,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.7
+Version: 20261206-10.5.8
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

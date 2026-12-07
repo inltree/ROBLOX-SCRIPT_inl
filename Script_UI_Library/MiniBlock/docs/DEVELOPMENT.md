@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261206-10.5.7
+Version: 20261206-10.5.8
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.7` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.8` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.7 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.8 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.7/` when `writefile` exists.
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.8/` when `writefile` exists.
 
 Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -76,7 +76,7 @@ Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web m
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261206-10.5.7 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261206-10.5.8 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
 ```
 
 The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
@@ -220,6 +220,11 @@ MiniBlock:SetToggleStatus({
     Job = true,
     Place = true,
     Players = false,
+    Player = false,    -- player name
+    Ping = false,      -- latency
+    Health = false,    -- health
+    Position = false,  -- coordinates
+    Account = false,   -- account age
     Extra = "",
 }, false)
 
@@ -234,9 +239,9 @@ MiniBlock:RefreshToggleStatus()
 MiniBlock:ToggleStatusPanel()
 ```
 
-Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{players}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
+Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{players}`, `{player}`, `{ping}`, `{health}`, `{position}`, `{account}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
 
-Clicking the status area opens a compact panel: six field switches, reset position, clear error count and close. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
+Clicking the status area opens a full settings submenu: language, theme, save/reload/reset config, every status field, copy player info, reset position, clear errors and close. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
 
 ## Shortcuts and notifications
 
@@ -293,7 +298,9 @@ Defaults: width 196, row height 34, window radius 10, control radius 6, padding 
 | HoverEffects / ReducedMotion | press feedback / reduced animation |
 | ShowStatus / ShowNotifications | status panel / notifications |
 | ToggleShowTime / ToggleShowUptime / ToggleShowErrors | status fields |
-| ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | identifier fields |
+| ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | server identifier fields |
+| ToggleShowPlayer / ToggleShowPing / ToggleShowHealth | player / ping / health |
+| ToggleShowPosition / ToggleShowAccount | position / account age |
 | ToggleTemplate / ToggleExtra | template / custom text |
 | ToggleOffsetX / ToggleOffsetY | capsule offset |
 | GuiParent | `core` prefers CoreGui (default); `player` prefers PlayerGui |
@@ -349,9 +356,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.7
+Version: 20261206-10.5.8
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.7` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.8` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

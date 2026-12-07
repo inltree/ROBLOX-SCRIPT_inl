@@ -53,6 +53,11 @@ return function(MiniBlock)
         ToggleShowJob = false,
         ToggleShowPlace = false,
         ToggleShowPlayers = false,
+        ToggleShowPlayer = false,
+        ToggleShowPing = false,
+        ToggleShowHealth = false,
+        ToggleShowPosition = false,
+        ToggleShowAccount = false,
         ToggleTemplate = "",
         ToggleExtra = "",
         ToggleOffsetX = 0,
@@ -295,11 +300,6 @@ return function(MiniBlock)
         if self._toggleStatusLabel and self._toggleStatusLabel.Parent then
             self._toggleStatusLabel.TextColor3 = self.Theme.subtext
             self._toggleStatusLabel.Font = self.Theme.fontSoft
-        end
-        if self._togglePanel and self._togglePanel.Parent then
-            if self.CloseStatusPanel then
-                self:CloseStatusPanel()
-            end
         end
         if self._toggleBar and self.RefreshToggleStatus then
             self:Run("layout.toggle", self.RefreshToggleStatus, self)
