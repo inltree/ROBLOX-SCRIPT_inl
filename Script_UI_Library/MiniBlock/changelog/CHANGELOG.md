@@ -4,6 +4,19 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [20261207-12.3.1] - 2026-12-07
+
+### Added
+
+- Menu registry IDs and custom display titles: `Menu(..., { Id = "...", Title = "..." })`, plus `GetMenu`, `DestroyMenu` and `ListMenus`.
+- Notification positions `center`, `top-center`, `bottom-center` and `custom` with `X` / `Y` offsets.
+
+### Changed
+
+- Breaking: the root `MiniBlock.lua` compatibility shim is removed; load `loader/MiniBlock.lua` directly.
+- Docs now default to English in `README.md`; Chinese docs use `README_ZH-CN.md`, `DEVELOPMENT_ZH-CN.md`, `TESTING_ZH-CN.md` and `CHANGELOG_ZH-CN.md`.
+- The language code is canonical lowercase `zh-cn`; legacy `zh` is normalized/migrated. Chinese UI labels were shortened toward four-character wording.
+
 ## [20261207-11.2.1] - 2026-12-07
 
 ### Added
@@ -17,8 +30,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - The capsule label is no longer hard-coded to `MiniBlock`; the default remains `MiniBlock · hide/restore`.
 - Added a customization checklist explaining which values are dynamic and which are internal.
 
-
-## [20261207-11.2.1] - 2026-12-07
+## [20261207-11.1.1] - 2026-12-07
 
 ### Changed
 
@@ -26,8 +38,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Removed the dead color table, no-op `setStatus` and stale references left by the old TowerX floating UI.
 - Removed unused files and old cache entries while keeping the compatibility entry and backups.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.9] - 2026-12-06
 
 ### Changed
 
@@ -39,8 +50,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 - `ResolveIcon`, `CreateIcon` and `IconPrefix` APIs.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.8] - 2026-12-06
 
 ### Added
 
@@ -52,8 +62,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Clicking the capsule status now opens a full settings submenu: language, theme, save/reload/reset config, every status field, copy player info, reset position, clear errors and close.
 - Settings are built with the normal MiniBlock menu, so scrolling, language switching and theme refresh work consistently.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.7] - 2026-12-06
 
 ### Changed
 
@@ -61,8 +70,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Drag position persists in `ToggleOffsetX/Y`; periodic refresh pauses while dragging so the capsule no longer snaps back.
 - “Reset default position” still restores the top center.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.6] - 2026-12-06
 
 ### Added
 
@@ -72,8 +80,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 - Documentation now explains that `MiniBlock/settings.json` is shared on a device and how profile switching behaves under the singleton.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.5] - 2026-12-06
 
 ### Fixed
 
@@ -83,8 +90,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 - Docs clarify that only toggles can be pinned, each toggle has at most one shortcut, the total is unlimited, and the panel scrolls within `ShortcutMaxHeight`.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.4] - 2026-12-06
 
 ### Added
 
@@ -96,16 +102,14 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Unified text separators to ` · ` for status, dropdown values, shortcut counts and settings rows; icons use one space and arrows use ` ▾` / ` ▴`.
 - The console report stays on one line without indentation; runtime and bootstrap errors still copy to the clipboard automatically (runtime follows the auto-copy setting, enabled by default).
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.3] - 2026-12-06
 
 ### Fixed
 
 - A submenu row now truly toggles its child window: the first click creates and expands it, the next click hides it, and the following click shows it again.
 - Collapsing the parent still hides every child window; clicking the submenu row restores it instead of getting stuck in the old state.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.2] - 2026-12-06
 
 ### Fixed
 
@@ -118,12 +122,11 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - CoreGui is preferred by default, with an automatic PlayerGui fallback when ScreenGui creation is rejected. Added the `GuiParent` setting and `SetGuiParent`; init also cleans stale windows in both parents.
 - Documentation covers singleton use across scripts, CoreGui/PlayerGui and adaptive placement.
 
-
-## [20261207-11.2.1] - 2026-12-06
+## [20261206-10.5.1] - 2026-12-06
 
 ### Added
 
-- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261207-11.2.1`.
+- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261206-10.5.1`.
 - Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
 
 ### Changed
@@ -131,7 +134,25 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
 - The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
 - The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
-- Cache directory moved to `MiniBlock/cache/20261207-11.2.1/`.
+- Cache directory moved to `MiniBlock/cache/20261206-10.5.1/`.
+
+### Fixed
+
+- Documentation links now point at the reorganized folders.
+
+## [20261206-5] - 2026-12-06
+
+### Added
+
+- Date-based versioning `YYYYMMDD-N`, where N is the nth update that day and resets on a new date.
+- Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
+
+### Changed
+
+- Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
+- The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
+- The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
+- Cache directory moved to `MiniBlock/cache/20261206-5/`.
 
 ### Fixed
 

@@ -1,4 +1,4 @@
-# MiniBlock 20261207-11.2.1 Testing Checklist
+# MiniBlock 20261207-12.3.1 Testing Checklist
 
 ## Load report
 
@@ -102,6 +102,8 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] `SetMessage` overrides hide/restore or status labels immediately in the capsule and settings menu.
 - [ ] `RegisterTheme`/`LoadTheme` external themes apply via `SetTheme` and persist.
 - [ ] Menu titles, control NameKeys, icons, status templates and Config appearance fields can be changed at runtime.
+- [ ] Two menus with different `Id`s and the same display title coexist; `GetMenu`/`ListMenus` find both and `DestroyMenu` removes only the target.
+- [ ] Notifications support center, top-center, bottom-center and custom X/Y; multiple centered notices do not overlap.
 
 ## Multiple scripts and UI parent
 
@@ -112,9 +114,9 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 ## GitHub deployment
 
-- [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
+- [ ] `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261207-11.2.1/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261207-12.3.1/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

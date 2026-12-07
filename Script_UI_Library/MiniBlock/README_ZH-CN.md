@@ -1,0 +1,124 @@
+# MiniBlock
+
+模块化 Roblox Luau 浮窗 UI 库，当前版本 **20261207-12.3.1**。
+
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-12.3.1` 表示 2026-12-07、历史第 12 次更新、当天第 3 次、本次第 1 个小修订。
+
+- 菜单、子菜单、长按详情窗、快捷收藏、通知和顶部状态栏
+- 开关、复选框、按钮、输入框、下拉、颜色、滑块七类控件
+- 独立的窗口/按钮圆角、字号、间距、缩放、透明度、描边和主题颜色
+- 顶部状态栏可显示本地时间、运行时间、控制台报错数、工作编号、地图编号与自定义文本
+- WindUI 同款图标：`lucide:` / `geist:` / `craft:` 名称映射到 Footagesus/Icons 资源，常用图标离线可用，缺失时回退自定义字形
+- 默认优先 CoreGui，失败自动回退 PlayerGui；加载后打印一条精简控制台报告
+- 中文 / English 界面、错误诊断、设置持久化
+- 支持本地模块和 GitHub raw 网页加载
+
+## 快速开始
+
+网页加载（推荐）：
+
+```lua
+local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
+assert(MiniBlock, "MiniBlock 加载失败")
+```
+
+本地加载：
+
+```lua
+local MiniBlock = loadstring(readfile("MiniBlock/loader/MiniBlock.lua"))()
+```
+
+完整演示：
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
+```
+
+## 最小示例
+
+```lua
+local menu = MiniBlock:Menu("示例", {
+    {
+        Name = "启用",
+        Type = "toggle",
+        Default = false,
+        Icon = "lucide:zap",
+        Callback = function(value)
+            print("toggle", value)
+        end,
+    },
+    {
+        Name = "执行",
+        Type = "button",
+        Icon = "lucide:play",
+        Callback = function()
+            MiniBlock:Notify("提示", "已执行", true, { Icon = "lucide:check" })
+        end,
+    },
+})
+
+menu:Set("启用", true)
+```
+
+## 图标
+
+图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源：
+
+```lua
+-- lucide / geist / craft 名称，映射到 rbxassetid 图片
+local option = { Name = "主页", Type = "button", Icon = "lucide:home" }
+
+-- 常用图标内置资源 ID，离线也能立即显示；其他名称会按需加载图标包
+local settings = { Name = "设置", Type = "button", Icon = "lucide:settings" }
+
+-- 自定义字形仍可作为回退
+MiniBlock:RegisterIcon("brand", "▰")
+local tag = { Name = "品牌", Type = "button", Icon = "brand" }
+```
+
+菜单标题和通知也支持 `Icon`：
+
+```lua
+local menu = MiniBlock:Menu("工具", {
+    { Name = "设置", Type = "button", Icon = "lucide:settings" },
+}, { TitleKey = "settings", Icon = "lucide:wrench" })
+
+MiniBlock:Notify("完成", "操作成功", true, { Icon = "lucide:check" })
+```
+
+内置名称见[中文开发文档](docs/DEVELOPMENT_ZH-CN.md#图标)或 [English development guide](docs/DEVELOPMENT.md#icons)。
+
+## 定制
+
+```lua
+MiniBlock:SetBrand({ Name = "塔 UI", CapsuleFormat = "{brand} · {state}" }, false)
+MiniBlock:SetMessage("hide", "Hide panel", "隐藏面板")
+MiniBlock:RegisterTheme("Mine", { accent = "#78DCB4", bg = "#121A1E" })
+MiniBlock:LoadTheme("FriendTheme", "https://example.com/theme.lua")
+MiniBlock:SetTheme("FriendTheme", false)
+```
+
+更多可改项见开发文档的“定制与品牌”。
+
+## 结构
+
+```text
+MiniBlock/
+├── Demo.lua
+├── loader/MiniBlock.lua  入口与模块加载器
+├── modules/
+├── docs/
+├── changelog/
+├── tests/
+├── README.md             英文（默认）
+└── README_ZH-CN.md       简体中文
+```
+
+## 文档
+
+- 中文：[开发文档](docs/DEVELOPMENT_ZH-CN.md) · [验收清单](docs/TESTING_ZH-CN.md)
+- English: [Development](docs/DEVELOPMENT.md) · [Testing](docs/TESTING.md)
+- 中文：[更新日志](changelog/CHANGELOG_ZH-CN.md)
+- English: [README](README.md) · [Changelog](changelog/CHANGELOG.md)
+
+GitHub 部署路径：`Script_UI_Library/MiniBlock/`。网页入口只从仓库读取核心和模块，不读取本地旧版本；首次加载约 9 个请求，支持 `writefile` 时会缓存模块。

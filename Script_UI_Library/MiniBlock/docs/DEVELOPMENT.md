@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261207-11.2.1
+Version: 20261207-12.3.1
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.2.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-11.2.1 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-12.3.1 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -22,19 +22,19 @@ MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use 
 Web:
 
 ```lua
-local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
+local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock failed to load")
 ```
 
 Local:
 
 ```lua
-local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+local MiniBlock = loadstring(readfile("MiniBlock/loader/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-11.2.1/` when `writefile` exists.
+The loader sets a one-shot `MiniBlockPreferWeb` flag for web loads and then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-12.3.1/` when `writefile` exists.
 
-Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
+Load the loader directly; it resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
 ```lua
 local environment = type(getgenv) == "function" and getgenv() or _G
@@ -50,10 +50,8 @@ The Demo reads `VERSION` from the loader source and replaces a running older ins
 
 ```text
 MiniBlock/
-├── MiniBlock.lua          compatibility entry (old paths still work)
 ├── Demo.lua
-├── loader/
-│   └── MiniBlock.lua      real loader and module resolution
+├── loader/MiniBlock.lua   entry and module resolution
 ├── modules/
 │   ├── messages.lua       text, errors, localization
 │   ├── theme.lua          themes, appearance, persistence
@@ -64,19 +62,26 @@ MiniBlock/
 │   ├── detail.lua         detail windows and sliders
 │   └── menu.lua           menus, controls, shortcuts, status capsule
 ├── docs/
+│   ├── DEVELOPMENT.md
+│   ├── DEVELOPMENT_ZH-CN.md
+│   ├── TESTING.md
+│   └── TESTING_ZH-CN.md
 ├── changelog/
-├── tests/
-└── README.md
+│   ├── CHANGELOG.md
+│   └── CHANGELOG_ZH-CN.md
+├── tests/regression.lua
+├── README.md              English (default)
+└── README_ZH-CN.md        Simplified Chinese
 ```
 
-Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web mode. `writefile`/`makefolder` only affect settings and cache.
+The loader is the only entry point; the old root `MiniBlock.lua` shim has been removed. Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web mode. `writefile`/`makefolder` only affect settings and cache.
 
 ## Load report
 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261207-11.2.1 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261207-12.3.1 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
 ```
 
 The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
@@ -123,7 +128,17 @@ menu:SetPosition(24, 90)
 menu:Show(false)
 ```
 
-Menu config accepts `TitleKey` and `Icon`. Creating the same title again destroys the old window; duplicate option names register only the first. A submenu row toggles its child window: the first click creates and expands it, the second hides it, and the third shows it again. Collapsing the parent also hides every child window; click the row after re-expanding the parent to restore it.
+Menu config accepts `TitleKey`, `Icon`, `Id` and `Title`. `Id` is the registry key; `Title` overrides the display name. Reusing an `Id` destroys the old window, while the same display title with different IDs can coexist. Duplicate option names register only the first.
+
+```lua
+local menu = MiniBlock:Menu("Players", {
+    { Name = "Enabled", Type = "toggle" },
+}, { Id = "player-panel", Title = "Player panel", Icon = "lucide:user" })
+
+MiniBlock:GetMenu("player-panel")
+MiniBlock:ListMenus()
+MiniBlock:DestroyMenu("player-panel")
+``` A submenu row toggles its child window: the first click creates and expands it, the second hides it, and the third shows it again. Collapsing the parent also hides every child window; click the row after re-expanding the parent to restore it.
 
 | Method | Description |
 |---|---|
@@ -135,6 +150,8 @@ Menu config accepts `TitleKey` and `Icon`. Creating the same title again destroy
 | `menu:Unpin(name)` | Remove a shortcut |
 | `menu:SetPosition(x, y)` | Move and persist the window |
 | `menu:Destroy()` | Destroy window, submenus, details and shortcuts |
+
+`GetMenu(idOrTitle)` accepts either the registry ID or display title; `DestroyMenu` returns `false` when no live menu matches; `ListMenus` returns live menus sorted by ID.
 
 ## Controls
 
@@ -290,15 +307,24 @@ MiniBlock:ClearShortcuts()
 ```lua
 MiniBlock:Notify("Title", "Body", true, {
     Key = "unique-key",
-    Position = "top-right",
+    Position = "center", -- top-left / top-right / bottom-left / bottom-right
+                         -- center / top-center / bottom-center / custom
     Width = 260,
     Height = 64,
     Duration = 3,
     Icon = "lucide:bell",
 })
+
+MiniBlock:SetNotificationLayout({
+    Position = "custom",
+    X = 40,
+    Y = 80,
+    Width = 280,
+    Height = 64,
+}, false)
 ```
 
-At most five notifications are kept; the oldest is removed when space is short. Hiding the UI only pauses marquees.
+At most five notifications are kept; the oldest is removed when space is short. Hiding the UI only pauses marquees. `center` stacks as a centered column; `top-center` / `bottom-center` stack from the top/bottom middle; `custom` uses `X` / `Y` canvas offsets.
 
 ## Appearance, themes and settings
 
@@ -379,11 +405,11 @@ The main UI uses a Frame with UIScale. Effective scale is computed from the view
 Overflowing titles, buttons, status rows, detail labels and notifications scroll horizontally; short text stays still. All overflowing labels share one Heartbeat connection, removed on hide or destroy. `MarqueeSpeed` controls speed and `ReducedMotion` disables transitions and automatic marquee.
 
 ```lua
-MiniBlock:SetLanguage("zh")
+MiniBlock:SetLanguage("zh-cn")
 MiniBlock:SetLanguage("en", false)
 ```
 
-Default is `en`. Strings live in `modules/messages.lua`; extend with `MiniBlock.Messages[key] = { en = "...", zh = "..." }` and read with `MiniBlock:T(key)`. `NameKey`, detail `NameKey` and menu `TitleKey` refresh with language changes; lazily created submenus inherit `NameKey`.
+Default is `en`; `zh` is accepted as a legacy alias and normalized to `zh-cn`. Strings live in `modules/messages.lua`; extend with `MiniBlock.Messages[key] = { en = "...", ["zh-cn"] = "..." }` and read with `MiniBlock:T(key)`. `NameKey`, detail `NameKey` and menu `TitleKey` refresh with language changes; lazily created submenus inherit `NameKey`.
 
 ## Errors and diagnostics
 
@@ -391,9 +417,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261207-11.2.1
+Version: 20261207-12.3.1
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.2.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -442,7 +468,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | Branding | `SetBrand`, `SetMessage` |
 | External themes | `LoadTheme`, `RegisterTheme` |
 | Shortcuts | `SetShortcutsCollapsed`, `SetShortcutPosition`, `ClearShortcuts` |
-| Notifications | `SetNotificationLayout` |
+| Notifications | `SetNotificationLayout`, `Notify` |
 | Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |
 | Language | `SetLanguage`, `T`, `BindText` |
 | Diagnostics | `ReportError`, `GetErrors`, `CopyError` |

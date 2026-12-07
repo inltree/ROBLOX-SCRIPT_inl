@@ -22,6 +22,8 @@ return function(MiniBlock)
         NotificationPosition = "top-right",
         NotificationWidth = 260,
         NotificationHeight = 64,
+        NotificationX = 0,
+        NotificationY = 0,
         MarqueeSpeed = 28,
         UIScale = 1,
         WindowWidth = 196,
@@ -445,6 +447,10 @@ return function(MiniBlock)
                 ["top-right"] = true,
                 ["bottom-left"] = true,
                 ["bottom-right"] = true,
+                ["center"] = true,
+                ["top-center"] = true,
+                ["bottom-center"] = true,
+                ["custom"] = true,
             })[values.NotificationPosition]
         then
             self.Config.NotificationPosition = values.NotificationPosition
@@ -605,7 +611,11 @@ return function(MiniBlock)
         if not themes[self.Config.Theme] then
             self.Config.Theme = defaults.Theme
         end
-        self.Config.Language = self.Config.Language == "zh" and "zh" or "en"
+        local language = tostring(self.Config.Language or "en"):lower():gsub("_", "-")
+        if language == "zh" or language == "zh-hans" then
+            language = "zh-cn"
+        end
+        self.Config.Language = language == "zh-cn" and "zh-cn" or "en"
         self.Config.GuiParent = self.Config.GuiParent == "player" and "player" or "core"
         if type(self.Config.BrandName) ~= "string" or self.Config.BrandName == "" then
             self.Config.BrandName = defaults.BrandName
@@ -620,6 +630,10 @@ return function(MiniBlock)
         if not positions[self.Config.NotificationPosition] then
             self.Config.NotificationPosition = defaults.NotificationPosition
         end
+        self.Config.NotificationX =
+            math.clamp(tonumber(self.Config.NotificationX) or defaults.NotificationX, -10000, 10000)
+        self.Config.NotificationY =
+            math.clamp(tonumber(self.Config.NotificationY) or defaults.NotificationY, -10000, 10000)
         if not positions[self.Config.StatusPosition] then
             self.Config.StatusPosition = defaults.StatusPosition
         end

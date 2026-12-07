@@ -33,7 +33,7 @@ end
 
 -- 塔 UI 使用 GitHub 上的 MiniBlock，而不是本地旧目录。
 local MINIBLOCK_URL =
-	"https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"
+	"https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
 local MiniBlock
 do
 	local ok, result = pcall(function()

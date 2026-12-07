@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 20261207-11.2.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 20261207-12.3.1 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local candidates = {
@@ -97,70 +97,76 @@ end
 
 -- Demo-only translations keep application examples out of the library catalog.
 local translations = {
-    gallery_help = { en = "How to test", zh = "预览与验收说明" },
+    gallery_help = { en = "How to test", ["zh-cn"] = "使用说明" },
     gallery_instructions = {
         en = "Tap each control; hold a switch to pin. Appearance sliders apply on release. Save explicitly.",
-        zh = "逐项点击测试；长按开关收藏。外观滑块松手才应用，满意后保存设置。",
+        ["zh-cn"] = "逐项点击测试；长按开关收藏。外观滑块松手才应用，满意后保存设置。",
     },
-    checkbox_sample = { en = "Checkbox example", zh = "复选框示例" },
-    mode_sample = { en = "Select a mode", zh = "下拉选择示例" },
-    color_sample = { en = "Choose a color", zh = "颜色选择示例" },
-    nested_sample = { en = "Nested menu", zh = "子菜单示例" },
-    nested_action = { en = "Nested action", zh = "子菜单按钮" },
-    slider_gallery = { en = "Slider examples", zh = "滑块示例" },
-    continuous_slider = { en = "Live value", zh = "实时回调滑块" },
-    stepped_slider = { en = "Step of five", zh = "步进五单位" },
-    release_slider = { en = "Apply on release", zh = "松手提交滑块" },
-    show_notifications = { en = "Show notifications", zh = "显示通知" },
-    hover_effects = { en = "Press feedback", zh = "按钮按下反馈" },
-    marquee_speed = { en = "Text scroll speed", zh = "长文字滚动速度" },
-    theme_colors = { en = "Edit theme colors", zh = "编辑主题颜色" },
-    color_hint = { en = "Enter six hexadecimal digits", zh = "输入六位十六进制颜色" },
-    accent_color = { en = "Accent color", zh = "强调色" },
-    warm_color = { en = "Secondary accent", zh = "辅助强调色" },
-    background_color = { en = "Window background", zh = "窗口底色" },
-    control_color = { en = "Control background", zh = "控件底色" },
-    panel_color = { en = "Panel background", zh = "面板底色" },
-    outline_color = { en = "Outline color", zh = "描边颜色" },
-    text_color = { en = "Text color", zh = "文字颜色" },
-    secondary_text_color = { en = "Secondary text", zh = "次要文字颜色" },
-    danger_color = { en = "Error color", zh = "错误提示色" },
+    checkbox_sample = { en = "Checkbox example", ["zh-cn"] = "复选示例" },
+    mode_sample = { en = "Select a mode", ["zh-cn"] = "下拉示例" },
+    color_sample = { en = "Choose a color", ["zh-cn"] = "颜色示例" },
+    nested_sample = { en = "Nested menu", ["zh-cn"] = "子菜单项" },
+    nested_action = { en = "Nested action", ["zh-cn"] = "子项按钮" },
+    slider_gallery = { en = "Slider examples", ["zh-cn"] = "滑块示例" },
+    continuous_slider = { en = "Live value", ["zh-cn"] = "实时滑块" },
+    stepped_slider = { en = "Step of five", ["zh-cn"] = "步进滑块" },
+    release_slider = { en = "Apply on release", ["zh-cn"] = "松手提交" },
+    show_notifications = { en = "Show notifications", ["zh-cn"] = "显示通知" },
+    hover_effects = { en = "Press feedback", ["zh-cn"] = "按钮按下反馈" },
+    marquee_speed = { en = "Text scroll speed", ["zh-cn"] = "滚动速度" },
+    theme_colors = { en = "Edit theme colors", ["zh-cn"] = "主题颜色" },
+    color_hint = {
+        en = "Enter six hexadecimal digits",
+        ["zh-cn"] = "输入六位十六进制颜色",
+    },
+    accent_color = { en = "Accent color", ["zh-cn"] = "强调颜色" },
+    warm_color = { en = "Secondary accent", ["zh-cn"] = "辅助颜色" },
+    background_color = { en = "Window background", ["zh-cn"] = "窗口底色" },
+    control_color = { en = "Control background", ["zh-cn"] = "控件底色" },
+    panel_color = { en = "Panel background", ["zh-cn"] = "面板底色" },
+    outline_color = { en = "Outline color", ["zh-cn"] = "描边颜色" },
+    text_color = { en = "Text color", ["zh-cn"] = "文字颜色" },
+    secondary_text_color = { en = "Secondary text", ["zh-cn"] = "次要文字颜色" },
+    danger_color = { en = "Error color", ["zh-cn"] = "错误提示色" },
     invalid_color = {
         en = "Use six hexadecimal digits, for example 7DBEFF.",
-        zh = "请输入六位颜色值，例如 7DBEFF。",
+        ["zh-cn"] = "请输入六位颜色值，例如 7DBEFF。",
     },
-    diagnostics = { en = "Diagnostics and previews", zh = "诊断与预览" },
-    notification_corners = { en = "Preview four corners", zh = "预览四角通知" },
-    notification_update = { en = "Update one notification", zh = "同一通知更新示例" },
-    notification_capacity = { en = "Notification capacity", zh = "通知容量测试" },
-    long_text = { en = "Long text preview", zh = "长文字滚动预览" },
+    diagnostics = { en = "Diagnostics and previews", ["zh-cn"] = "诊断与预览" },
+    notification_corners = { en = "Preview four corners", ["zh-cn"] = "预览四角通知" },
+    notification_update = { en = "Update one notification", ["zh-cn"] = "同一通知更新示例" },
+    notification_capacity = { en = "Notification capacity", ["zh-cn"] = "通知容量测试" },
+    long_text = { en = "Long text preview", ["zh-cn"] = "长文字滚动预览" },
     long_text_content = {
         en = "This intentionally long notification demonstrates horizontal text scrolling, clipping boundaries, and reduced motion preferences.",
-        zh = "这是一段用于检查长文字横向滚动、边界裁切和减少动态效果设置的较长示例文字，请在不同字号和窗口宽度下预览。",
+        ["zh-cn"] = "这是一段用于检查长文字横向滚动、边界裁切和减少动态效果设置的较长示例文字，请在不同字号和窗口宽度下预览。",
     },
-    diagnostic_error = { en = "Generate a test error", zh = "手动生成诊断错误" },
-    error_history = { en = "Read error count", zh = "查看错误记录数量" },
-    load_settings = { en = "Reload saved settings", zh = "重新加载已保存设置" },
-    reset_settings = { en = "Preview default settings", zh = "临时预览默认设置" },
-    settings_loaded = { en = "Saved settings reloaded.", zh = "已重新加载保存的设置。" },
+    diagnostic_error = { en = "Generate a test error", ["zh-cn"] = "手动生成诊断错误" },
+    error_history = { en = "Read error count", ["zh-cn"] = "查看错误记录数量" },
+    load_settings = { en = "Reload saved settings", ["zh-cn"] = "重新加载已保存设置" },
+    reset_settings = { en = "Preview default settings", ["zh-cn"] = "临时预览默认设置" },
+    settings_loaded = {
+        en = "Saved settings reloaded.",
+        ["zh-cn"] = "已重新加载保存的设置。",
+    },
     defaults_preview = {
         en = "Defaults applied temporarily; reload saved settings to restore, or save to keep.",
-        zh = "已临时应用默认值；重新加载可恢复已保存设置，点击保存才会持久化。",
+        ["zh-cn"] = "已临时应用默认值；重新加载可恢复已保存设置，点击保存才会持久化。",
     },
-    programmatic_toggle = { en = "Set a switch by code", zh = "代码切换开关示例" },
-    pin_examples = { en = "Pin example switches", zh = "收藏示例开关" },
-    clear_shortcuts = { en = "Remove all shortcuts", zh = "移除所有快捷按钮" },
-    temporary_window = { en = "Create temporary window", zh = "创建临时窗口" },
-    close_temporary = { en = "Destroy this window", zh = "销毁此临时窗口" },
-    temporary_visibility = { en = "Hide for two seconds", zh = "隐藏两秒后恢复" },
-    destroy_interface = { en = "Destroy MiniBlock", zh = "销毁 MiniBlock 界面" },
-    corners_group = { en = "Window and control corners", zh = "窗口与按钮圆角" },
-    status_bar = { en = "Top status bar", zh = "顶部状态栏" },
-    showcase = { en = "Showcase", zh = "组件展示" },
-    layout = { en = "Layout", zh = "布局与尺寸" },
-    surface = { en = "Surface", zh = "表面效果" },
-    behavior = { en = "Behavior", zh = "行为开关" },
-    notifications = { en = "Notifications", zh = "通知测试" },
+    programmatic_toggle = { en = "Set a switch by code", ["zh-cn"] = "代码切换开关示例" },
+    pin_examples = { en = "Pin example switches", ["zh-cn"] = "收藏示例开关" },
+    clear_shortcuts = { en = "Remove all shortcuts", ["zh-cn"] = "移除所有快捷按钮" },
+    temporary_window = { en = "Create temporary window", ["zh-cn"] = "创建临时窗口" },
+    close_temporary = { en = "Destroy this window", ["zh-cn"] = "销毁此临时窗口" },
+    temporary_visibility = { en = "Hide for two seconds", ["zh-cn"] = "隐藏两秒后恢复" },
+    destroy_interface = { en = "Destroy MiniBlock", ["zh-cn"] = "销毁 MiniBlock 界面" },
+    corners_group = { en = "Window and control corners", ["zh-cn"] = "窗口与按钮圆角" },
+    status_bar = { en = "Top status bar", ["zh-cn"] = "顶部状态栏" },
+    showcase = { en = "Showcase", ["zh-cn"] = "组件展示" },
+    layout = { en = "Layout", ["zh-cn"] = "布局与尺寸" },
+    surface = { en = "Surface", ["zh-cn"] = "表面效果" },
+    behavior = { en = "Behavior", ["zh-cn"] = "行为开关" },
+    notifications = { en = "Notifications", ["zh-cn"] = "通知测试" },
 }
 for key, value in pairs(translations) do
     MiniBlock.Messages[key] = value
@@ -237,7 +243,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261207-11.2.1",
+                "MiniBlock 20261207-12.3.1",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -396,7 +402,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261207-11.2.1",
+                "MiniBlock 20261207-12.3.1",
                 MiniBlock:T("ready"),
                 true,
                 { Key = "preview" }
@@ -763,7 +769,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 20261207-11.2.1",
+    "MiniBlock 20261207-12.3.1",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

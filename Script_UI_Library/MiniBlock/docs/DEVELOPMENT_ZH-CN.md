@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261207-11.2.1
+版本：20261207-12.3.1
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-11.2.1` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-12.3.1` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261207-11.2.1 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261207-12.3.1 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -22,19 +22,19 @@ MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使�
 ### 网页加载
 
 ```lua
-local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/MiniBlock.luau"))()
+local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261207-11.2.1/`。
+加载器在网页模式设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261207-12.3.1/`。
 
 ### 本地加载
 
 ```lua
-local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+local MiniBlock = loadstring(readfile("MiniBlock/loader/MiniBlock.lua"))()
 ```
 
-本地加载先找 `MiniBlock/loader/MiniBlock.lua`（兼容入口会自动跳转），模块按 `MiniBlock/modules/`、`modules/`、历史手机目录、网站顺序查找。修改源码后先销毁旧实例：
+直接加载 `MiniBlock/loader/MiniBlock.lua`，由 loader 解析模块，模块按 `MiniBlock/modules/`、`modules/`、历史手机目录、网站顺序查找。修改源码后先销毁旧实例：
 
 ```lua
 local environment = type(getgenv) == "function" and getgenv() or _G
@@ -50,24 +50,31 @@ Demo 会读取源码中的 `VERSION`，发现存活实例版本不同时自动�
 
 ```text
 MiniBlock/
-├── MiniBlock.lua          入口与模块加载器
+├── Demo.lua
+├── loader/MiniBlock.lua  入口与模块加载器
 ├── modules/
-│   ├── messages.lua       文案、错误目录、语言
-│   ├── theme.lua          主题、外观配置、持久化
-│   ├── util.lua           工具、手势、图标、生命周期
-│   ├── text.lua           文字滚动
-│   ├── status.lua         功能状态面板
-│   ├── notify.lua         通知
-│   ├── detail.lua         详情窗与滑块
-│   └── menu.lua           菜单、控件、快捷面板、顶部胶囊
-├── Demo.lua               三菜单演示
-├── regression.lua         本地回归测试
-├── README.md
-├── TESTING_ZH.md
-└── CHANGELOG.md
+│   ├── messages.lua      文案、错误目录、语言
+│   ├── theme.lua         主题、外观配置、持久化
+│   ├── util.lua          工具、手势、图标、生命周期
+│   ├── text.lua          文字滚动
+│   ├── status.lua        功能状态面板
+│   ├── notify.lua        通知
+│   ├── detail.lua        详情窗与滑块
+│   └── menu.lua          菜单、控件、快捷面板、顶部胶囊
+├── docs/
+│   ├── DEVELOPMENT.md
+│   ├── DEVELOPMENT_ZH-CN.md
+│   ├── TESTING.md
+│   └── TESTING_ZH-CN.md
+├── changelog/
+│   ├── CHANGELOG.md
+│   └── CHANGELOG_ZH-CN.md
+├── tests/regression.lua
+├── README.md             英文（默认）
+└── README_ZH-CN.md       简体中文
 ```
 
-`MiniBlock.lua` 只负责定位并执行 `loader/MiniBlock.lua`，旧加载地址和旧本地路径继续有效。执行器需要 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。`writefile` 与 `makefolder` 只影响设置和缓存，缺失时界面仍可使用。
+`loader/MiniBlock.lua` 是唯一入口，旧根入口 `MiniBlock.lua` 已移除。执行器需要 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。`writefile` 与 `makefolder` 只影响设置和缓存，缺失时界面仍可使用。
 
 ## 菜单
 
@@ -102,7 +109,17 @@ menu:SetPosition(24, 90)
 menu:Show(false)
 ```
 
-菜单配置支持 `TitleKey`（语言目录键）和 `Icon`（标题图标）。相同标题再次创建会销毁旧窗口；同名选项只创建第一项。子菜单行是子窗口的显示/隐藏开关：第一次点击创建并展开，第二次点击隐藏，第三次点击重新显示；父菜单折叠时也会隐藏所有子窗口，展开父菜单后点击子菜单行即可恢复。
+菜单配置支持 `TitleKey`（语言目录键）、`Icon`（标题图标）、`Id`（注册键）和 `Title`（显示名）。复用同一个 `Id` 会销毁旧窗口；不同 `Id` 可以使用相同显示名，从而同时存在多个面板。同名选项只创建第一项。
+
+```lua
+local menu = MiniBlock:Menu("玩家", {
+    { Name = "启用示例", Type = "toggle" },
+}, { Id = "player-panel", Title = "玩家面板", Icon = "lucide:user" })
+
+MiniBlock:GetMenu("player-panel")
+MiniBlock:ListMenus()
+MiniBlock:DestroyMenu("player-panel")
+```子菜单行是子窗口的显示/隐藏开关：第一次点击创建并展开，第二次点击隐藏，第三次点击重新显示；父菜单折叠时也会隐藏所有子窗口，展开父菜单后点击子菜单行即可恢复。
 
 菜单方法：
 
@@ -116,6 +133,8 @@ menu:Show(false)
 | `menu:Unpin(name)` | 移除快捷按钮 |
 | `menu:SetPosition(x, y)` | 设置窗口位置并保存 |
 | `menu:Destroy()` | 销毁窗口、子菜单、详情和快捷按钮 |
+
+`GetMenu(idOrTitle)` 同时接受注册 ID 和显示标题；`DestroyMenu` 未找到时返回 `false`；`ListMenus` 返回按 ID 排序的存活菜单。
 
 ## 控件
 
@@ -282,15 +301,23 @@ MiniBlock:ClearShortcuts()
 ```lua
 MiniBlock:Notify("标题", "内容", true, {
     Key = "unique-key",     -- 相同 Key 更新同一条
-    Position = "top-right", -- top-left / top-right / bottom-left / bottom-right
+    Position = "center",    -- 四角 + center / top-center / bottom-center / custom
     Width = 260,
     Height = 64,
     Duration = 3,
     Icon = "lucide:bell",
 })
+
+MiniBlock:SetNotificationLayout({
+    Position = "custom",
+    X = 40,
+    Y = 80,
+    Width = 280,
+    Height = 64,
+}, false)
 ```
 
-通知最多保留五条，空间不足时移除最旧；隐藏主界面只暂停滚动，不丢状态。
+通知最多保留五条，空间不足时移除最旧；隐藏主界面只暂停滚动，不丢状态。`center` 形成居中列；`top-center` / `bottom-center` 从顶部/底部中间堆叠；`custom` 使用 `X` / `Y` 画布偏移。
 
 ## 外观、主题与配置
 
@@ -387,11 +414,11 @@ MiniBlock:Destroy()
 超出宽度的标题、按钮、状态行、详情标签和通知会水平循环滚动；短文本保持静止。所有溢出标签共享一个 Heartbeat 连接，隐藏或销毁后移除。`MarqueeSpeed` 控制速度，`ReducedMotion` 关闭过渡和自动滚动。
 
 ```lua
-MiniBlock:SetLanguage("zh")
+MiniBlock:SetLanguage("zh-cn")
 MiniBlock:SetLanguage("en", false)
 ```
 
-默认 `en`。文案集中在 `modules/messages.lua`，可用 `MiniBlock.Messages[key] = { en = "...", zh = "..." }` 扩展，再用 `MiniBlock:T(key)` 读取。控件 `NameKey`、详情 `NameKey`、菜单 `TitleKey` 都会随语言刷新；子菜单标题在创建时继承 `NameKey`。
+默认 `en`；旧值 `zh` 会自动迁移为 `zh-cn`。文案集中在 `modules/messages.lua`，可用 `MiniBlock.Messages[key] = { en = "...", ["zh-cn"] = "..." }` 扩展，再用 `MiniBlock:T(key)` 读取。控件 `NameKey`、详情 `NameKey`、菜单 `TitleKey` 都会随语言刷新；子菜单标题在创建时继承 `NameKey`。
 
 ## 错误与诊断
 
@@ -399,7 +426,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261207-11.2.1
+Version: 20261207-12.3.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -448,7 +475,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 品牌文案 | `SetBrand`、`SetMessage` |
 | 外部主题 | `LoadTheme`、`RegisterTheme` |
 | 快捷 | `SetShortcutsCollapsed`、`SetShortcutPosition`、`ClearShortcuts` |
-| 通知 | `SetNotificationLayout` |
+| 通知 | `SetNotificationLayout`、`Notify` |
 | 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |
 | 语言 | `SetLanguage`、`T`、`BindText` |
 | 诊断 | `ReportError`、`GetErrors`、`CopyError` |

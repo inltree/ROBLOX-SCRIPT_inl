@@ -9,14 +9,33 @@ return function(MiniBlock)
         ["top-right"] = true,
         ["bottom-left"] = true,
         ["bottom-right"] = true,
+        ["center"] = true,
+        ["top-center"] = true,
+        ["bottom-center"] = true,
+        ["custom"] = true,
     }
-    local defaults = { Position = "top-right", Width = 260, Height = 64, Duration = 3 }
-    local limits = { Width = { 120, 640 }, Height = { 52, 320 }, Duration = { 0.5, 60 } }
+    local defaults = {
+        Position = "top-right",
+        Width = 260,
+        Height = 64,
+        Duration = 3,
+        X = 0,
+        Y = 0,
+    }
+    local limits = {
+        Width = { 120, 640 },
+        Height = { 52, 320 },
+        Duration = { 0.5, 60 },
+        X = { -10000, 10000 },
+        Y = { -10000, 10000 },
+    }
     local configKeys = {
         Position = "NotificationPosition",
         Width = "NotificationWidth",
         Height = "NotificationHeight",
         Duration = "NotificationDuration",
+        X = "NotificationX",
+        Y = "NotificationY",
     }
     local margin, gap, maxVisible = 6, 4, 5
     local refresh, destroyRecord
@@ -128,7 +147,16 @@ return function(MiniBlock)
     end
 
     local function sideOf(record)
-        return valueFor(record, "Position"):find("left", 1, true) and "left" or "right"
+        local position = valueFor(record, "Position")
+        if
+            position == "center"
+            or position == "top-center"
+            or position == "bottom-center"
+            or position == "custom"
+        then
+            return "center"
+        end
+        return position:find("left", 1, true) and "left" or "right"
     end
 
     refresh = function()
@@ -185,16 +213,47 @@ return function(MiniBlock)
             ["top-right"] = my,
             ["bottom-left"] = canvas.Y - my,
             ["bottom-right"] = canvas.Y - my,
+            ["top-center"] = my,
+            ["bottom-center"] = canvas.Y - my,
         }
+        local centerHeight, centerCount = 0, 0
+        for _, record in ipairs(records) do
+            if valueFor(record, "Position") == "center" then
+                centerHeight = centerHeight + math.min(valueFor(record, "Height"), availableHeight)
+                centerCount = centerCount + 1
+            end
+        end
+        centerHeight = centerHeight + math.max(0, centerCount - 1) * gap
+        local centerCursor = math.max(my, (canvas.Y - centerHeight) / 2)
         for _, record in ipairs(records) do
             local position = valueFor(record, "Position")
-            local bottom = position:find("bottom", 1, true) ~= nil
-            local left = sideOf(record) == "left"
             local width = math.min(valueFor(record, "Width"), availableWidth)
             local height = math.min(valueFor(record, "Height"), availableHeight)
-            local y = bottom and cursors[position] - height or cursors[position]
+            local x, y
+            if position == "center" then
+                x = (canvas.X - width) / 2
+                y = centerCursor
+                centerCursor = centerCursor + height + gap
+            elseif position == "top-center" then
+                x = (canvas.X - width) / 2
+                y = cursors[position]
+                cursors[position] = y + height + gap
+            elseif position == "bottom-center" then
+                x = (canvas.X - width) / 2
+                y = cursors[position] - height
+                cursors[position] = y - gap
+            elseif position == "custom" then
+                x = math.clamp(valueFor(record, "X"), mx, math.max(mx, canvas.X - mx - width))
+                y = math.clamp(valueFor(record, "Y"), my, math.max(my, canvas.Y - my - height))
+            else
+                local bottom = position:find("bottom", 1, true) ~= nil
+                local left = sideOf(record) == "left"
+                x = left and mx or canvas.X - mx - width
+                y = bottom and cursors[position] - height or cursors[position]
+                cursors[position] = bottom and y - gap or y + height + gap
+            end
             record.card.Size = UDim2.fromOffset(width, height)
-            record.card.Position = UDim2.fromOffset(left and mx or canvas.X - mx - width, y)
+            record.card.Position = UDim2.fromOffset(x, y)
             local padding = math.min(
                 MiniBlock.Config.WindowPadding,
                 math.max(0, (width - 1) / 8),
@@ -221,7 +280,6 @@ return function(MiniBlock)
             record.body.Position = UDim2.fromOffset(padding + iconOffset, bodyTop)
             record.body.Size =
                 UDim2.new(1, -padding * 2 - iconOffset, 0, math.max(1, height - bodyTop - padding))
-            cursors[position] = bottom and y - gap or y + height + gap
             paint(record)
             Utilities.clampToViewport(record.card, 0)
         end

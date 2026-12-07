@@ -1,4 +1,4 @@
-# MiniBlock 20261207-11.2.1 预览与验收
+# MiniBlock 20261207-12.3.1 预览与验收
 
 ## 加载报告
 
@@ -91,9 +91,9 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 
 ## GitHub 网页部署
 
-- [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` 能正常出现界面。
+- [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` 能正常出现界面。
 - [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有回落到本地目录。
-- [ ] 首次加载后存在 `MiniBlock/cache/20261207-11.2.1/` 缓存（支持 `writefile` 时）；断网后仍能启动。
+- [ ] 首次加载后存在 `MiniBlock/cache/20261207-12.3.1/` 缓存（支持 `writefile` 时）；断网后仍能启动。
 - [ ] 网页 Demo 地址能打开完整演示。
 - [ ] 网页入口加载后，修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
 

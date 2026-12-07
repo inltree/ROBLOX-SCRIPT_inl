@@ -598,7 +598,7 @@ return function(MiniBlock)
                 NameKey = "language",
                 Type = "dropdown",
                 Icon = "lucide:globe",
-                Options = { "en", "zh" },
+                Options = { "en", "zh-cn" },
                 Default = self.Config.Language,
                 GetValue = function()
                     return self.Config.Language
@@ -1023,7 +1023,7 @@ return function(MiniBlock)
         local current = self.Messages[key] or {}
         self.Messages[key] = {
             en = type(en) == "string" and en or current.en or key,
-            zh = type(zh) == "string" and zh or current.zh or current.en or key,
+            ["zh-cn"] = type(zh) == "string" and zh or current["zh-cn"] or current.en or key,
         }
         if self.ApplyTheme then
             self:ApplyTheme()
@@ -2397,14 +2397,18 @@ return function(MiniBlock)
         end
         config = type(config) == "table" and config or {}
         local menuTitle = safeTitle(title)
-        if self.menus[menuTitle] then
-            self.menus[menuTitle]:Destroy()
+        local menuId = safeTitle(config.Id or menuTitle)
+        if type(config.Title) == "string" and config.Title ~= "" then
+            menuTitle = safeTitle(config.Title)
+        end
+        if self.menus[menuId] then
+            self.menus[menuId]:Destroy()
         end
         menuCounter = menuCounter + 1
         local _, _, width, _, rowHeight = dimensions()
         local viewport = Utilities.canvasSize()
         local positions = self.Config.MenuPositions or {}
-        local saved = positions[menuTitle]
+        local saved = positions[menuId]
         local x = type(saved) == "table" and tonumber(saved.x) or nil
         local y = type(saved) == "table" and tonumber(saved.y) or nil
         if not x or not y then
@@ -2421,7 +2425,7 @@ return function(MiniBlock)
         x = math.clamp(x or 12, 4, math.max(4, viewport.X - width - 4))
         y = math.clamp(y or 54, 40, math.max(40, viewport.Y - rowHeight - 6))
         local frame = Utilities.create("Frame", {
-            Name = "MiniBlockWindow_" .. menuTitle,
+            Name = "MiniBlockWindow_" .. menuId,
             Size = UDim2.fromOffset(width, rowHeight + 2),
             Position = UDim2.fromOffset(x, y),
             BackgroundColor3 = MiniBlock.Theme.bg,
@@ -2484,6 +2488,7 @@ return function(MiniBlock)
         local scope = Utilities.Scope()
         Utilities.marquee(header, scope)
         local menu = {
+            id = menuId,
             title = menuTitle,
             frame = frame,
             header = header,
@@ -2572,7 +2577,7 @@ return function(MiniBlock)
             Utilities.clampToViewport(self.frame)
             if MiniBlock.SaveSettings and not config.isPopup then
                 MiniBlock.Config.MenuPositions = MiniBlock.Config.MenuPositions or {}
-                MiniBlock.Config.MenuPositions[menuTitle] =
+                MiniBlock.Config.MenuPositions[menuId] =
                     { x = self.frame.Position.X.Offset, y = self.frame.Position.Y.Offset }
                 MiniBlock:SaveSettings()
             end
@@ -2610,8 +2615,8 @@ return function(MiniBlock)
                 end
             end
             self.scope:Destroy()
-            if MiniBlock.menus[self.title] == self then
-                MiniBlock.menus[self.title] = nil
+            if MiniBlock.menus[self.id] == self then
+                MiniBlock.menus[self.id] = nil
             end
             if config.parentMenu and config.parentMenu.children[self.title] == self then
                 config.parentMenu.children[self.title] = nil
@@ -2637,16 +2642,52 @@ return function(MiniBlock)
                     return
                 end
                 MiniBlock.Config.MenuPositions = MiniBlock.Config.MenuPositions or {}
-                MiniBlock.Config.MenuPositions[menuTitle] =
+                MiniBlock.Config.MenuPositions[menuId] =
                     { x = position.X.Offset, y = position.Y.Offset }
                 if MiniBlock.SaveSettings then
                     MiniBlock:SaveSettings()
                 end
             end,
         })
-        self.menus[menuTitle] = menu
+        self.menus[menuId] = menu
         layoutMenu(menu)
         return menu
+    end
+
+    function MiniBlock:GetMenu(idOrTitle)
+        local key = safeTitle(idOrTitle)
+        local menu = self.menus[key]
+        if menu and not menu.destroyed then
+            return menu
+        end
+        for _, candidate in pairs(self.menus) do
+            if not candidate.destroyed and candidate.title == key then
+                return candidate
+            end
+        end
+        return nil
+    end
+
+    function MiniBlock:DestroyMenu(idOrTitle)
+        local menu = self:GetMenu(idOrTitle)
+        if not menu then
+            return false
+        end
+        menu:Destroy()
+        return true
+    end
+
+    function MiniBlock:ListMenus()
+        local list = {}
+        for _, menu in pairs(self.menus) do
+            if not menu.destroyed then
+                list[#list + 1] = menu
+            end
+        end
+        table.sort(list, function(left, right)
+            return tostring(left.id) < tostring(right.id)
+        end)
+        return list
     end
 
     function MiniBlock:_RefreshMenus()
