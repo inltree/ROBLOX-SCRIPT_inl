@@ -1,6 +1,6 @@
 --!nocheck
 --[[ Pixel Zombie Arena · 塔模式自动爬塔 / 逐格传送
-  界面由 GitHub MiniBlock 链接加载，核心 TowerX hook 保持不变。
+  界面优先加载执行器本地 MiniBlock，缺失时回退 GitHub，核心 TowerX hook 保持不变。
   update 与 onEvent 包一层即可拿到实例并捕获 TowerWarp，无需 getgc。
   传送用 TowerMap.stepSpot + 真实落地，服务端纠正时以它的位置继续。 ]]
 
@@ -31,19 +31,46 @@ local function clip(fmt, ...)
 	pcall(function() print("[TowerX] " .. text) end)
 end
 
--- 塔 UI 使用 GitHub 上的 MiniBlock，而不是本地旧目录。
+-- 塔 UI 优先使用执行器相对目录的 MiniBlock，缺失时回退 GitHub。
 local MINIBLOCK_URL =
 	"https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
+local MINIBLOCK_LOCAL = { "MiniBlock/MiniBlock.lua", "MiniBlock/loader/MiniBlock.lua" }
 local MiniBlock
 do
-	local ok, result = pcall(function()
-		local source = game:HttpGet(MINIBLOCK_URL)
-		local chunk = loadstring(source, "@MiniBlock.luau")
-		return chunk and chunk()
-	end)
-	if ok and type(result) == "table" and result.Menu then
-		MiniBlock = result
-	else
+	local function trySource(source, label)
+		if type(source) ~= "string" or source == "" or type(loadstring) ~= "function" then
+			return nil
+		end
+		local ok, result = pcall(function()
+			local chunk = loadstring(source, "@" .. tostring(label))
+			return chunk and chunk()
+		end)
+		if ok and type(result) == "table" and result.Menu then
+			return result
+		end
+		return nil
+	end
+
+	if type(readfile) == "function" then
+		for _, path in ipairs(MINIBLOCK_LOCAL) do
+			local ok, source = pcall(readfile, path)
+			if ok then
+				MiniBlock = trySource(source, path)
+				if MiniBlock then
+					break
+				end
+			end
+		end
+	end
+	if not MiniBlock and game and type(game.HttpGet) == "function" then
+		local ok, source = pcall(function()
+			return game:HttpGet(MINIBLOCK_URL)
+		end)
+		if ok then
+			MiniBlock = trySource(source, "MiniBlock.luau")
+		end
+	end
+	if not MiniBlock then
 		clip("MiniBlock 加载失败，塔脚本继续无界面运行")
 	end
 end
