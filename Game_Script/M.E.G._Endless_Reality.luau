@@ -111,6 +111,8 @@ local DataCache = {
     itemMappingsEn = {},
     objectiveMappings = {},
     objectiveMappingsEn = {},
+    puzzleMappings = {},
+    puzzleMappingsEn = {},
 }
 local DisplayRecords = {}
 local DisplayThread = nil
@@ -452,7 +454,7 @@ local function fetchJson(name)
     return ok and type(result) == "table" and result or nil
 end
 
-local function applyData(entities, items, objectives)
+local function applyData(entities, items, objectives, puzzles)
     NameCache = {}
     if entities then
         DataCache.entityMappings = entities.entityMappings or {}
@@ -466,14 +468,19 @@ local function applyData(entities, items, objectives)
         DataCache.objectiveMappings = objectives.objectiveMappings or {}
         DataCache.objectiveMappingsEn = objectives.objectiveMappingsEn or {}
     end
+    if puzzles then
+        DataCache.puzzleMappings = puzzles.puzzleMappings or {}
+        DataCache.puzzleMappingsEn = puzzles.puzzleMappingsEn or {}
+    end
 end
 
 local function loadData()
     local entities = fetchJson("entities.json")
     local items = fetchJson("items.json")
     local objectives = fetchJson("objectives.json")
-    if entities or items or objectives then
-        applyData(entities, items, objectives)
+    local puzzles = fetchJson("puzzles.json")
+    if entities or items or objectives or puzzles then
+        applyData(entities, items, objectives, puzzles)
         return true
     end
     return false
@@ -490,9 +497,21 @@ local function taskTargetName(target)
     if source:IsA("BasePart") and source.Parent and source.Parent:IsA("Model") then
         source = source.Parent
     end
+    local chinese = MiniBlock and MiniBlock.Config and MiniBlock.Config.Language == "zh-cn"
+    local puzzleMap = chinese and DataCache.puzzleMappings or DataCache.puzzleMappingsEn
+    local node = source
+    for _ = 1, 6 do
+        if not node or node == Workspace then
+            break
+        end
+        local theme = resolveName(puzzleMap, node.Name)
+        if theme then
+            return theme
+        end
+        node = node.Parent
+    end
     local name = source.Name
     local base = name:gsub("%d+$", "")
-    local chinese = MiniBlock and MiniBlock.Config and MiniBlock.Config.Language == "zh-cn"
     local maps = chinese
             and { DataCache.objectiveMappings, DataCache.itemMappings, DataCache.entityMappings }
         or { DataCache.objectiveMappingsEn, DataCache.itemMappingsEn, DataCache.entityMappingsEn }
@@ -587,19 +606,18 @@ local function targetPartPosition(target)
     return part and part.Position or nil
 end
 
-local function findRoomTarget(targetName)
-    local rooms = Workspace:FindFirstChild("Rooms")
-    if not rooms then
-        return nil
+local function findInRoot(root, targetName)
+    if not root then
+        return {}
     end
     local found = {}
-    for _, descendant in ipairs(rooms:GetDescendants()) do
+    for _, descendant in ipairs(root:GetDescendants()) do
         if targetMatches(descendant.Name, targetName) then
             found[#found + 1] = descendant
         end
     end
     if #found == 0 then
-        for _, descendant in ipairs(rooms:GetDescendants()) do
+        for _, descendant in ipairs(root:GetDescendants()) do
             local normalized = normalizedName(descendant.Name)
             for _, alias in ipairs(TargetAliases[targetName] or { targetName }) do
                 if normalized:find(normalizedName(alias), 1, true) then
@@ -608,6 +626,15 @@ local function findRoomTarget(targetName)
                 end
             end
         end
+    end
+    return found
+end
+
+local function findRoomTarget(targetName)
+    local rooms = Workspace:FindFirstChild("Rooms")
+    local found = findInRoot(rooms, targetName)
+    if #found == 0 then
+        found = findInRoot(Workspace, targetName)
     end
     return found[math.random(1, #found)], #found
 end

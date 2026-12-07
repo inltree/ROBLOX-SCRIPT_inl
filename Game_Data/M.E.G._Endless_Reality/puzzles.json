@@ -1,0 +1,42 @@
+{
+    "puzzleMappings": {
+        "RevertPower": "恢复电力",
+        "Crate_Hub": "搬运板条箱",
+        "Crates": "搬运板条箱",
+        "CratePlacement": "放置板条箱",
+        "bloodLever": "血阀机关",
+        "Password": "密码门",
+        "Song": "奏乐任务",
+        "Bomb": "拆除炸弹",
+        "ElevatorDown": "电梯下行",
+        "Christmas": "圣诞礼物",
+        "Journal": "寻找日志",
+        "Cameras": "修复摄像",
+        "Keycard": "钥匙卡门",
+        "LostPlayer": "失踪玩家",
+        "Wretch": "苦痛怪物",
+        "Camp": "营地物资",
+        "NoClipZones": "无碰撞区",
+        "PartyInvasion": "派对入侵"
+    },
+    "puzzleMappingsEn": {
+        "RevertPower": "Restore Power",
+        "Crate_Hub": "Crate Hub",
+        "Crates": "Crates",
+        "CratePlacement": "Crate Placement",
+        "bloodLever": "Blood Lever",
+        "Password": "Password Door",
+        "Song": "Song Task",
+        "Bomb": "Defuse Bomb",
+        "ElevatorDown": "Elevator Down",
+        "Christmas": "Christmas Gifts",
+        "Journal": "Find Journal",
+        "Cameras": "Repair Cameras",
+        "Keycard": "Keycard Door",
+        "LostPlayer": "Lost Player",
+        "Wretch": "Wretch",
+        "Camp": "Camp Supplies",
+        "NoClipZones": "NoClip Zones",
+        "PartyInvasion": "Party Invasion"
+    }
+}
