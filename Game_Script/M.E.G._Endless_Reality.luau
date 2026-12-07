@@ -102,6 +102,9 @@ local PromptHoldDisabled = false
 local EntityDisplay = false
 local ItemDisplay = false
 local NightVisionEffect = Lighting:FindFirstChild("NightVision")
+local ManualGamma = false
+local GammaValue = 0.8
+local GammaEffect = nil
 local DefaultLighting = {
     Ambient = Lighting.Ambient,
     Brightness = Lighting.Brightness,
@@ -226,6 +229,28 @@ local function setWalkSpeed(value)
             humanoid.WalkSpeed = WalkSpeed
         end)
     end
+end
+
+--==========================================================================
+-- 手动伽马
+--==========================================================================
+local function applyManualGamma()
+    if not ManualGamma then
+        if GammaEffect then
+            GammaEffect.Enabled = false
+        end
+        return
+    end
+    if not GammaEffect or not GammaEffect.Parent then
+        GammaEffect = Instance.new("ColorCorrectionEffect")
+        GammaEffect.Name = "MiniBlock_Gamma"
+        GammaEffect.Parent = Lighting
+    end
+    GammaEffect.Brightness = math.clamp(GammaValue, -1, 1)
+    GammaEffect.Contrast = 0.05
+    GammaEffect.Saturation = 0.1
+    GammaEffect.TintColor = Color3.new(1, 1, 1)
+    GammaEffect.Enabled = true
 end
 
 --==========================================================================
@@ -1142,6 +1167,30 @@ local function buildUi()
             end,
         },
         {
+            Name = "手动伽马",
+            Type = "toggle",
+            Status = false,
+            Default = ManualGamma,
+            Icon = "lucide:sun-medium",
+            Callback = function(value)
+                ManualGamma = value == true
+                applyManualGamma()
+                notify("手动伽马: " .. (ManualGamma and "开启" or "关闭"))
+            end,
+        },
+        {
+            Name = "伽马数值",
+            Type = "input",
+            Icon = "lucide:sliders-horizontal",
+            Placeholder = "-1 到 1",
+            Default = tostring(GammaValue),
+            Callback = function(value)
+                GammaValue = math.clamp(tonumber(value) or 0.8, -1, 1)
+                applyManualGamma()
+                notify("伽马数值: " .. tostring(GammaValue))
+            end,
+        },
+        {
             Name = "自由镜头",
             Type = "toggle",
             Status = false,
@@ -1435,6 +1484,9 @@ task.spawn(function()
         if NightVision then
             applyNightVision()
         end
+        if ManualGamma then
+            applyManualGamma()
+        end
         if FreeCamera then
             applyFreeCamera()
         end
@@ -1454,6 +1506,12 @@ Environment.__MEGEndlessState = {
         Stopped = true
         NightVision = false
         applyNightVision()
+        ManualGamma = false
+        applyManualGamma()
+        if GammaEffect then
+            GammaEffect:Destroy()
+            GammaEffect = nil
+        end
         setFreeCamera(false)
         WalkSpeed = 16
         setWalkSpeed(16)
