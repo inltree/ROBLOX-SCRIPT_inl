@@ -229,6 +229,22 @@ Names may carry `lucide:`, `geist:` or `craft:` prefixes; only the suffix is mat
 
 Image icons are tinted by the theme text color and never overlap captions: row/header icons cancel the shared `UIPadding`, and dropdown/checkbox checks use the check asset.
 
+## Rich text
+
+Text labels, menu titles/option names, notifications, dialogs and the capsule status text support lightweight Markdown. `RichText = false` in `Config` turns parsing off.
+
+```lua
+MiniBlock:Notify("**Done**", "~~Old~~ [color=#55DD88]New[/color]", true)
+MiniBlock:SetMessage("custom", "**Bold** *italic*", "**粗体** *斜体*")
+print(MiniBlock.U.RichText("**Bold** ~~Strike~~ [color=#FF5555]Red[/color]"))
+print(MiniBlock.U.ColorText("Green", "#55DD88"))
+MiniBlock.U.SetText(someLabel, "### Heading")
+print(MiniBlock:RichText("**Bold** [color=red]Red[/color]"))
+print(MiniBlock:ColorText("Green", "#55DD88"))
+```
+
+Supported: `**bold**`, `*italic*`, `~~strike~~`, `__underline__`, `` `code` ``, `[color=#RRGGBB]text[/color]`, named colors (`red`, `green`, `blue`, `yellow`, `orange`, `purple`, `white`, `gray`) and leading `#`/`##`/`###` headings (bold + accent color). Raw `<`/`>` are escaped. Input boxes and code blocks stay raw. Use `Utilities.RichText` / `Utilities.ColorText` / `Utilities.SetText` for your own labels.
+
 ## Status capsule
 
 The capsule starts at the top center. Its left segment hides/restores the UI and its right segment shows status; both share one background and outline. Hold either segment to drag it; the position is saved. Status refreshes once per second.
@@ -515,7 +531,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 
 - Executors must provide `loadstring`; local mode needs `readfile`, web mode needs `game:HttpGet`.
 - Web deployment makes about nine requests on first load. Without `writefile` there is no cache, but the UI still works.
-- Icon assets come from Footagesus/Icons (MIT, the same packs WindUI uses). Common icons are bundled; other names load a pack on first use. If the network or assets are blocked, MiniBlock falls back to text glyphs.
+- Icon assets come from Footagesus/Icons (MIT, the same packs WindUI uses). Common icons are bundled; other names load a pack on first use. If the network or assets are blocked, unknown names are omitted; only explicitly registered custom glyphs are used.
 - Real touch timing, font rendering and safe-area behavior still need device verification.
 - The regression harness uses a lightweight Roblox API model; it does not replace in-game testing.
 
@@ -537,4 +553,5 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | Dialogs | `Confirm`, `Dialog` |
 | Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |
 | Language | `SetLanguage`, `T`, `BindText` |
+| Rich text | `RichText`, `ColorText`, `U.RichText`, `U.ColorText`, `U.SetText` |
 | Diagnostics | `ReportError`, `GetErrors`, `CopyError` |

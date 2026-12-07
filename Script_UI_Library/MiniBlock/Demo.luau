@@ -395,9 +395,9 @@ local showcase = MiniBlock:Menu("Showcase", {
         },
     },
     {
-        Name = "Label preview",
-        NameKey = "label_preview",
-        Icon = "lucide:info",
+        Name = "Rich text",
+        NameKey = "rich_text_demo",
+        Icon = "lucide:edit",
         Type = "label",
     },
     {

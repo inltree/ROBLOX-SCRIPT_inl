@@ -229,6 +229,22 @@ local button = { Name = "品牌", Type = "button", Icon = "brand" }
 
 图片图标会跟随主题文字颜色；行/标题图标会抵消共享 `UIPadding`，不会压住文字；下拉和复选框的勾选使用 check 图片资源。
 
+## 富文本
+
+文本标签、菜单标题/选项名、通知、弹窗和胶囊状态文本支持轻量 Markdown；`Config.RichText = false` 可关闭解析。
+
+```lua
+MiniBlock:Notify("**完成**", "~~旧~~ [color=#55DD88]新[/color]", true)
+MiniBlock:SetMessage("custom", "**Bold** *italic*", "**粗体** *斜体*")
+print(MiniBlock.U.RichText("**粗体** ~~删除线~~ [color=#FF5555]红色[/color]"))
+print(MiniBlock.U.ColorText("绿色", "#55DD88"))
+MiniBlock.U.SetText(someLabel, "### 标题")
+print(MiniBlock:RichText("**粗体** [color=red]红色[/color]"))
+print(MiniBlock:ColorText("绿色", "#55DD88"))
+```
+
+支持：`**粗体**`、`*斜体*`、`~~删除线~~`、`__下划线__`、`` `代码` ``、`[color=#RRGGBB]文本[/color]`、命名颜色（red、green、blue、yellow、orange、purple、white、gray）和行首 `#`/`##`/`###` 标题（粗体 + 强调色）。原始 `<`/`>` 会被转义；输入框和代码块保持原文。自定义标签可用 `Utilities.RichText` / `Utilities.ColorText` / `Utilities.SetText`。
+
 ## 顶部状态栏
 
 顶部胶囊默认在顶部居中，左侧是隐藏/恢复按钮，右侧是状态区，二者共用同一背景和描边；可拖动并保存位置。状态区每秒钟刷新一次。
@@ -535,7 +551,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 
 - 需要执行器支持 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。
 - 网页部署首次约 9 个请求；无 `writefile` 时不缓存，但界面仍可使用。
-- 图标资源来自 Footagesus/Icons（MIT，WindUI 同款）；常用图标已内置，其他名称首次使用时会联网加载图标包。无网络或资源被拦截时回退到文字字形。
+- 图标资源来自 Footagesus/Icons（MIT，WindUI 同款）；常用图标已内置，其他名称首次使用时会联网加载图标包。无网络或资源被拦截时，未内置名称不显示图标；只有显式注册的自定义字形会回退为文本。
 - 真实触控时序、字体渲染和安全区域仍需在目标执行器中验收。
 - 自动检查使用轻量 Roblox API 模型，不能替代真机测试。
 
@@ -557,4 +573,5 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 弹窗 | `Confirm`、`Dialog` |
 | 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |
 | 语言 | `SetLanguage`、`T`、`BindText` |
+| 富文本 | `RichText`、`ColorText`、`U.RichText`、`U.ColorText`、`U.SetText` |
 | 诊断 | `ReportError`、`GetErrors`、`CopyError` |

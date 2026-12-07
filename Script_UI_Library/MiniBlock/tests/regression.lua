@@ -1441,6 +1441,42 @@ assert(MiniBlock:IconText("lucide:home", "Home") == "Home", "built-in icon missi
 assert(MiniBlock:IconText("test-star", "X") == "★ X", "custom icon missing")
 assert(MiniBlock:IconText("unknown-name", "X") == "X", "unknown icon should be omitted")
 assert(MiniBlock:IconText("★", "X") == "★ X", "literal glyph missing")
+do
+    local rich = MiniBlock.U.RichText(
+        "**Bold** *Italic* ~~Strike~~ __Under__ `code` "
+            .. "[color=#FF0000]Red[/color] [color=red]Named[/color]"
+    )
+    assert(
+        rich:find("<b>Bold</b>", 1, true)
+            and rich:find("<i>Italic</i>", 1, true)
+            and rich:find("<s>Strike</s>", 1, true)
+            and rich:find("<u>Under</u>", 1, true)
+            and rich:find('<font color="#FF0000">Red</font>', 1, true)
+            and rich:find('<font color="#FF5555">Named</font>', 1, true),
+        "rich text markdown failed: " .. rich
+    )
+    assert(
+        MiniBlock.U.RichText("### Heading"):find("<b><font", 1, true),
+        "rich text heading failed"
+    )
+    assert(
+        MiniBlock.U.ColorText("X", "#00FF00") == '<font color="#00FF00">X</font>',
+        "custom text color failed"
+    )
+    local richMenu = MiniBlock:Menu("**Rich**", {
+        { Name = "**Option**", Type = "button" },
+    })
+    assert(
+        richMenu.header.RichText and richMenu.header.Text:find("<b>Rich</b>", 1, true),
+        "menu title did not use rich text"
+    )
+    assert(
+        richMenu.controls["**Option**"].row.RichText
+            and richMenu.controls["**Option**"].row.Text:find("<b>Option</b>", 1, true),
+        "option label did not use rich text"
+    )
+    richMenu:Destroy()
+end
 local iconMenu = MiniBlock:Menu("Icon menu", {
     { Name = "Icon button", Type = "button", Icon = "lucide:bell" },
     { Name = "Icon switch", Type = "toggle", Icon = "lucide:zap" },

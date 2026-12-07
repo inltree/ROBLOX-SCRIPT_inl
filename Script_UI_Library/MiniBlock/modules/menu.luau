@@ -305,7 +305,10 @@ return function(MiniBlock)
         )
         local available = math.max(0, maxWidth - TOGGLE_PAD * 2 - buttonWidth - TOGGLE_GAP)
         local infoWidth = placeholder and 24
-            or math.min(math.max(0, measureText(text, textSize, self.Theme.fontSoft)), available)
+            or math.min(
+                math.max(0, measureText(Utilities.PlainText(text), textSize, self.Theme.fontSoft)),
+                available
+            )
         local height = math.max(TOGGLE_HEIGHT, textSize + 14)
         local width = math.min(maxWidth, TOGGLE_PAD * 2 + buttonWidth + TOGGLE_GAP + infoWidth)
         bar.Size = UDim2.fromOffset(width, height)
@@ -315,7 +318,7 @@ return function(MiniBlock)
         status.Size = UDim2.fromOffset(infoWidth, height)
         status.Position = UDim2.fromOffset(TOGGLE_PAD + buttonWidth + TOGGLE_GAP, 0)
         status.TextSize = textSize
-        status.Text = placeholder and "..." or text
+        status.Text = placeholder and "..." or Utilities.RichText(text)
         status.TextTransparency = placeholder and 0.5 or 0
         status.Visible = true
         local offsetX = tonumber(self.Config.ToggleOffsetX) or 0
@@ -496,6 +499,7 @@ return function(MiniBlock)
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = "",
+            RichText = true,
             Visible = false,
             ClipsDescendants = true,
             ZIndex = 11,
@@ -1157,6 +1161,7 @@ return function(MiniBlock)
             TextSize = MiniBlock.Config.TextSize,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
+            RichText = true,
             Parent = button,
         })
         local badge = Utilities.create("TextLabel", {
@@ -1225,6 +1230,7 @@ return function(MiniBlock)
                 TextSize = math.max(10, MiniBlock.Config.TextSize - 2),
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
+                RichText = true,
                 Parent = button,
             })
             Utilities.marquee(source, scope)
@@ -1258,7 +1264,7 @@ return function(MiniBlock)
             row.Text = title
             face.badge.Visible = false
             local iconOffset = face.iconOffset or 0
-            face.label.Text = title
+            face.label.Text = Utilities.RichText(title)
             face.label.TextColor3 = theme.text
             face.label.TextSize = MiniBlock.Config.TextSize
             face.label.Font = theme.fontSoft
@@ -1270,9 +1276,10 @@ return function(MiniBlock)
                 face.source and math.floor(row.Size.Y.Offset * 0.58) or 0
             )
             if face.source then
-                face.source.Text = control.menu.config.TitleKey
-                        and MiniBlock:T(control.menu.config.TitleKey)
-                    or control.menu.title
+                face.source.Text = Utilities.RichText(
+                    control.menu.config.TitleKey and MiniBlock:T(control.menu.config.TitleKey)
+                        or control.menu.title
+                )
                 face.source.TextColor3 = theme.subtext
                 face.source.TextSize = math.max(10, MiniBlock.Config.TextSize - 2)
                 face.source.Position =
@@ -1295,7 +1302,8 @@ return function(MiniBlock)
         local showState = row.AbsoluteSize.X / Utilities.scale() >= trackWidth + badgeWidth + 64
         local reserved = trackWidth + (showState and badgeWidth + 26 or 24)
         face.badge.Visible = showState
-        face.label.Text, face.label.TextColor3, face.label.TextSize = title, theme.text, fontSize
+        face.label.Text = Utilities.RichText(title)
+        face.label.TextColor3, face.label.TextSize = theme.text, fontSize
         face.label.Font, face.badge.Font = theme.fontSoft, theme.font
         local iconOffset = face.iconOffset or 0
         face.label.Position = UDim2.fromOffset(8 + iconOffset, 0)
@@ -1356,8 +1364,9 @@ return function(MiniBlock)
         face.hasAnimation = animate == true
         if face.source then
             local menu = control.menu
-            face.source.Text = menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey)
-                or menu.title
+            face.source.Text = Utilities.RichText(
+                menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey) or menu.title
+            )
             face.source.TextColor3, face.source.TextSize = theme.subtext, math.max(10, fontSize - 2)
             face.source.Position = UDim2.fromOffset(8 + iconOffset, math.floor(height * 0.58))
             face.source.Font = theme.fontSoft
@@ -1832,7 +1841,7 @@ return function(MiniBlock)
             Font = MiniBlock.Theme.fontSoft,
             TextSize = math.clamp(itemHeight * 0.4, 10, 14),
             TextColor3 = MiniBlock.Theme.text,
-            Text = name,
+            Text = optionType ~= "input" and Utilities.RichText(name) or name,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = parent,
@@ -1856,6 +1865,9 @@ return function(MiniBlock)
             rowProperties.AutoButtonColor = false
         end
         local row = Utilities.create(rowClass, rowProperties)
+        if optionType ~= "input" then
+            row.RichText = true
+        end
         Utilities.create(
             "UIPadding",
             { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6), Parent = row }
@@ -1902,10 +1914,13 @@ return function(MiniBlock)
             control.inputLabel = Utilities.create("TextLabel", {
                 Name = "InputCaption_" .. index,
                 BackgroundTransparency = 1,
-                Text = Utilities.IconPrefix(
-                    option.Icon,
-                    option.NameKey and MiniBlock:T(option.NameKey) or name
+                Text = Utilities.RichText(
+                    Utilities.IconPrefix(
+                        option.Icon,
+                        option.NameKey and MiniBlock:T(option.NameKey) or name
+                    )
                 ),
+                RichText = true,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Font = MiniBlock.Theme.fontSoft,
@@ -1960,15 +1975,19 @@ return function(MiniBlock)
                 option.NameKey and MiniBlock:T(option.NameKey) or name
             )
             if optionType == "dropdown" then
-                row.Text = title
-                    .. " · "
-                    .. tostring(control.value == nil and "—" or control.value)
-                    .. (control.open and " ▴" or " ▾")
+                row.Text = Utilities.RichText(
+                    title
+                        .. " · "
+                        .. tostring(control.value == nil and "—" or control.value)
+                        .. (control.open and " ▴" or " ▾")
+                )
             elseif optionType == "color" then
-                row.Text = title
-                    .. " · "
-                    .. colorCaption(control.value)
-                    .. (control.open and " ▴" or " ▾")
+                row.Text = Utilities.RichText(
+                    title
+                        .. " · "
+                        .. colorCaption(control.value)
+                        .. (control.open and " ▴" or " ▾")
+                )
                 -- Keep the caption readable; the swatch carries the chosen color.
                 row.BackgroundColor3 = MiniBlock.Theme.bgSoft
                 if control.swatch then
@@ -2238,10 +2257,13 @@ return function(MiniBlock)
                     TextColor3 = MiniBlock.Theme.text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
-                    Text = Utilities.IconPrefix(
-                        option.Icon,
-                        option.NameKey and MiniBlock:T(option.NameKey) or name
+                    Text = Utilities.RichText(
+                        Utilities.IconPrefix(
+                            option.Icon,
+                            option.NameKey and MiniBlock:T(option.NameKey) or name
+                        )
                     ),
+                    RichText = true,
                     Parent = panel,
                 })
                 local headerInset = 8
@@ -2470,6 +2492,7 @@ return function(MiniBlock)
                             BorderSizePixel = 0,
                             TextXAlignment = Enum.TextXAlignment.Left,
                             TextTruncate = Enum.TextTruncate.AtEnd,
+                            RichText = true,
                             Parent = content,
                         })
                         Utilities.create("UIPadding", {
@@ -2557,8 +2580,9 @@ return function(MiniBlock)
                         item.check.Visible = selected
                         item.check.ImageColor3 = theme.accent
                     end
-                    item.row.Text = optionType == "color" and colorCaption(item.value)
-                        or tostring(item.value)
+                    item.row.Text = Utilities.RichText(
+                        optionType == "color" and colorCaption(item.value) or tostring(item.value)
+                    )
                 end
                 local contentHeight = math.max(height + 8, 8 + #control.pickerItems * (height + 2))
                 control.pickerContent.CanvasSize = UDim2.fromOffset(0, contentHeight)
@@ -2734,7 +2758,7 @@ return function(MiniBlock)
             menu.header.Text = baseTitle
         else
             menu.headerIcon.Visible = false
-            menu.header.Text = Utilities.IconText(menu.config.Icon, baseTitle)
+            menu.header.Text = Utilities.RichText(Utilities.IconText(menu.config.Icon, baseTitle))
             menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2)
         end
         menu.header.TextSize = MiniBlock.Config.TextSize + 1
@@ -2779,10 +2803,12 @@ return function(MiniBlock)
                 elseif control.option.Type == "color" or control.option.Type == "dropdown" then
                     control.paintValue()
                 elseif control.option.Type ~= "input" then
-                    control.row.Text = Utilities.IconPrefix(
-                        control.option.Icon,
-                        control.option.NameKey and MiniBlock:T(control.option.NameKey)
-                            or control.name
+                    control.row.Text = Utilities.RichText(
+                        Utilities.IconPrefix(
+                            control.option.Icon,
+                            control.option.NameKey and MiniBlock:T(control.option.NameKey)
+                                or control.name
+                        )
                     )
                 end
             end
@@ -2919,6 +2945,7 @@ return function(MiniBlock)
             TextSize = math.clamp(rowHeight * 0.42, 11, 15),
             TextColor3 = MiniBlock.Theme.text,
             Text = Utilities.IconText(config.Icon, menuTitle),
+            RichText = true,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = frame,
         })
@@ -3151,6 +3178,14 @@ return function(MiniBlock)
         return true
     end
 
+    function MiniBlock:RichText(text, options)
+        return self.U.RichText(text, options)
+    end
+
+    function MiniBlock:ColorText(text, color)
+        return self.U.ColorText(text, color)
+    end
+
     function MiniBlock:ListMenus()
         local list = {}
         for _, menu in pairs(self.menus) do
@@ -3240,7 +3275,8 @@ return function(MiniBlock)
             TextColor3 = self.Theme.text,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = tostring(spec.Title or self:T("confirm_title")),
+            RichText = true,
+            Text = Utilities.RichText(tostring(spec.Title or self:T("confirm_title"))),
             ZIndex = 902,
             Parent = panel,
         })
@@ -3273,7 +3309,8 @@ return function(MiniBlock)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextYAlignment = Enum.TextYAlignment.Top,
                 TextWrapped = true,
-                Text = messageText,
+                RichText = true,
+                Text = Utilities.RichText(messageText),
                 ZIndex = 903,
                 Parent = body,
             })
@@ -3291,7 +3328,10 @@ return function(MiniBlock)
                 TextSize = self.Config.TextSize,
                 TextColor3 = self.Theme.text,
                 TextXAlignment = Enum.TextXAlignment.Left,
-                Text = tostring(input.Label or input.Name or ("Input " .. index)),
+                Text = Utilities.RichText(
+                    tostring(input.Label or input.Name or ("Input " .. index))
+                ),
+                RichText = true,
                 ZIndex = 903,
                 Parent = body,
             })

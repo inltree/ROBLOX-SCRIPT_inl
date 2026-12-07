@@ -9,6 +9,7 @@ Versioning: `total.today.minor.patch`. Example: `12.3.9.2` = 12th update overall
 - Adjustable scale, radii, sizes, spacing, opacity, outline and theme colors
 - Status capsule: time, runtime, errors, player, ping, health, position, server info and custom text
 - Visual color picker, draggable dropdown windows and long-press shortcuts for action rows
+- Markdown-like text: `**bold**`, `*italic*`, `~~strike~~`, `__underline__`, `[color=#RRGGBB]...[/color]` and headings
 - WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets; no built-in emoji fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
 - Chinese / English UI, diagnostics and persistent settings

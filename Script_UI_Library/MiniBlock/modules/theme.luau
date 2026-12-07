@@ -65,6 +65,7 @@ return function(MiniBlock)
         ToggleOffsetX = 0,
         ToggleOffsetY = 0,
         GuiParent = "core",
+        RichText = true,
         BrandName = "MiniBlock",
         CapsuleFormat = "{brand} · {state}",
         SettingsTitle = "",

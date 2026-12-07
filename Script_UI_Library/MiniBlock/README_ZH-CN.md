@@ -11,6 +11,7 @@
 - WindUI 同款图标：`lucide:` / `geist:` / `craft:` 名称映射到 Footagesus/Icons 资源，常用图标离线可用，已移除内置表情字形
 - 默认优先 CoreGui，失败自动回退 PlayerGui；加载后打印一条精简控制台报告
 - 可视化取色窗口、可拖动下拉子窗口，以及所有操作行的长按快捷收藏
+- 轻量 Markdown：`**粗体**`、`*斜体*`、`~~删除线~~`、`__下划线__`、`[color=#RRGGBB]...[/color]` 与标题
 - 中文 / English 界面、错误诊断、设置持久化
 - 支持本地模块和 GitHub raw 网页加载
 

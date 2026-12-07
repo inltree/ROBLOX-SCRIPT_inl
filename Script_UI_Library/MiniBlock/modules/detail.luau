@@ -68,7 +68,8 @@ return function(MiniBlock)
             TextSize = 12,
             TextColor3 = MiniBlock.Theme.text,
             TextXAlignment = Enum.TextXAlignment.Left,
-            Text = tostring(control.Name or "Value"),
+            Text = Utilities.RichText(tostring(control.Name or "Value")),
+            RichText = true,
             Parent = row,
         })
         Utilities.theme(label, "text")
@@ -85,6 +86,7 @@ return function(MiniBlock)
             TextSize = 11,
             TextColor3 = MiniBlock.Theme.subtext,
             TextXAlignment = Enum.TextXAlignment.Right,
+            RichText = true,
             Parent = row,
         })
         Utilities.theme(valueLabel, "subtext")
@@ -158,7 +160,7 @@ return function(MiniBlock)
             local ratio = math.clamp((value - minimum) / range, 0, 1)
             fill.Size = UDim2.new(ratio, 0, 1, 0)
             thumb.Position = UDim2.new(ratio, 0, 0.5, 0)
-            valueLabel.Text = formatValue()
+            valueLabel.Text = Utilities.RichText(formatValue())
         end
         local function refreshValue()
             -- Appearance and layout refreshes must not replace an in-flight preview.

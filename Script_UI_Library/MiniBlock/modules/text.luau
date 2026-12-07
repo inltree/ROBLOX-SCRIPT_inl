@@ -95,7 +95,7 @@ return function(MiniBlock)
             local ok, measured = pcall(
                 TextService.GetTextSize,
                 TextService,
-                tostring(object.Text or ""),
+                tostring(object.ContentText or object.Text or ""),
                 object.TextSize,
                 object.Font,
                 Vector2.new(100000, 100000)

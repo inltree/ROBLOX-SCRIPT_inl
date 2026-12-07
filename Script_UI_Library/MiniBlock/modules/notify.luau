@@ -324,9 +324,10 @@ return function(MiniBlock)
         if record then
             record.options, record.enabled, record.messageKey =
                 overrides, enabled, options.MessageKey
-            record.title.Text =
+            record.title.Text = Utilities.RichText(
                 Utilities.IconPrefix(options.Icon, tostring(title or translate("notice", "Notice")))
-            record.body.Text = tostring(message or ""):gsub("[\r\n]+", " ")
+            )
+            record.body.Text = Utilities.RichText(tostring(message or ""):gsub("[\r\n]+", " "))
             -- A renewed keyed notice is newest for both capacity and stack ordering.
             for index, candidate in ipairs(records) do
                 if candidate == record then
@@ -359,10 +360,13 @@ return function(MiniBlock)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextWrapped = false,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = Utilities.IconPrefix(
-                    options.Icon,
-                    tostring(title or translate("notice", "Notice"))
+                Text = Utilities.RichText(
+                    Utilities.IconPrefix(
+                        options.Icon,
+                        tostring(title or translate("notice", "Notice"))
+                    )
                 ),
+                RichText = true,
                 Parent = card,
             })
             local body = Utilities.create("TextLabel", {
@@ -375,7 +379,8 @@ return function(MiniBlock)
                 TextYAlignment = Enum.TextYAlignment.Center,
                 TextWrapped = false,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = tostring(message or ""):gsub("[\r\n]+", " "),
+                Text = Utilities.RichText(tostring(message or ""):gsub("[\r\n]+", " ")),
+                RichText = true,
                 Parent = card,
             })
             local close = Utilities.create("TextButton", {

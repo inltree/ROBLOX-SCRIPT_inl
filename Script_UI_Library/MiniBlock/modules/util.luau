@@ -513,6 +513,113 @@ return function(MiniBlock)
 
     -- A small press response uses the same input signals as normal button handling.
     -- Transparent surfaces fall back to the outline so tapping still looks responsive.
+
+    local RICH_COLORS = {
+        red = "FF5555",
+        green = "55DD88",
+        blue = "5599FF",
+        yellow = "FFD866",
+        orange = "FFAA55",
+        purple = "BB88FF",
+        white = "FFFFFF",
+        black = "000000",
+        gray = "AAAAAA",
+        grey = "AAAAAA",
+    }
+
+    local function colorHex(value)
+        if typeof(value) == "Color3" then
+            return string.format(
+                "%02X%02X%02X",
+                math.floor(value.R * 255 + 0.5),
+                math.floor(value.G * 255 + 0.5),
+                math.floor(value.B * 255 + 0.5)
+            )
+        end
+        if type(value) == "string" then
+            local hex = value:match("^#?(%x%x%x%x%x%x)$")
+            if hex then
+                return hex:upper()
+            end
+            return RICH_COLORS[value:lower()]
+        end
+        return nil
+    end
+
+    function Utilities.ColorText(text, color)
+        local hex = colorHex(color)
+        text = tostring(text or "")
+        if not hex then
+            return text
+        end
+        text = text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+        return '<font color="#' .. hex .. '">' .. text .. "</font>"
+    end
+
+    -- Lightweight Markdown-like formatting for TextLabels/TextButtons:
+    -- **bold**, *italic*, ~~strike~~, __underline__, `code`,
+    -- [color=#RRGGBB]text[/color] and # heading lines. Raw HTML is escaped.
+    function Utilities.RichText(text, options)
+        text = tostring(text or "")
+        if MiniBlock.Config and MiniBlock.Config.RichText == false then
+            return text
+        end
+        options = type(options) == "table" and options or {}
+        local accent = colorHex(options.Accent)
+            or colorHex(MiniBlock.Theme and MiniBlock.Theme.accent)
+            or "FFFFFF"
+        text = text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+        local protected = {}
+        text = text:gsub("`([^`]*)`", function(code)
+            protected[#protected + 1] = '<font color="#' .. accent .. '">' .. code .. "</font>"
+            return "\1" .. tostring(#protected) .. "\2"
+        end)
+        local lines = {}
+        for line in (text .. "\n"):gmatch("(.-)\n") do
+            local _, content = line:match("^(#+)%s+(.+)$")
+            if content then
+                line = '<b><font color="#' .. accent .. '">' .. content .. "</font></b>"
+            end
+            lines[#lines + 1] = line
+        end
+        text = table.concat(lines, "\n")
+        text = text:gsub("%[color=(#?%x%x%x%x%x%x)%](.-)%[/color%]", function(hex, body)
+            return '<font color="#' .. hex:gsub("#", ""):upper() .. '">' .. body .. "</font>"
+        end)
+        text = text:gsub("%[color=(%a+)%](.-)%[/color%]", function(name, body)
+            local hex = RICH_COLORS[name:lower()]
+            return hex and ('<font color="#' .. hex .. '">' .. body .. "</font>") or body
+        end)
+        text = text:gsub("{color:(#?%x%x%x%x%x%x)}(.-){/color}", function(hex, body)
+            return '<font color="#' .. hex:gsub("#", ""):upper() .. '">' .. body .. "</font>"
+        end)
+        text = text:gsub("%*%*(.-)%*%*", "<b>%1</b>")
+        text = text:gsub("~~(.-)~~", "<s>%1</s>")
+        text = text:gsub("__(.-)__", "<u>%1</u>")
+        text = text:gsub("%*([^*]+)%*", "<i>%1</i>")
+        text = text:gsub("\1(%d+)\2", function(index)
+            return protected[tonumber(index)] or ""
+        end)
+        return text
+    end
+
+    function Utilities.PlainText(text)
+        text = tostring(text or "")
+        text = text:gsub("<[^>]*>", "")
+        text = text:gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+        return text
+    end
+
+    function Utilities.SetText(object, text, options)
+        if not object then
+            return
+        end
+        if object.RichText ~= nil then
+            object.RichText = true
+        end
+        object.Text = Utilities.RichText(text, options)
+    end
+
     function Utilities.feedback(button, scope)
         if not button or feedbackBindings[button] then
             return button

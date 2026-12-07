@@ -14,6 +14,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Removed built-in emoji/Unicode icons; dropdown checks and checkbox ticks now use the check asset.
 - Added `MiniBlock:Confirm` and `MiniBlock:Dialog`: blocking overlay, danger styling, inputs, copyable code blocks, icon buttons, callbacks and handle methods.
 - Demo now previews label/divider/keybind, Confirm/custom Dialog, all notification positions and an additional panel with `Id`/`DestroyMenu`.
+- Lightweight Markdown in menu titles, option labels, notifications, dialogs and capsule status: bold, italic, strike, underline, code, custom/named colors and headings. Public `RichText`/`ColorText` helpers are available.
 
 ### Changed
 

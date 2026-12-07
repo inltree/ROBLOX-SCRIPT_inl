@@ -115,6 +115,10 @@ return function(MiniBlock)
         danger_action = { en = "Danger action", ["zh-cn"] = "危险操作" },
         confirm_done = { en = "Confirmed.", ["zh-cn"] = "确认完成" },
         label_preview = { en = "Label preview", ["zh-cn"] = "标签预览" },
+        rich_text_demo = {
+            en = "**Bold** · ~~Strike~~ · [color=#FF5555]Color[/color]",
+            ["zh-cn"] = "**粗体** · ~~删除线~~ · [color=#FF5555]彩色[/color]",
+        },
         divider_preview = { en = "Divider", ["zh-cn"] = "分隔线条" },
         keybind_sample = { en = "Keybind", ["zh-cn"] = "按键绑定" },
         confirm_dialog = { en = "Confirm dialog", ["zh-cn"] = "确认弹窗" },
@@ -209,6 +213,20 @@ return function(MiniBlock)
         local item = catalog[key] or errors[key]
         return item and (item[language()] or item.en) or tostring(key)
     end
+    local function localizedValue(self, object, property, key, icon)
+        local value = self:IconText(icon, self:T(key))
+        if
+            property == "Text"
+            and object.RichText ~= nil
+            and self.Utilities
+            and self.Utilities.RichText
+        then
+            object.RichText = true
+            value = self.Utilities.RichText(value)
+        end
+        return value
+    end
+
     function MiniBlock:BindText(object, key, property, icon)
         if not object then
             return
@@ -216,14 +234,15 @@ return function(MiniBlock)
         property = property or "Text"
         self._localizedObjects[object] = self._localizedObjects[object] or {}
         self._localizedObjects[object][property] = { key = key, icon = icon }
-        object[property] = self:IconText(icon, self:T(key))
+        object[property] = localizedValue(self, object, property, key, icon)
     end
     function MiniBlock:_RefreshLanguage()
         for object, bindings in pairs(self._localizedObjects) do
             if object.Parent then
                 for property, binding in pairs(bindings) do
                     if type(binding) == "table" then
-                        object[property] = self:IconText(binding.icon, self:T(binding.key))
+                        object[property] =
+                            localizedValue(self, object, property, binding.key, binding.icon)
                     else
                         object[property] = self:T(binding)
                     end
