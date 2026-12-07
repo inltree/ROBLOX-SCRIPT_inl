@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261207-12.3.2
+版本：12.3.9.2
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-12.3.2` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.9.2` 表示历史第 12 次更新、当天第 3 次、小版本累计第 9 次、修订 2。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261207-12.3.2 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.9.2 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-加载器在网页模式设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261207-12.3.2/`。
+加载器在网页模式设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/12.3.9.2/`。
 
 ### 本地加载
 
@@ -81,7 +81,7 @@ MiniBlock/
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 20261207-12.3.2 | entry local | modules 8/8 | local 8 | web 0 | cache 0 | base MiniBlock/modules/ | cache MiniBlock/cache/20261207-12.3.2/ | 32 ms
+[MiniBlock] 12.3.9.2 | entry local | modules 8/8 | local 8 | web 0 | cache 0 | base MiniBlock/modules/ | cache MiniBlock/cache/12.3.9.2/ | 32 ms
 ```
 
 依次是版本、入口（local/web）、已加载/总模块、本地/网页/缓存数量、模块基址、缓存目录和耗时。`MiniBlock.LoadStats` 还提供 `Entry`、`Base`、`CacheDir` 和逐模块来源：
@@ -447,7 +447,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261207-12.3.2
+Version: 12.3.9.2
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

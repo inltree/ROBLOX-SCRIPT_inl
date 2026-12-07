@@ -1,4 +1,4 @@
-# MiniBlock 20261207-12.3.2 Testing Checklist
+# MiniBlock 12.3.9.2 Testing Checklist
 
 ## Load report
 
@@ -121,7 +121,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261207-12.3.2/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/12.3.9.2/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

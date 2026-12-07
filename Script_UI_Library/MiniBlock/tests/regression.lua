@@ -1180,6 +1180,15 @@ for _ = 1, 8 do
 end
 assert(scopeCount() == beforePickerScopes, "picker open/close leaked scopes")
 choices:SetOpen(true)
+local edgeCanvas = MiniBlock.U.canvasSize()
+choices:SetOpen(false)
+choices:SetOpen(true, Vector2.new(edgeCanvas.X - 4, 120))
+assert(
+    choices.picker.Position.X.Offset + choices.picker.Size.X.Offset <= edgeCanvas.X,
+    "edge dropdown did not flip into the viewport"
+)
+choices:SetOpen(false)
+choices:SetOpen(true)
 choices.picker:Destroy()
 assert(
     not choices.open and not choices.pickerScope and scopeCount() == beforePickerScopes,
@@ -1445,6 +1454,12 @@ assert(
     buttonIcon and buttonIcon.Image == "rbxassetid://97392696311902",
     "button row image icon missing"
 )
+local buttonPadding = iconMenu.controls["Icon button"].row:FindFirstChildOfClass("UIPadding")
+assert(
+    buttonPadding and buttonPadding.PaddingLeft.Offset > 0 and buttonIcon.Position.X.Offset < 0,
+    "image icon still overlaps row text"
+)
+assert(iconMenu.headerIcon.Position.X.Offset < 0, "menu icon still overlaps the title")
 local switchIcon = iconMenu.controls["Icon switch"].face.icon
 assert(
     switchIcon and switchIcon.Image == "rbxassetid://130551565616516",
@@ -1544,10 +1559,7 @@ readfile = function(path)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded
-        and loaded.Version == "20261207-12.3.2"
-        and loaded.ReportError
-        and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.9.2" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1989,7 +2001,7 @@ end
 _G.MiniBlockPreferWeb = true
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "20261207-12.3.2" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.9.2" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2016,7 +2028,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 20261207%-12%.3%.2")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.9%.2")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry local")
         and captured[1]:match("base MiniBlock/modules/")

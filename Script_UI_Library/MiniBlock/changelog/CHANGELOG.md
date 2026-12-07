@@ -4,14 +4,27 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [20261207-12.3.2] - 2026-12-07
+## [12.3.9.2] - 2026-12-07
+
+### Fixed
+
+- Image icons no longer overlap row text, menu titles, input captions or dropdown headers; icon offsets now cancel the shared `UIPadding`.
+- Dropdown/color child windows spawn at the tap point and flip left/right or above/below when near a screen edge, then clamp into the viewport.
+- Parent menu visibility changes close attached pickers; external picker destruction cleans its scope.
+
+### Changed
+
+- Version schema is now `total.today.minor.patch`; `12.3.9.2` means 12th update overall, 3rd today, 9th cumulative minor release, patch 2.
+
+
+## [12.3.9.2] - 2026-12-07
 
 ### Fixed
 
 - Dropdown windows no longer read the nonexistent `Frame.VisibleChanged` member; they use `GetPropertyChangedSignal("Visible")`, fixing `MiniBlock-E2002` when opening a dropdown.
 
 
-## [20261207-12.3.2] - 2026-12-07
+## [12.3.9.2] - 2026-12-07
 
 ### Added
 

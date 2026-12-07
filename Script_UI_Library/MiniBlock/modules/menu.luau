@@ -1682,6 +1682,21 @@ return function(MiniBlock)
             if child then
                 menu.children[name] = child
                 child:Toggle()
+                local point = control.lastPointer
+                if point and child.SetPosition then
+                    local canvas = Utilities.canvasSize()
+                    local target = Utilities.toCanvas(point)
+                    local width = child.frame.Size.X.Offset
+                    local height = child.frame.Size.Y.Offset
+                    local x, y = target.X + 12, target.Y + 12
+                    if x + width > canvas.X - 6 then
+                        x = target.X - width - 12
+                    end
+                    if y + height > canvas.Y - 6 then
+                        y = target.Y - height - 12
+                    end
+                    child:SetPosition(x, y)
+                end
             end
         end
     end
@@ -1869,6 +1884,14 @@ return function(MiniBlock)
             menu = menu,
             scope = scope,
         }
+        local lastPointer
+        scope:Connect(row.InputBegan, function(input)
+            local kind = input.UserInputType
+            if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then
+                lastPointer = input.Position
+                control.lastPointer = lastPointer
+            end
+        end)
         if optionType == "input" then
             control.inputLabel = Utilities.create("TextLabel", {
                 Name = "InputCaption_" .. index,
@@ -1888,18 +1911,32 @@ return function(MiniBlock)
             if option.NameKey then
                 MiniBlock:BindText(control.inputLabel, option.NameKey, "Text", option.Icon)
             end
+            local inputIconSize = math.max(12, MiniBlock.Config.TextSize + 2)
+            local inputIcon = Utilities.CreateIcon(control.inputLabel, option.Icon, inputIconSize)
+            if inputIcon then
+                local inset = inputIconSize + 6
+                Utilities.create("UIPadding", {
+                    PaddingLeft = UDim.new(0, inset),
+                    PaddingRight = UDim.new(0, 0),
+                    Parent = control.inputLabel,
+                })
+                inputIcon.Position = UDim2.new(0, -inset, 0.5, 0)
+            end
             Utilities.marquee(control.inputLabel, scope)
         end
         local booleanControl = optionType == "toggle" or optionType == "checkbox"
-        if not booleanControl then
+        if not booleanControl and optionType ~= "input" then
             local iconSize = math.max(12, MiniBlock.Config.TextSize + 2)
             local icon = Utilities.CreateIcon(row, option.Icon, iconSize)
             if icon then
-                icon.Position = UDim2.new(0, 8, 0.5, 0)
                 local padding = row:FindFirstChildOfClass("UIPadding")
+                local paddingLeft = 8 + iconSize + 6
                 if padding then
-                    padding.PaddingLeft = UDim.new(0, 8 + iconSize + 6)
+                    padding.PaddingLeft = UDim.new(0, paddingLeft)
                 end
+                -- UIPadding shifts every child; cancel it for the icon so it sits
+                -- before the text inset instead of on top of the caption.
+                icon.Position = UDim2.new(0, 8 - paddingLeft, 0.5, 0)
             end
         end
         if booleanControl then
@@ -2098,11 +2135,14 @@ return function(MiniBlock)
         end
 
         if optionType == "dropdown" or optionType == "color" then
-            function control:SetOpen(value)
+            function control:SetOpen(value, openPoint)
                 if self.destroyed or menu.destroyed then
                     return false
                 end
                 value = value == true
+                if value then
+                    self.openPoint = openPoint
+                end
                 if self.open == value then
                     return value
                 end
@@ -2151,10 +2191,27 @@ return function(MiniBlock)
                 local width = math.clamp(row.AbsoluteSize.X, 160, 280)
                 local visibleRows = math.min(#choices, 6)
                 local contentHeight = math.max(itemHeight + 8, visibleRows * (itemHeight + 2) + 8)
+                local panelHeight = 26 + contentHeight
+                local canvas = Utilities.canvasSize()
+                local x, y
+                if openPoint then
+                    local target = Utilities.toCanvas(openPoint)
+                    x, y = target.X + 12, target.Y + 12
+                    if x + width > canvas.X - 6 then
+                        x = target.X - width - 12
+                    end
+                    if y + panelHeight > canvas.Y - 6 then
+                        y = target.Y - panelHeight - 12
+                    end
+                else
+                    x, y = anchor.X, anchor.Y + rowHeight + 6
+                end
+                x = math.clamp(x, 6, math.max(6, canvas.X - width - 6))
+                y = math.clamp(y, 6, math.max(6, canvas.Y - panelHeight - 6))
                 local panel = Utilities.create("Frame", {
                     Name = "ChoicesWindow_" .. index,
-                    Size = UDim2.fromOffset(width, 26 + contentHeight),
-                    Position = UDim2.fromOffset(anchor.X, anchor.Y + rowHeight + 6),
+                    Size = UDim2.fromOffset(width, panelHeight),
+                    Position = UDim2.fromOffset(x, y),
                     BackgroundColor3 = MiniBlock.Theme.bg,
                     BackgroundTransparency = MiniBlock.Theme.panelTransparency,
                     BorderSizePixel = 0,
@@ -2181,8 +2238,18 @@ return function(MiniBlock)
                     ),
                     Parent = panel,
                 })
+                local headerInset = 8
+                local headerIcon = Utilities.CreateIcon(
+                    header,
+                    option.Icon,
+                    math.max(12, MiniBlock.Config.TextSize + 2)
+                )
+                if headerIcon then
+                    headerInset = 8 + math.max(12, MiniBlock.Config.TextSize + 2) + 6
+                    headerIcon.Position = UDim2.new(0, 8 - headerInset, 0.5, 0)
+                end
                 Utilities.create("UIPadding", {
-                    PaddingLeft = UDim.new(0, 8),
+                    PaddingLeft = UDim.new(0, headerInset),
                     PaddingRight = UDim.new(0, 8),
                     Parent = header,
                 })
@@ -2651,10 +2718,13 @@ return function(MiniBlock)
                 menu.headerIcon.ImageRectOffset = headerIconData.rectPosition
             end
             menu.headerIcon.Size = UDim2.fromOffset(headerIconSize, headerIconSize)
-            menu.headerIcon.Position =
-                UDim2.fromOffset(padding + 2, math.floor((headerHeight - headerIconSize) / 2))
+            local headerPaddingLeft = padding + 2 + headerIconSize + 6
+            menu.headerPadding.PaddingLeft = UDim.new(0, headerPaddingLeft)
+            menu.headerIcon.Position = UDim2.fromOffset(
+                padding + 2 - headerPaddingLeft,
+                math.floor((headerHeight - headerIconSize) / 2)
+            )
             menu.header.Text = baseTitle
-            menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2 + headerIconSize + 6)
         else
             menu.headerIcon.Visible = false
             menu.header.Text = Utilities.IconText(menu.config.Icon, baseTitle)
