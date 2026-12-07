@@ -816,6 +816,17 @@ return function(MiniBlock)
     -- Engines differ on whether GuiButton.Activated arrives before or after the global
     -- UserInputService.InputEnded signal, so both orders are accepted exactly once.
     function Utilities.press(button, scope, click, hold)
+        if not button or not button.Parent then
+            return false
+        end
+        if type(button.IsA) == "function" then
+            local isButton = button:IsA("GuiButton")
+                or button:IsA("TextButton")
+                or button:IsA("ImageButton")
+            if not isButton then
+                return false
+            end
+        end
         local gesture
         local function pointerDown(token)
             if token.input.UserInputType ~= Enum.UserInputType.MouseButton1 then

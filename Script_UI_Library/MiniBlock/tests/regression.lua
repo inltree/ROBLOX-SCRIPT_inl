@@ -424,7 +424,7 @@ do
     pinMenu:Destroy()
 end
 
--- Parent collapse must hide its open submenu, and initial placement must not overlap.
+-- Parent collapse must keep its open submenu, and initial placement must not overlap.
 local nestedParent = MiniBlock:Menu("Nested parent test", {
     {
         Name = "Open child",
@@ -437,11 +437,9 @@ press(nestedParent.controls["Open child"].row, false)
 local nestedChild = nestedParent.children["Open child"]
 assert(nestedChild and nestedChild.frame.Visible, "submenu failed to open")
 nestedParent:Toggle()
-assert(not nestedChild.frame.Visible, "parent collapse left the submenu visible")
+assert(nestedChild.frame.Visible, "parent collapse closed the submenu")
 nestedParent:Toggle()
-assert(not nestedChild.frame.Visible, "submenu reappeared without being opened")
-press(nestedParent.controls["Open child"].row, false)
-assert(nestedChild.frame.Visible, "submenu row did not show the child again")
+assert(nestedChild.frame.Visible, "parent expand changed the child visibility")
 press(nestedParent.controls["Open child"].row, false)
 assert(not nestedChild.frame.Visible, "submenu row did not hide the child")
 press(nestedParent.controls["Open child"].row, false)
@@ -1256,8 +1254,9 @@ MiniBlock:_RefreshMenus()
 assert(editor.row.Text == "synced", "unfocused input did not refresh")
 choices:SetOpen(true)
 gallery:Toggle()
-assert(not choices.open, "collapse left a picker open")
+assert(choices.open, "collapse closed the picker")
 gallery:Toggle()
+choices:SetOpen(false)
 press(gallery.controls.Nested.row, false)
 assert(
     gallery.children.Nested and gallery.children.Nested.controls.Child,
@@ -1620,7 +1619,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.12.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.12.2" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -2205,7 +2204,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.12.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.12.2" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2230,7 +2229,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.12%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.12%.2")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

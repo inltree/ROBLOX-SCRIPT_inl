@@ -3298,12 +3298,8 @@ return function(MiniBlock)
                 return
             end
             self.expanded = not self.expanded
-            if not self.expanded then
-                if self.openControl then
-                    self.openControl:SetOpen(false)
-                end
-                hideDescendants(self)
-            end
+            -- Collapsing only folds the parent content. Child windows opened
+            -- from its buttons stay where the user placed them.
             self.content.Visible = self.expanded
             layoutMenu(self)
             Utilities.tween(
@@ -3567,11 +3563,8 @@ return function(MiniBlock)
             closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
             closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
             closeIcon.ZIndex = 1001
-            Utilities.press(closeIcon, dialogScope, function()
-                if closeDialog then
-                    closeDialog()
-                end
-            end)
+            closeIcon.Active = false
+            closeIcon.Selectable = false
         end
         Utilities.press(closeButton, dialogScope, function()
             if closeDialog then

@@ -4,7 +4,16 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.12.1] - 2026-12-07
+## [12.3.12.2] - 2026-12-07
+
+### Fixed
+
+- Removed the `Activated` binding from the dialog close ImageLabel; it caused `MiniBlock-E2002` when opening Confirm/Dialog. The close TextButton remains the hit target.
+- `Utilities.press` now ignores non-button objects instead of throwing on `Activated`.
+- Collapsing a parent menu no longer hides or closes its submenu, dropdown and child windows; hiding/destroying the parent still closes them.
+
+
+## [12.3.12.2] - 2026-12-07
 
 ### Added
 
@@ -17,7 +26,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - New Chinese labels use four-character wording (`基础显示`, `玩家信息`, `地图服务`, `系统信息`, `同服好友`).
 
 
-## [12.3.12.1] - 2026-12-07
+## [12.3.12.2] - 2026-12-07
 
 ### Fixed
 
@@ -26,7 +35,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Capsule status fields now follow activation order instead of a fixed sequence.
 
 
-## [12.3.12.1] - 2026-12-07
+## [12.3.12.2] - 2026-12-07
 
 ### Added
 
