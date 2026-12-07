@@ -536,7 +536,7 @@ local function teleportElevator()
     local elevators = Workspace:FindFirstChild("Elevators")
     local elevator = elevators and elevators:FindFirstChild("Level0Elevator")
     if not elevator then
-        notify("未找到电梯", false)
+        notify("电梯缺失", false)
         return
     end
     local targets = {
@@ -551,7 +551,7 @@ local function teleportElevator()
         end
     end
     if #valid == 0 then
-        notify("电梯位置不可用", false)
+        notify("电梯缺失", false)
         return
     end
     local target = valid[math.random(1, #valid)]
@@ -560,42 +560,80 @@ local function teleportElevator()
 end
 
 local TargetRooms = {
-    ["ExitTeleport"] = "ExitTeleport",
-    ["BoothTables"] = "BoothTables",
-    ["Booths"] = "Booths",
-    ["TV"] = "tv",
-    ["KeyGrabber"] = "KeyGrabber",
-    ["DinosaurPlush"] = "DinosaurPlush",
+    ["出口传送"] = "ExitTeleport",
+    ["摊位桌子"] = "BoothTables",
+    ["摊位本体"] = "Booths",
+    ["电视目标"] = "tv",
+    ["钥匙抓取"] = "KeyGrabber",
+    ["恐龙玩偶"] = "DinosaurPlush",
+    ["任务交付"] = "DropOffPoint",
+    ["钥匙读卡"] = "KeycardScanner",
 }
 
-local function teleportTarget(targetName)
+local TargetAliases = {
+    ExitTeleport = { "ExitTeleport", "ExitTeleportPoint", "Exit" },
+    BoothTables = { "BoothTables", "BoothTable", "Tables" },
+    Booths = { "Booths", "Booth" },
+    tv = { "tv", "TV", "Television" },
+    KeyGrabber = { "KeyGrabber", "KeyGrab" },
+    DinosaurPlush = { "DinosaurPlush", "PlushDino", "DinoPlush" },
+    DropOffPoint = { "DropOffPoint", "DropOff", "TaskPoint" },
+    KeycardScanner = { "KeycardScanner", "CardScanner", "Scanner" },
+}
+
+local function targetMatches(name, targetName)
+    local normalized = normalizedName(name)
+    for _, alias in ipairs(TargetAliases[targetName] or { targetName }) do
+        if normalized == normalizedName(alias) then
+            return true
+        end
+    end
+    return false
+end
+
+local function targetPartPosition(target)
+    local part = targetPart(target)
+    return part and part.Position or nil
+end
+
+local function findRoomTarget(targetName)
     local rooms = Workspace:FindFirstChild("Rooms")
     if not rooms then
-        notify("房间尚未生成", false)
-        return
+        return nil
     end
     local found = {}
     for _, descendant in ipairs(rooms:GetDescendants()) do
-        if descendant.Name == targetName then
+        if targetMatches(descendant.Name, targetName) then
             found[#found + 1] = descendant
         end
     end
     if #found == 0 then
-        notify("未找到目标: " .. targetName, false)
-        return
-    end
-    local target = found[math.random(1, #found)]
-    if target:IsA("BasePart") then
-        moveTo(target.Position)
-    elseif target:IsA("Model") and target.PrimaryPart then
-        moveTo(target.PrimaryPart.Position)
-    else
-        local part = target:FindFirstChildWhichIsA("BasePart", true)
-        if part then
-            moveTo(part.Position)
+        for _, descendant in ipairs(rooms:GetDescendants()) do
+            local normalized = normalizedName(descendant.Name)
+            for _, alias in ipairs(TargetAliases[targetName] or { targetName }) do
+                if normalized:find(normalizedName(alias), 1, true) then
+                    found[#found + 1] = descendant
+                    break
+                end
+            end
         end
     end
-    notify("已传送: " .. targetName)
+    return found[math.random(1, #found)], #found
+end
+
+local function teleportTarget(targetName)
+    local target, count = findRoomTarget(targetName)
+    if not target then
+        notify("目标缺失: " .. targetName, false)
+        return
+    end
+    local position = targetPartPosition(target)
+    if not position then
+        notify("位置缺失: " .. targetName, false)
+        return
+    end
+    moveTo(position)
+    notify("已传送: " .. targetName .. " (" .. tostring(count) .. ")")
 end
 
 --==========================================================================
@@ -622,7 +660,7 @@ local function chooseOption(index)
     fireEvent("GradeStuff")
     fireEvent("LevelPickEvent")
     fireEvent("LevelOpt" .. tostring(index) .. "Picked")
-    notify("已选择方案 " .. tostring(index))
+    notify("方案" .. tostring(index))
 end
 
 local function chooseRandom()
@@ -699,6 +737,7 @@ end
 --==========================================================================
 local AutoTask = false
 local AutoTaskControl = nil
+local AutoReturn = true
 local TaskThread = nil
 
 local function taskData()
@@ -804,6 +843,9 @@ local function startAutoTask()
             end
             if data.complete then
                 notify("任务已完成: " .. data.text)
+                if AutoReturn then
+                    teleportElevator()
+                end
                 break
             end
             local part = targetPart(data.target)
@@ -826,7 +868,7 @@ local function startAutoTask()
                     end
                 end
             elseif not announced then
-                notify("任务目标不可用", false)
+                notify("目标缺失", false)
                 announced = true
             end
             task.wait(0.65)
@@ -952,7 +994,7 @@ local function buildUi()
             end,
         },
         {
-            Name = "清除所有显示",
+            Name = "清除显示",
             Type = "button",
             Icon = "lucide:eraser",
             Callback = function()
@@ -963,6 +1005,17 @@ local function buildUi()
             end,
         },
         { Name = "层级功能", Type = "label" },
+        {
+            Name = "完成回梯",
+            Type = "toggle",
+            Status = false,
+            Default = AutoReturn,
+            Icon = "lucide:elevator",
+            Callback = function(value)
+                AutoReturn = value == true
+                notify("完成回梯: " .. (AutoReturn and "开启" or "关闭"))
+            end,
+        },
         {
             Name = "自动任务辅助",
             Type = "toggle",
@@ -979,23 +1032,23 @@ local function buildUi()
             end,
         },
         {
-            Name = "提交并刷新任务",
+            Name = "刷新任务",
             Type = "button",
             Icon = "lucide:check",
             Callback = function()
                 fireEvent("GradeStuff")
                 fireEvent("LevelPickEvent")
-                notify("已提交/刷新任务")
+                notify("任务刷新")
             end,
         },
         {
-            Name = "自动选择方案",
+            Name = "自动选层",
             Type = "button",
             Icon = "lucide:dice-5",
             Callback = chooseRandom,
         },
         {
-            Name = "选择方案 1",
+            Name = "方案一",
             Type = "button",
             Icon = "lucide:door-open",
             Callback = function()
@@ -1003,7 +1056,7 @@ local function buildUi()
             end,
         },
         {
-            Name = "选择方案 2",
+            Name = "方案二",
             Type = "button",
             Icon = "lucide:door-open",
             Callback = function()
@@ -1011,7 +1064,7 @@ local function buildUi()
             end,
         },
         {
-            Name = "选择方案 3",
+            Name = "方案三",
             Type = "button",
             Icon = "lucide:door-open",
             Callback = function()
@@ -1019,7 +1072,7 @@ local function buildUi()
             end,
         },
         {
-            Name = "直接死亡（测试）",
+            Name = "死亡测试",
             Type = "button",
             Icon = "lucide:skull",
             Callback = function()
@@ -1052,9 +1105,9 @@ local function buildUi()
         }
     end
 
-    options[#options + 1] = { Name = "数据加载提示", Type = "label" }
+    options[#options + 1] = { Name = "数据提示", Type = "label" }
     options[#options + 1] = {
-        Name = "重新加载映射表",
+        Name = "重载映射",
         Type = "button",
         Icon = "lucide:refresh",
         Callback = function()
