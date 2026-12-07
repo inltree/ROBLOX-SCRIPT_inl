@@ -237,6 +237,8 @@ return function(MiniBlock)
             object.BackgroundColor3 = theme.accent
         elseif role == "accentText" then
             object.TextColor3 = theme.accent
+        elseif role == "icon" then
+            object.ImageColor3 = theme.text
         elseif role == "text" then
             object.TextColor3 = theme.text
         elseif role == "subtext" then

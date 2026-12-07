@@ -1,14 +1,14 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **20261206-10.5.8**.
+Modular floating UI library for Roblox Luau. Current version: **20261206-10.5.9**.
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.8` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.9` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color and slider controls
 - Adjustable scale, radii, sizes, spacing, opacity, outline and theme colors
 - Status capsule: time, runtime, errors, player, ping, health, position, server info and custom text
-- Text icons with lucide-style names and `RegisterIcon`; no image assets or network icons
+- WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets, common icons offline, glyph fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
 - Chinese / English UI, diagnostics and persistent settings
 - Local module loading and GitHub raw loading

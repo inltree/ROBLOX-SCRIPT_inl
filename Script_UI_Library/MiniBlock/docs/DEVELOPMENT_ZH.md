@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261206-10.5.8
+版本：20261206-10.5.9
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.8` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.9` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依赖任何图片、图标包或网络素材：界面、图标和通知都由文本与原生 GuiObject 组成。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.8 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261206-10.5.9 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -13,7 +13,7 @@ MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。它不依�
 - 外观可调：整体缩放、窗口/按钮圆角、尺寸、字号、间距、内边距、透明度、描边、文字滚动速度
 - 九项主题颜色编辑与自定义主题
 - 顶部状态栏：本地时间、运行时间、控制台报错数、工作编号、地图编号、玩家数、模板与自定义文字
-- 文本图标：`lucide:`/`geist:`/`craft:` 风格名称、内置映射、自定义字形
+- WindUI 同款图标：`lucide:`/`geist:`/`craft:` 名称、常用图标内置、按需加载图标包、字形回退
 - 中文 / English 界面、错误诊断、设置持久化、独立通知
 - 本地模块与 GitHub raw 网页双加载模式
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.8/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261206-10.5.9/`。
 
 ### 本地加载
 
@@ -162,7 +162,7 @@ Details = {
 
 ## 图标
 
-MiniBlock 的图标是文本字形，不需要图片资源，也没有网络图标请求。`Icon` 可用于菜单标题、控件和通知：
+图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源。常用图标（home、settings、bell、zap 等）内置了资源 ID，离线可用；其他名称会按需从 lucide/geist/craft 图标包读取并缓存。`Icon` 可用于菜单标题、控件和通知：
 
 ```lua
 local menu = MiniBlock:Menu("工具", {
@@ -179,7 +179,7 @@ local button = { Name = "品牌", Type = "button", Icon = "brand" }
 local star = { Name = "收藏", Type = "button", Icon = "★" }
 ```
 
-名称可以带 `lucide:`、`geist:`、`craft:` 前缀，匹配时只看冒号后的名称；也接受裸名称。未知名称会被忽略，不会显示错误字符。内置常用名称包括：home、settings、user、search、bell、star、heart、shield、map、clock、warning、check、close、info、download、upload、play、pause、trash、edit、lock、unlock、refresh、link、code、terminal、palette、sliders、toggle、list、grid、folder、file、mail、calendar、camera、image、music、volume、wifi、server、database、globe、gamepad、wrench、eye、eye-off、plus、minus、chevron-right、arrow-right、zap、sparkles、rocket、bug、key、tag、filter、sort、copy、save、power、logout、login、moon、sun、bookmark、flag、help、activity、hash、at、percent、dollar。
+名称可以带 `lucide:`、`geist:`、`craft:` 前缀，匹配时只看冒号后的名称；也接受裸名称。未知名称会回退到文字字形/自定义 `RegisterIcon`，不会显示错误图片。图标在菜单标题、选项行、开关和通知中渲染为 ImageLabel，并跟随主题文字颜色。已内置的常用名称包括：home、settings、user、search、bell、star、heart、shield、map、clock、warning、check、close、info、download、upload、play、pause、trash、edit、lock、unlock、refresh、link、code、terminal、palette、sliders、toggle、list、grid、folder、file、mail、calendar、camera、image、music、volume、wifi、server、database、globe、gamepad、wrench、eye、eye-off、plus、minus、chevron-right、arrow-right、zap、sparkles、rocket、bug、key、tag、filter、sort、copy、save、power、logout、login、moon、sun、bookmark、flag、help、activity、hash、at、percent、dollar。
 
 API：
 
@@ -187,7 +187,9 @@ API：
 |---|---|
 | `MiniBlock:RegisterIcon(name, glyph)` | 注册或覆盖图标名；带前缀时同时注册后缀 |
 | `MiniBlock:GetIcon(name)` | 返回字形或 nil |
-| `MiniBlock:IconText(name, text)` | 返回 `字形 + 两个空格 + 文本`，无图标时原样返回 |
+| `MiniBlock:IconText(name, text)` | 文本字形前缀（忽略图片） |
+| `MiniBlock:ResolveIcon(name)` | 返回图片资源或字形信息 |
+| `MiniBlock:CreateIcon(parent, name, size)` | 创建图片 ImageLabel；无图片时返回 nil |
 
 图标是文本的一部分，所以会跟随字体、字号和主题颜色；不会单独加载或销毁 ImageLabel。
 
@@ -358,7 +360,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.8
+Version: 20261206-10.5.9
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -389,7 +391,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 
 - 需要执行器支持 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。
 - 网页部署首次约 9 个请求；无 `writefile` 时不缓存，但界面仍可使用。
-- 文本图标不依赖图片；不同执行器字体回退可能让个别字形外观略有差异。
+- 图标资源来自 Footagesus/Icons（MIT，WindUI 同款）；常用图标已内置，其他名称首次使用时会联网加载图标包。无网络或资源被拦截时回退到文字字形。
 - 真实触控时序、字体渲染和安全区域仍需在目标执行器中验收。
 - 自动检查使用轻量 Roblox API 模型，不能替代真机测试。
 
@@ -403,7 +405,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 状态面板 | `SetFeatureStatus`、`SetStatusVisible`、`SetStatusPosition` |
 | 顶部胶囊 | `SetToggleStatus`、`GetToggleStatus`、`SetTogglePosition`、`ResetTogglePosition`、`RefreshToggleStatus`、`ToggleStatusPanel`、`CloseStatusPanel` |
 | 主题外观 | `SetTheme`、`RegisterTheme`、`SetAppearance`、`SetStylePreset` |
-| 图标 | `RegisterIcon`、`GetIcon`、`IconText` |
+| 图标 | `RegisterIcon`、`GetIcon`、`IconText`、`ResolveIcon`、`CreateIcon` |
 | 快捷 | `SetShortcutsCollapsed`、`SetShortcutPosition`、`ClearShortcuts` |
 | 通知 | `SetNotificationLayout` |
 | 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |

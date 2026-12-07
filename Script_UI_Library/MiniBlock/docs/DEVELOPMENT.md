@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261206-10.5.8
+Version: 20261206-10.5.9
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.8` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.9` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. It does not depend on images, icon packs or network assets: windows, icons and notifications are built from text and native GuiObjects. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.8 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.9 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -13,7 +13,7 @@ MiniBlock is a modular floating UI library for Roblox Luau executors. It does no
 - Adjustable scale, radii, sizes, text size, spacing, opacity, outline and scroll speed
 - Nine editable theme colors plus custom themes
 - Top status capsule with local time, runtime, console errors, Job ID, Place ID, players, templates and custom text
-- Text icons: `lucide:`/`geist:`/`craft:`-style names, built-in glyphs and `RegisterIcon`
+- WindUI-compatible icons: `lucide:`/`geist:`/`craft:` names, bundled common assets, lazy pack loading and glyph fallback
 - Chinese / English UI, diagnostics, persistent settings and independent notifications
 - Local and GitHub raw module loading
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.8/` when `writefile` exists.
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.9/` when `writefile` exists.
 
 Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -76,7 +76,7 @@ Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web m
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261206-10.5.8 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261206-10.5.9 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
 ```
 
 The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
@@ -356,9 +356,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.8
+Version: 20261206-10.5.9
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.8` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.9` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -389,7 +389,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 
 - Executors must provide `loadstring`; local mode needs `readfile`, web mode needs `game:HttpGet`.
 - Web deployment makes about nine requests on first load. Without `writefile` there is no cache, but the UI still works.
-- Text glyph rendering depends on the executor font fallback, so a few symbols may look different.
+- Icon assets come from Footagesus/Icons (MIT, the same packs WindUI uses). Common icons are bundled; other names load a pack on first use. If the network or assets are blocked, MiniBlock falls back to text glyphs.
 - Real touch timing, font rendering and safe-area behavior still need device verification.
 - The regression harness uses a lightweight Roblox API model; it does not replace in-game testing.
 
@@ -403,7 +403,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | Status panel | `SetFeatureStatus`, `SetStatusVisible`, `SetStatusPosition` |
 | Top capsule | `SetToggleStatus`, `GetToggleStatus`, `SetTogglePosition`, `ResetTogglePosition`, `RefreshToggleStatus`, `ToggleStatusPanel`, `CloseStatusPanel` |
 | Appearance | `SetTheme`, `RegisterTheme`, `SetAppearance`, `SetStylePreset` |
-| Icons | `RegisterIcon`, `GetIcon`, `IconText` |
+| Icons | `RegisterIcon`, `GetIcon`, `IconText`, `ResolveIcon`, `CreateIcon` |
 | Shortcuts | `SetShortcutsCollapsed`, `SetShortcutPosition`, `ClearShortcuts` |
 | Notifications | `SetNotificationLayout` |
 | Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |

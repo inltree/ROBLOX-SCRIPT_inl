@@ -1,14 +1,14 @@
 # MiniBlock
 
-模块化 Roblox Luau 浮窗 UI 库，当前版本 **20261206-10.5.8**。
+模块化 Roblox Luau 浮窗 UI 库，当前版本 **20261206-10.5.9**。
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.8` 表示 2026-12-06、历史第 10 次更新、当天第 5 次、本次第 1 个小修订。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261206-10.5.9` 表示 2026-12-06、历史第 10 次更新、当天第 5 次、本次第 1 个小修订。
 
 - 菜单、子菜单、长按详情窗、快捷收藏、通知和顶部状态栏
 - 开关、复选框、按钮、输入框、下拉、颜色、滑块七类控件
 - 独立的窗口/按钮圆角、字号、间距、缩放、透明度、描边和主题颜色
 - 顶部状态栏可显示本地时间、运行时间、控制台报错数、工作编号、地图编号与自定义文本
-- 文本图标系统，支持 `lucide:` 风格名称和 `RegisterIcon` 自定义字形，不需要图片资源或网络图标
+- WindUI 同款图标：`lucide:` / `geist:` / `craft:` 名称映射到 Footagesus/Icons 资源，常用图标离线可用，缺失时回退自定义字形
 - 默认优先 CoreGui，失败自动回退 PlayerGui；加载后打印一条精简控制台报告
 - 中文 / English 界面、错误诊断、设置持久化
 - 支持本地模块和 GitHub raw 网页加载
@@ -62,18 +62,18 @@ menu:Set("启用", true)
 
 ## 图标
 
-图标是文本字形，不需要 ImageLabel 或贴图：
+图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源：
 
 ```lua
--- lucide / geist / craft 风格名称，内置常用映射
+-- lucide / geist / craft 名称，映射到 rbxassetid 图片
 local option = { Name = "主页", Type = "button", Icon = "lucide:home" }
 
--- 自定义名称
+-- 常用图标内置资源 ID，离线也能立即显示；其他名称会按需加载图标包
+local settings = { Name = "设置", Type = "button", Icon = "lucide:settings" }
+
+-- 自定义字形仍可作为回退
 MiniBlock:RegisterIcon("brand", "▰")
 local tag = { Name = "品牌", Type = "button", Icon = "brand" }
-
--- 直接写字形
-local star = { Name = "收藏", Type = "button", Icon = "★" }
 ```
 
 菜单标题和通知也支持 `Icon`：

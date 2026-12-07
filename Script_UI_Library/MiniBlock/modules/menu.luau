@@ -1071,7 +1071,7 @@ return function(MiniBlock)
         return self:SetVisible(not (self._gui and self._gui.Enabled == true))
     end
 
-    local function toggleFace(button, scope, subtitle, checkbox)
+    local function toggleFace(button, scope, subtitle, checkbox, iconSpec)
         button.TextTransparency = 1
         local label = Utilities.create("TextLabel", {
             Name = "Caption",
@@ -1093,6 +1093,12 @@ return function(MiniBlock)
             TextSize = math.max(10, MiniBlock.Config.TextSize - 1),
             Parent = button,
         })
+        local iconSize = math.max(12, MiniBlock.Config.TextSize + 2)
+        local icon = Utilities.CreateIcon(button, iconSpec, iconSize)
+        local iconOffset = icon and (iconSize + 6) or 0
+        if icon then
+            icon.Position = UDim2.new(0, 8, 0.5, 0)
+        end
         local track = Utilities.create("Frame", {
             Name = checkbox and "Checkbox" or "SwitchTrack",
             BorderSizePixel = 0,
@@ -1154,6 +1160,8 @@ return function(MiniBlock)
             track = track,
             knob = knob,
             checkbox = checkbox == true,
+            icon = icon,
+            iconOffset = iconOffset,
             scope = scope,
         }
     end
@@ -1161,7 +1169,7 @@ return function(MiniBlock)
     local function paintToggle(control, face, animate)
         face = face or control.face
         local active, theme = control.value == true, MiniBlock.Theme
-        local title = Utilities.IconText(
+        local title = Utilities.IconPrefix(
             control.option.Icon,
             control.option.NameKey and MiniBlock:T(control.option.NameKey) or control.name
         )
@@ -1182,10 +1190,11 @@ return function(MiniBlock)
         face.badge.Visible = showState
         face.label.Text, face.label.TextColor3, face.label.TextSize = title, theme.text, fontSize
         face.label.Font, face.badge.Font = theme.fontSoft, theme.font
-        face.label.Position = UDim2.fromOffset(8, 0)
+        local iconOffset = face.iconOffset or 0
+        face.label.Position = UDim2.fromOffset(8 + iconOffset, 0)
         face.label.Size = UDim2.new(
             1,
-            -reserved,
+            -(reserved + iconOffset),
             face.source and 0 or 1,
             face.source and math.floor(height * 0.58) or 0
         )
@@ -1243,9 +1252,9 @@ return function(MiniBlock)
             face.source.Text = menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey)
                 or menu.title
             face.source.TextColor3, face.source.TextSize = theme.subtext, math.max(10, fontSize - 2)
-            face.source.Position = UDim2.fromOffset(8, math.floor(height * 0.58))
+            face.source.Position = UDim2.fromOffset(8 + iconOffset, math.floor(height * 0.58))
             face.source.Font = theme.fontSoft
-            face.source.Size = UDim2.new(1, -reserved, 0, math.floor(height * 0.38))
+            face.source.Size = UDim2.new(1, -(reserved + iconOffset), 0, math.floor(height * 0.38))
         end
     end
 
@@ -1560,7 +1569,7 @@ return function(MiniBlock)
         Utilities.surface(button, "control")
         Utilities.feedback(button, scope)
         control.shortcut, control.shortcutScope = button, scope
-        control.shortcutFace = toggleFace(button, scope, true)
+        control.shortcutFace = toggleFace(button, scope, true, false, control.option.Icon)
         MiniBlock._shortcutControls[#MiniBlock._shortcutControls + 1] = control
         Utilities.press(button, scope, function()
             updateToggle(control, not control.value, true)
@@ -1672,7 +1681,7 @@ return function(MiniBlock)
             control.inputLabel = Utilities.create("TextLabel", {
                 Name = "InputCaption_" .. index,
                 BackgroundTransparency = 1,
-                Text = Utilities.IconText(
+                Text = Utilities.IconPrefix(
                     option.Icon,
                     option.NameKey and MiniBlock:T(option.NameKey) or name
                 ),
@@ -1690,8 +1699,19 @@ return function(MiniBlock)
             Utilities.marquee(control.inputLabel, scope)
         end
         local booleanControl = optionType == "toggle" or optionType == "checkbox"
+        if not booleanControl then
+            local iconSize = math.max(12, MiniBlock.Config.TextSize + 2)
+            local icon = Utilities.CreateIcon(row, option.Icon, iconSize)
+            if icon then
+                icon.Position = UDim2.new(0, 8, 0.5, 0)
+                local padding = row:FindFirstChildOfClass("UIPadding")
+                if padding then
+                    padding.PaddingLeft = UDim.new(0, 8 + iconSize + 6)
+                end
+            end
+        end
         if booleanControl then
-            control.face = toggleFace(row, scope, false, optionType == "checkbox")
+            control.face = toggleFace(row, scope, false, optionType == "checkbox", option.Icon)
             -- Caption and geometric indicator supply their own insets.
             local padding = row:FindFirstChildOfClass("UIPadding")
             if padding then
@@ -1700,7 +1720,7 @@ return function(MiniBlock)
         end
         control.choices = type(option.Options) == "table" and option.Options or {}
         local function paintValue()
-            local title = Utilities.IconText(
+            local title = Utilities.IconPrefix(
                 option.Icon,
                 option.NameKey and MiniBlock:T(option.NameKey) or name
             )
@@ -2152,12 +2172,29 @@ return function(MiniBlock)
             MiniBlock.Theme.bg, MiniBlock.Theme.stroke
         menu.header.BackgroundColor3 = MiniBlock.Theme.panel
         menu.header.BackgroundTransparency = 1
-        menu.header.Text = Utilities.IconText(
-            menu.config.Icon,
-            menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey) or menu.title
-        )
+        local baseTitle = menu.config.TitleKey and MiniBlock:T(menu.config.TitleKey) or menu.title
+        local headerIconData = Utilities.ResolveIcon(menu.config.Icon)
+        local headerIconSize = math.max(12, headerHeight - 12)
+        if headerIconData and headerIconData.image then
+            menu.headerIcon.Visible = true
+            menu.headerIcon.Image = headerIconData.image
+            if headerIconData.rectSize then
+                menu.headerIcon.ImageRectSize = headerIconData.rectSize
+            end
+            if headerIconData.rectPosition then
+                menu.headerIcon.ImageRectOffset = headerIconData.rectPosition
+            end
+            menu.headerIcon.Size = UDim2.fromOffset(headerIconSize, headerIconSize)
+            menu.headerIcon.Position =
+                UDim2.fromOffset(padding + 2, math.floor((headerHeight - headerIconSize) / 2))
+            menu.header.Text = baseTitle
+            menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2 + headerIconSize + 6)
+        else
+            menu.headerIcon.Visible = false
+            menu.header.Text = Utilities.IconText(menu.config.Icon, baseTitle)
+            menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2)
+        end
         menu.header.TextSize = MiniBlock.Config.TextSize + 1
-        menu.headerPadding.PaddingLeft = UDim.new(0, padding + 2)
         menu.headerPadding.PaddingRight = UDim.new(0, padding + 24)
         menu.collapseMark.Text = menu.expanded and "−" or "+"
         menu.collapseMark.TextColor3, menu.collapseMark.TextSize =
@@ -2199,7 +2236,7 @@ return function(MiniBlock)
                 elseif control.option.Type == "color" or control.option.Type == "dropdown" then
                     control.paintValue()
                 elseif control.option.Type ~= "input" then
-                    control.row.Text = Utilities.IconText(
+                    control.row.Text = Utilities.IconPrefix(
                         control.option.Icon,
                         control.option.NameKey and MiniBlock:T(control.option.NameKey)
                             or control.name
@@ -2345,6 +2382,14 @@ return function(MiniBlock)
             "UIPadding",
             { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 32), Parent = header }
         )
+        local headerIcon = Utilities.create("ImageLabel", {
+            Name = "HeaderIcon",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Visible = false,
+            Parent = header,
+        })
+        Utilities.theme(headerIcon, "icon")
         local collapseMark = Utilities.create("TextLabel", {
             Name = "CollapseMark",
             BackgroundTransparency = 1,
@@ -2375,6 +2420,7 @@ return function(MiniBlock)
             header = header,
             content = content,
             headerPadding = headerPadding,
+            headerIcon = headerIcon,
             collapseMark = collapseMark,
             children = {},
             controls = {},

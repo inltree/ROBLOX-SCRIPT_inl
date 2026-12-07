@@ -211,11 +211,16 @@ return function(MiniBlock)
             local bodyTop = padding + lineHeight + spacing
             record.close.Size = UDim2.fromOffset(closeWidth, lineHeight)
             record.close.Position = UDim2.new(1, -closeWidth - padding, 0, padding)
-            record.title.Position = UDim2.fromOffset(padding, padding)
-            record.title.Size = UDim2.new(1, -closeWidth - padding * 3, 0, lineHeight)
-            record.body.Position = UDim2.fromOffset(padding, bodyTop)
+            local iconOffset = record.icon and 24 or 0
+            if record.icon then
+                record.icon.Position = UDim2.new(0, padding, 0.5, 0)
+                record.icon.Size = UDim2.fromOffset(16, 16)
+            end
+            record.title.Position = UDim2.fromOffset(padding + iconOffset, padding)
+            record.title.Size = UDim2.new(1, -closeWidth - padding * 3 - iconOffset, 0, lineHeight)
+            record.body.Position = UDim2.fromOffset(padding + iconOffset, bodyTop)
             record.body.Size =
-                UDim2.new(1, -padding * 2, 0, math.max(1, height - bodyTop - padding))
+                UDim2.new(1, -padding * 2 - iconOffset, 0, math.max(1, height - bodyTop - padding))
             cursors[position] = bottom and y - gap or y + height + gap
             paint(record)
             Utilities.clampToViewport(record.card, 0)
@@ -262,7 +267,7 @@ return function(MiniBlock)
             record.options, record.enabled, record.messageKey =
                 overrides, enabled, options.MessageKey
             record.title.Text =
-                self:IconText(options.Icon, tostring(title or translate("notice", "Notice")))
+                Utilities.IconPrefix(options.Icon, tostring(title or translate("notice", "Notice")))
             record.body.Text = tostring(message or ""):gsub("[\r\n]+", " ")
             -- A renewed keyed notice is newest for both capacity and stack ordering.
             for index, candidate in ipairs(records) do
@@ -283,16 +288,20 @@ return function(MiniBlock)
                 ClipsDescendants = true,
                 Parent = self._canvas,
             })
+            local iconView = Utilities.CreateIcon(card, options.Icon, 16)
+            if iconView then
+                iconView.Position = UDim2.new(0, 6, 0.5, 0)
+            end
             local titleLabel = Utilities.create("TextLabel", {
                 Name = "Title",
-                Position = UDim2.fromOffset(6, 4),
-                Size = UDim2.new(1, -62, 0, 18),
+                Position = UDim2.fromOffset(iconView and 30 or 6, 4),
+                Size = UDim2.new(1, iconView and -86 or -62, 0, 18),
                 BackgroundTransparency = 1,
                 TextSize = 12,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextWrapped = false,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = self:IconText(
+                Text = Utilities.IconPrefix(
                     options.Icon,
                     tostring(title or translate("notice", "Notice"))
                 ),
@@ -300,8 +309,8 @@ return function(MiniBlock)
             })
             local body = Utilities.create("TextLabel", {
                 Name = "Body",
-                Position = UDim2.fromOffset(6, 25),
-                Size = UDim2.new(1, -12, 0, 25),
+                Position = UDim2.fromOffset(iconView and 30 or 6, 25),
+                Size = UDim2.new(1, iconView and -36 or -12, 0, 25),
                 BackgroundTransparency = 1,
                 TextSize = 11,
                 TextXAlignment = Enum.TextXAlignment.Left,
@@ -330,6 +339,7 @@ return function(MiniBlock)
                 title = titleLabel,
                 body = body,
                 close = close,
+                icon = iconView,
                 stroke = card:FindFirstChildOfClass("UIStroke"),
                 scope = scope,
                 options = overrides,

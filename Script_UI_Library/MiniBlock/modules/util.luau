@@ -95,6 +95,224 @@ return function(MiniBlock)
         ["mail-open"] = "✉",
     }
     local customIcons = {}
+    -- Frequently used assets from Footagesus/Icons (same IDs WindUI uses),
+    -- so common icons work instantly and offline without fetching a pack.
+    local COMMON_ICON_ASSETS = {
+        home = "rbxassetid://98755624629571",
+        settings = "rbxassetid://80758916183665",
+        globe = "rbxassetid://114238209622913",
+        moon = "rbxassetid://83380517901735",
+        sparkles = "rbxassetid://138635884129147",
+        grid = "rbxassetid://111491139579443",
+        eye = "rbxassetid://100033680381365",
+        sliders = "rbxassetid://122721161727239",
+        toggle = "rbxassetid://85887872573050",
+        palette = "rbxassetid://86350350950064",
+        activity = "rbxassetid://94212016861936",
+        zap = "rbxassetid://130551565616516",
+        check = "rbxassetid://93898873302694",
+        list = "rbxassetid://113179976918783",
+        edit = "rbxassetid://137986121120732",
+        folder = "rbxassetid://80846616596607",
+        bell = "rbxassetid://97392696311902",
+        star = "rbxassetid://136141469398409",
+        trash = "rbxassetid://106723740584310",
+        refresh = "rbxassetid://138133190015277",
+        file = "rbxassetid://74748492079329",
+        ["eye-off"] = "rbxassetid://135928786788378",
+        bug = "rbxassetid://83626408925438",
+        play = "rbxassetid://135609604299893",
+        pause = "rbxassetid://74873705394436",
+        shield = "rbxassetid://110987169760162",
+        map = "rbxassetid://95107167260947",
+        ["arrow-right"] = "rbxassetid://113692007244654",
+        ["chevron-right"] = "rbxassetid://92473583511724",
+        rocket = "rbxassetid://87412317685854",
+        logout = "rbxassetid://84895399304975",
+        save = "rbxassetid://126116963775616",
+        copy = "rbxassetid://78979572434545",
+        x = "rbxassetid://110786993356448",
+        database = "rbxassetid://126791525623846",
+        user = "rbxassetid://81589895647169",
+        clock = "rbxassetid://121808839832144",
+        warning = "rbxassetid://125920361880643",
+        info = "rbxassetid://124560466474914",
+        link = "rbxassetid://131607023382430",
+        code = "rbxassetid://107380207681249",
+        volume = "rbxassetid://103236289817396",
+        wifi = "rbxassetid://104669375183960",
+        server = "rbxassetid://92188766517878",
+        calendar = "rbxassetid://114792700814035",
+        camera = "rbxassetid://79950339943067",
+        image = "rbxassetid://112751259236831",
+        music = "rbxassetid://113343203848535",
+        gamepad = "rbxassetid://121607283959010",
+        wrench = "rbxassetid://112148279212860",
+        plus = "rbxassetid://111774323017047",
+        minus = "rbxassetid://118026365011536",
+        search = "rbxassetid://121018724060431",
+        heart = "rbxassetid://116559368303288",
+        lock = "rbxassetid://134724289526879",
+        unlock = "rbxassetid://93597915325122",
+        download = "rbxassetid://134814648082393",
+        upload = "rbxassetid://138212042425501",
+        filter = "rbxassetid://108829540827529",
+        sort = "rbxassetid://81019887641527",
+        power = "rbxassetid://96479131758775",
+        flag = "rbxassetid://78183383236196",
+        key = "rbxassetid://96510194465420",
+        tag = "rbxassetid://129104970103940",
+        terminal = "rbxassetid://106783148545356",
+        sun = "rbxassetid://110150589884127",
+        bookmark = "rbxassetid://121093149326239",
+        ["rotate-ccw"] = "rbxassetid://110116685948665",
+        move = "rbxassetid://116138709011735",
+    }
+
+    -- Same icon packs WindUI loads from Footagesus/Icons. Each pack is a Lua
+    -- table of name -> rbxassetid (or a spritesheet record).
+    local ICON_PACK_URLS = {
+        lucide = "https://raw.githubusercontent.com/Footagesus/Icons/refs/heads/main/lucide/dist/Icons.lua",
+        geist = "https://raw.githubusercontent.com/Footagesus/Icons/refs/heads/main/geist/dist/Icons.lua",
+        craft = "https://raw.githubusercontent.com/Footagesus/Icons/refs/heads/main/craft/dist/Icons.lua",
+    }
+    local iconPacks, iconPackRequests = {}, {}
+
+    local function httpGet()
+        local ok, dataModel = pcall(function()
+            return game
+        end)
+        if not ok or not dataModel then
+            return nil
+        end
+        local okGetter, getter = pcall(function()
+            return dataModel.HttpGet
+        end)
+        if not okGetter or type(getter) ~= "function" then
+            return nil
+        end
+        return function(url)
+            return dataModel:HttpGet(url)
+        end
+    end
+
+    local function ensureIconPack(name)
+        if iconPacks[name] ~= nil then
+            return iconPacks[name]
+        end
+        if iconPackRequests[name] then
+            return nil
+        end
+        local url = ICON_PACK_URLS[name]
+        local get = httpGet()
+        if not url or not get or type(loadstring) ~= "function" then
+            return nil
+        end
+        iconPackRequests[name] = true
+        local ok, source = pcall(get, url)
+        if not ok or type(source) ~= "string" or source == "" then
+            return nil
+        end
+        local okCompile, chunk = pcall(loadstring, source, "@Icons/" .. name)
+        if not okCompile or type(chunk) ~= "function" then
+            return nil
+        end
+        local okRun, pack = pcall(chunk)
+        if not okRun or type(pack) ~= "table" then
+            return nil
+        end
+        iconPacks[name] = pack
+        return pack
+    end
+
+    local function splitIcon(spec)
+        local prefix, name = spec:match("^([%w_]+):(.+)$")
+        if prefix then
+            return prefix:lower(), name
+        end
+        return nil, spec
+    end
+
+    -- Returns { image = "rbxassetid://...", rectSize = Vector2, rectPosition = Vector2 }
+    -- or { glyph = "..." } for custom/text icons.
+    function Utilities.ResolveIcon(spec)
+        if type(spec) ~= "string" or spec == "" then
+            return nil
+        end
+        local prefix, name = splitIcon(spec)
+        local custom = customIcons[name] or customIcons[name:lower()]
+        if custom then
+            return { glyph = custom }
+        end
+        local common = COMMON_ICON_ASSETS[name:lower()]
+        if common then
+            return { image = common }
+        end
+        local packName = prefix or "lucide"
+        if ICON_PACK_URLS[packName] then
+            local pack = ensureIconPack(packName)
+            local entry = pack and (pack[name] or pack[name:lower()])
+            if type(entry) == "number" then
+                return { image = "rbxassetid://" .. tostring(entry) }
+            end
+            if type(entry) == "string" and entry:find("rbxassetid://", 1, true) then
+                return { image = entry }
+            end
+            if type(entry) == "table" and entry.Image then
+                local image = entry.Image
+                if type(image) == "number" then
+                    image = "rbxassetid://" .. tostring(image)
+                end
+                return {
+                    image = tostring(image),
+                    rectSize = entry.ImageRectSize,
+                    rectPosition = entry.ImageRectPosition,
+                }
+            end
+        end
+        local glyph = Utilities.GetIcon and Utilities.GetIcon(spec) or nil
+        if glyph then
+            return { glyph = glyph }
+        end
+        return nil
+    end
+
+    -- Use an image icon when the pack resolves; otherwise fall back to a text
+    -- prefix so custom RegisterIcon glyphs and offline mode still work.
+    function Utilities.IconPrefix(spec, text)
+        local icon = Utilities.ResolveIcon(spec)
+        if icon and icon.image then
+            return tostring(text or "")
+        end
+        return Utilities.IconText(spec, text)
+    end
+
+    function Utilities.CreateIcon(parent, spec, size, color)
+        local icon = Utilities.ResolveIcon(spec)
+        if not parent or not icon or not icon.image then
+            return nil
+        end
+        size = math.max(10, tonumber(size) or 14)
+        local image = Utilities.create("ImageLabel", {
+            Name = "Icon",
+            Size = UDim2.fromOffset(size, size),
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Image = icon.image,
+            ImageColor3 = color or MiniBlock.Theme.text,
+            Parent = parent,
+        })
+        if icon.rectSize then
+            image.ImageRectSize = icon.rectSize
+        end
+        if icon.rectPosition then
+            image.ImageRectOffset = icon.rectPosition
+        end
+        Utilities.theme(image, "icon")
+        return image
+    end
 
     function Utilities.RegisterIcon(name, glyph)
         if type(name) ~= "string" or name == "" then
