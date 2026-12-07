@@ -1,8 +1,8 @@
 # MiniBlock
 
-模块化 Roblox Luau 浮窗 UI 库，当前版本 **12.3.12.2**。
+模块化 Roblox Luau 浮窗 UI 库，当前版本 **12.3.13.1**。
 
-版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.12.2` 表示历史第 12 次更新、当天第 3 次、小版本累计第 12 次、修订 2。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.13.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 13 次、修订 1。
 
 - 菜单、子菜单、长按详情窗、快捷收藏、通知、独立下拉/取色子窗口和顶部状态栏
 - 开关、复选框、按钮、输入框、下拉、颜色、滑块、文本、分隔线、按键绑定控件
@@ -44,6 +44,14 @@ local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
+
+## 自动化检查
+
+```bash
+bash scripts/check.sh
+```
+
+一次执行语法检查、版本一致性检查和完整回归测试。
 
 ## 最小示例
 
@@ -121,6 +129,7 @@ MiniBlock/
 ├── modules/
 ├── docs/
 ├── changelog/
+├── scripts/check.sh      一键检查
 ├── tests/
 ├── README.md             英文（默认）
 └── README_ZH-CN.md       简体中文

@@ -4,7 +4,20 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.12.2] - 2026-12-07
+## [12.3.13.1] - 2026-12-07
+
+### Added
+
+- Dropdown `Multi = true` support with a table value from `Get()`, table `Default`, per-option toggling and a selected-count caption; the Demo includes a multi-select example.
+
+### Changed
+
+- Choosing a dropdown option or a color swatch no longer closes its child window. Only clicking the creator row toggles it; parent collapse also keeps child windows open, while hiding/destroying the parent still closes them.
+- Added `MiniBlock:EnableAllStatusFields` / `DisableAllStatusFields` and a Demo "Enable all fields" button.
+- Added `scripts/check.sh` for syntax, version and regression automation.
+
+
+## [12.3.13.1] - 2026-12-07
 
 ### Fixed
 
@@ -13,7 +26,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Collapsing a parent menu no longer hides or closes its submenu, dropdown and child windows; hiding/destroying the parent still closes them.
 
 
-## [12.3.12.2] - 2026-12-07
+## [12.3.13.1] - 2026-12-07
 
 ### Added
 
@@ -26,7 +39,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - New Chinese labels use four-character wording (`基础显示`, `玩家信息`, `地图服务`, `系统信息`, `同服好友`).
 
 
-## [12.3.12.2] - 2026-12-07
+## [12.3.13.1] - 2026-12-07
 
 ### Fixed
 
@@ -35,7 +48,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Capsule status fields now follow activation order instead of a fixed sequence.
 
 
-## [12.3.12.2] - 2026-12-07
+## [12.3.13.1] - 2026-12-07
 
 ### Added
 

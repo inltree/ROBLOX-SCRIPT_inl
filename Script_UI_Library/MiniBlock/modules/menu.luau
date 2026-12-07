@@ -522,6 +522,35 @@ return function(MiniBlock)
         return true
     end
 
+    function MiniBlock:SetAllStatusFields(enabled, persist)
+        local values = { Template = "" }
+        for _, entry in ipairs(TOGGLE_FIELDS) do
+            values[entry.key] = enabled == true
+        end
+        local ok, err = self:SetToggleStatus(values, false)
+        if not ok then
+            return false, err
+        end
+        if enabled then
+            self.Config.ShowStatus = true
+            if self.SetStatusVisible then
+                self:SetStatusVisible(true, false)
+            end
+        end
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    function MiniBlock:EnableAllStatusFields(persist)
+        return self:SetAllStatusFields(true, persist)
+    end
+
+    function MiniBlock:DisableAllStatusFields(persist)
+        return self:SetAllStatusFields(false, persist)
+    end
+
     function MiniBlock:SetToggleStatus(values, persist)
         if type(values) ~= "table" then
             return false, self:T("MiniBlock-E3005")
@@ -2225,17 +2254,46 @@ return function(MiniBlock)
             end
         end
         control.choices = type(option.Options) == "table" and option.Options or {}
+        control.multi = optionType == "dropdown"
+            and (option.Multi == true or option.Multiple == true)
+        if control.multi then
+            local selected = {}
+            if type(control.value) == "table" then
+                for _, value in ipairs(control.value) do
+                    selected[#selected + 1] = value
+                end
+            elseif control.value ~= nil then
+                selected[1] = control.value
+            end
+            control.value = selected
+        end
+        local function choiceSelected(value)
+            if not control.multi then
+                return value == control.value
+            end
+            for _, selected in ipairs(control.value or {}) do
+                if selected == value then
+                    return true
+                end
+            end
+            return false
+        end
         local function paintValue()
             local title = Utilities.IconPrefix(
                 option.Icon,
                 option.NameKey and MiniBlock:T(option.NameKey) or name
             )
             if optionType == "dropdown" then
+                local caption
+                if control.multi then
+                    local count = #(control.value or {})
+                    caption = count == 0 and "—"
+                        or MiniBlock:T("selected_count") .. " " .. tostring(count)
+                else
+                    caption = tostring(control.value == nil and "—" or control.value)
+                end
                 row.Text = Utilities.RichText(
-                    title
-                        .. " · "
-                        .. tostring(control.value == nil and "—" or control.value)
-                        .. (control.open and " ▴" or " ▾")
+                    title .. " · " .. caption .. (control.open and " ▴" or " ▾")
                 )
             elseif optionType == "color" then
                 row.Text = Utilities.RichText(
@@ -2278,12 +2336,27 @@ return function(MiniBlock)
                         return false
                     end
                 end
-                control.value = value
-                control.choiceIndex = nil
-                for pos, candidate in ipairs(control.choices) do
-                    if candidate == value then
-                        control.choiceIndex = pos
-                        break
+                if control.multi then
+                    local selected, seen = {}, {}
+                    if type(value) == "table" then
+                        for _, item in ipairs(value) do
+                            if item ~= nil and not seen[item] then
+                                selected[#selected + 1] = item
+                                seen[item] = true
+                            end
+                        end
+                    elseif value ~= nil then
+                        selected[1] = value
+                    end
+                    control.value = selected
+                else
+                    control.value = value
+                    control.choiceIndex = nil
+                    for pos, candidate in ipairs(control.choices) do
+                        if candidate == value then
+                            control.choiceIndex = pos
+                            break
+                        end
                     end
                 end
                 paintValue()
@@ -2301,6 +2374,23 @@ return function(MiniBlock)
         end
         function control:Set(value)
             return applyValue(value, true)
+        end
+        function control:ToggleChoice(value)
+            if not self.multi then
+                return self:Set(value)
+            end
+            local nextValues, removed = {}, false
+            for _, selected in ipairs(self.value or {}) do
+                if selected == value then
+                    removed = true
+                else
+                    nextValues[#nextValues + 1] = selected
+                end
+            end
+            if not removed then
+                nextValues[#nextValues + 1] = value
+            end
+            return self:Set(nextValues)
         end
         function control:Listen()
             if menu.destroyed or self.destroyed or self.listening then
@@ -2345,11 +2435,15 @@ return function(MiniBlock)
         end
         local initial = option.Default
         if optionType == "dropdown" then
-            initial = control.choices[1]
-            for _, value in ipairs(control.choices) do
-                if value == option.Default then
-                    initial = value
-                    break
+            if control.multi then
+                initial = option.Default or {}
+            else
+                initial = control.choices[1]
+                for _, value in ipairs(control.choices) do
+                    if value == option.Default then
+                        initial = value
+                        break
+                    end
                 end
             end
         elseif optionType == "color" then
@@ -2775,8 +2869,11 @@ return function(MiniBlock)
                         Utilities.feedback(entry, self.pickerScope)
                         Utilities.marquee(entry, self.pickerScope)
                         Utilities.press(entry, self.pickerScope, function()
-                            self:SetOpen(false)
-                            self:Set(chosen)
+                            if self.multi then
+                                self:ToggleChoice(chosen)
+                            else
+                                self:Set(chosen)
+                            end
                         end)
                     end
                 end
@@ -2823,7 +2920,7 @@ return function(MiniBlock)
                 control.pickerHeader.TextColor3, control.pickerHeader.Font = theme.text, theme.font
                 control.pickerHeader.BackgroundColor3 = theme.panel
                 for pos, item in ipairs(control.pickerItems) do
-                    local selected = item.value == control.value
+                    local selected = choiceSelected(item.value)
                     if optionType == "color" then
                         selected = item.value.R == control.value.R
                             and item.value.G == control.value.G

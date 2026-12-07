@@ -1186,9 +1186,41 @@ assert(
 )
 press(choices.pickerItems[3].row, false)
 assert(
-    not choices.open and gallery:Get("Choices") == "Three" and choiceCalls == 1,
-    "dropdown selection failed"
+    choices.open and gallery:Get("Choices") == "Three" and choiceCalls == 1,
+    "single dropdown closed early or lost the value"
 )
+choices:SetOpen(false)
+__mbMultiMenu = MiniBlock:Menu("Multi test", {
+    {
+        Name = "Multi choices",
+        Type = "dropdown",
+        Multi = true,
+        Options = { "A", "B", "C" },
+    },
+})
+__mbMulti = __mbMultiMenu.controls["Multi choices"]
+__mbMulti:SetOpen(true)
+press(__mbMulti.pickerItems[1].row, false)
+press(__mbMulti.pickerItems[3].row, false)
+assert(
+    __mbMulti.open
+        and type(__mbMulti:Get()) == "table"
+        and #__mbMulti:Get() == 2
+        and __mbMulti:Get()[1] == "A"
+        and __mbMulti:Get()[2] == "C",
+    "multi dropdown selection failed: open="
+        .. tostring(__mbMulti.open)
+        .. " multi="
+        .. tostring(__mbMulti.multi)
+        .. " type="
+        .. type(__mbMulti:Get())
+)
+press(__mbMulti.row, false)
+assert(
+    not __mbMulti.open and #__mbMulti:Get() == 2,
+    "multi dropdown did not close from its creator row"
+)
+__mbMultiMenu:Destroy()
 for _ = 1, 8 do
     choices:SetOpen(true)
     choices:SetOpen(false)
@@ -1619,7 +1651,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.12.2" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.13.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1811,9 +1843,29 @@ end
 local showcaseMenu = loaded.menus.Showcase
 press(showcaseMenu.controls.Mode.row, false)
 press(showcaseMenu.controls.Mode.pickerItems[3].row, false)
-assert(showcaseMenu:Get("Mode") == "Detailed", "Demo dropdown callback failed")
+assert(
+    showcaseMenu:Get("Mode") == "Detailed" and showcaseMenu.controls.Mode.open,
+    "Demo dropdown callback failed or closed early"
+)
+press(showcaseMenu.controls.Mode.row, false)
+press(showcaseMenu.controls["Multi select"].row, false)
+press(showcaseMenu.controls["Multi select"].pickerItems[2].row, false)
+assert(
+    showcaseMenu.controls["Multi select"].open and #showcaseMenu:Get("Multi select") == 2,
+    "Demo multi dropdown failed: open="
+        .. tostring(showcaseMenu.controls["Multi select"].open)
+        .. " multi="
+        .. tostring(showcaseMenu.controls["Multi select"].multi)
+        .. " type="
+        .. type(showcaseMenu:Get("Multi select"))
+        .. " count="
+        .. tostring(#showcaseMenu:Get("Multi select"))
+)
+press(showcaseMenu.controls["Multi select"].row, false)
 press(showcaseMenu.controls.Color.row, false)
 press(showcaseMenu.controls.Color.pickerItems[2].row, false)
+assert(showcaseMenu.controls.Color.open, "color picker closed after choosing a color")
+press(showcaseMenu.controls.Color.row, false)
 press(showcaseMenu.controls.Checkbox.row, false)
 press(settings.controls.Colors.row, false)
 local themeEditor = settings.children.Colors.controls.accent
@@ -2204,7 +2256,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.12.2" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.13.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2229,7 +2281,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.12%.2")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.13%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

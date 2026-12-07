@@ -5,7 +5,7 @@ local LOCAL_BASE_CANDIDATES = { "MiniBlock/modules/", "modules/" }
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "12.3.12.2"
+local VERSION = "12.3.13.1"
 local WEB_EXTENSIONS = { ".luau", ".lua" }
 
 local function wallClock()

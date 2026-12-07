@@ -1,8 +1,8 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **12.3.12.2**.
+Modular floating UI library for Roblox Luau. Current version: **12.3.13.1**.
 
-Versioning: `total.today.minor.patch`. Example: `12.3.12.2` = 12th update overall, 3rd that day, 12th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.13.1` = 12th update overall, 3rd that day, 13th cumulative minor release, patch 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color, slider, label, divider and keybind controls
@@ -44,6 +44,14 @@ Demo:
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
+
+## Automation
+
+```bash
+bash scripts/check.sh
+```
+
+Runs Lua syntax checks, version consistency and the full regression suite in one command.
 
 ## Minimal example
 
@@ -121,6 +129,7 @@ MiniBlock/
 ├── modules/
 ├── docs/
 ├── changelog/
+├── scripts/check.sh       one-command checks
 ├── tests/
 ├── README.md             English (default)
 └── README_ZH-CN.md       简体中文

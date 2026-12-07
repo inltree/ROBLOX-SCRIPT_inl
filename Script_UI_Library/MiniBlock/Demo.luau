@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 12.3.12.2 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 12.3.13.1 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local networkUrl =
@@ -254,7 +254,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 12.3.12.2",
+                "MiniBlock 12.3.13.1",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -323,6 +323,18 @@ local showcase = MiniBlock:Menu("Showcase", {
         Default = "Standard",
         Callback = function(value)
             notifyValue("mode_sample", value)
+        end,
+    },
+    {
+        Name = "Multi select",
+        NameKey = "multi_dropdown",
+        Icon = "lucide:list-checks",
+        Type = "dropdown",
+        Multi = true,
+        Options = { "Alpha", "Beta", "Gamma" },
+        Default = { "Alpha" },
+        Callback = function(values)
+            notifyValue("multi_dropdown", table.concat(values, ", "))
         end,
     },
     {
@@ -934,6 +946,21 @@ MiniBlock:Menu("Utilities", {
         Type = "submenu",
         Options = {
             {
+                Name = "Enable all fields",
+                NameKey = "enable_all",
+                Type = "button",
+                Icon = "lucide:list-checks",
+                Callback = function()
+                    MiniBlock:EnableAllStatusFields()
+                    MiniBlock:Notify(
+                        MiniBlock:T("enable_all"),
+                        MiniBlock:T("all_enabled"),
+                        true,
+                        { Icon = "lucide:list-checks", Key = "enable-all-fields" }
+                    )
+                end,
+            },
+            {
                 Name = "Generate diagnostic",
                 NameKey = "diagnostic_error",
                 Type = "button",
@@ -987,7 +1014,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 12.3.12.2",
+    "MiniBlock 12.3.13.1",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

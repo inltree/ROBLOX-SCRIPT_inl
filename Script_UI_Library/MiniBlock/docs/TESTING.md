@@ -1,4 +1,4 @@
-# MiniBlock 12.3.12.2 Testing Checklist
+# MiniBlock 12.3.13.1 Testing Checklist
 
 ## Load report
 
@@ -131,7 +131,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 ## Automated checks
 
 ```sh
-lua tests/regression.lua
+bash scripts/check.sh
 ```
 
 Run from the development copy; the deployed web folder does not include tests. The harness uses a lightweight Roblox API model and cannot replace in-game touch, font fallback or file-permission testing.
