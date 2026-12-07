@@ -10,10 +10,16 @@
 
 - 菜单注册 ID 与自定义标题：`Menu(..., { Id = "...", Title = "..." })`，并新增 `GetMenu`、`DestroyMenu`、`ListMenus`。
 - 通知位置新增 `center`、`top-center`、`bottom-center` 和 `custom`，自定义使用 `X` / `Y` 偏移。
+- 下拉框改为独立可拖动子窗口；再次点同一行或选中选项后关闭。
+- 可视化取色窗口：实时预览、HEX 输入、RGB 滑条和预设色块。
+- 新增 `label`、`divider`、`keybind` 控件。
+- toggle、checkbox、button、submenu、dropdown、color、keybind 均可长按收藏；拖动不会误创建快捷方式。
 
 ### 变更
 
 - 破坏性变更：移除根目录 `MiniBlock.lua` 兼容入口，直接加载 `loader/MiniBlock.lua`。
+- 滑块增加横向轴锁定，纵向滚动不再误改数值。
+- 加载报告增加入口、模块基址、缓存目录和逐模块来源（`LoadStats`）。
 - 文档默认英文 `README.md`；中文文档统一为 `README_ZH-CN.md`、`DEVELOPMENT_ZH-CN.md`、`TESTING_ZH-CN.md`、`CHANGELOG_ZH-CN.md`。
 - 语言代码统一为小写 `zh-cn`，旧 `zh` 自动迁移；中文界面文案尽量精简为四字词。
 

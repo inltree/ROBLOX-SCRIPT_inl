@@ -4,10 +4,11 @@ Modular floating UI library for Roblox Luau. Current version: **20261207-12.3.1*
 
 Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.1` = 2026-12-07, 12th update overall, 3rd update that day, minor revision 1.
 
-- Menus, submenus, detail windows, pinned shortcuts, notifications and a top status capsule
-- Toggle, checkbox, button, input, dropdown, color and slider controls
+- Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
+- Toggle, checkbox, button, input, dropdown, color, slider, label, divider and keybind controls
 - Adjustable scale, radii, sizes, spacing, opacity, outline and theme colors
 - Status capsule: time, runtime, errors, player, ping, health, position, server info and custom text
+- Visual color picker, draggable dropdown windows and long-press shortcuts for action rows
 - WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets, common icons offline, glyph fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
 - Chinese / English UI, diagnostics and persistent settings

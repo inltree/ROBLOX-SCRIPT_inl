@@ -270,10 +270,8 @@ return function(MiniBlock)
                 deferred = control.CommitOnRelease == true,
             }
             dragging, activeInput = true, input
-            preview(position)
-            if dragging and gesture and not gesture.deferred then
-                publish(true)
-            end
+            -- Do not commit on touch-down: a vertical swipe over a slider belongs
+            -- to the surrounding scrolling frame. Wait for horizontal intent.
         end
         scope:Connect(track.InputBegan, beginDrag)
         scope:Connect(fill.InputBegan, beginDrag)
@@ -294,7 +292,29 @@ return function(MiniBlock)
                     cancelDrag()
                     return
                 end
-                preview(pointerPosition(input))
+                local position = pointerPosition(input)
+                if not gesture.axis then
+                    if not position then
+                        return
+                    end
+                    local dx = math.abs(position.X - gesture.start.X)
+                    local dy = math.abs(position.Y - gesture.start.Y)
+                    if dx + dy <= 6 then
+                        return
+                    end
+                    if dy >= dx then
+                        -- Vertical scroll wins; leave the value untouched.
+                        cancelDrag(true)
+                        return
+                    end
+                    gesture.axis = "x"
+                    preview(position)
+                    if dragging and gesture and not gesture.deferred then
+                        publish(true)
+                    end
+                    return
+                end
+                preview(position)
                 if dragging and gesture and not gesture.deferred then
                     publish(true)
                 end
@@ -319,13 +339,21 @@ return function(MiniBlock)
                 return
             end
             local deferred = gesture.deferred
-            preview(gesture.mouse and mousePosition(input, true) or pointerPosition(input))
+            local wasAxis = gesture.axis == "x"
+            local releasePosition = gesture.mouse and mousePosition(input, true)
+                or pointerPosition(input)
+            if not wasAxis then
+                -- A tap still seeks, while a cancelled vertical scroll does not.
+                preview(releasePosition)
+            else
+                preview(releasePosition)
+            end
             if not dragging then
                 return
             end
             dragging, activeInput, gesture = false, nil, nil
             -- Clear the gesture before invoking a callback that can rebuild or close UI.
-            if deferred or value ~= committedValue then
+            if deferred or value ~= committedValue or not wasAxis then
                 publish(true)
             end
         end)

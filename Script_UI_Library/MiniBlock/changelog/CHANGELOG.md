@@ -10,10 +10,16 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 - Menu registry IDs and custom display titles: `Menu(..., { Id = "...", Title = "..." })`, plus `GetMenu`, `DestroyMenu` and `ListMenus`.
 - Notification positions `center`, `top-center`, `bottom-center` and `custom` with `X` / `Y` offsets.
+- Detached draggable dropdown windows; the dropdown row toggles the window and selecting an option closes it.
+- Visual color picker with live preview, HEX input, RGB sliders and preset swatches.
+- `label`, `divider` and `keybind` option types.
+- Holds on toggle, checkbox, button, submenu, dropdown, color and keybind rows add shortcuts; dragging never pins.
 
 ### Changed
 
 - Breaking: the root `MiniBlock.lua` compatibility shim is removed; load `loader/MiniBlock.lua` directly.
+- Sliders lock to the horizontal axis: vertical scrolling no longer changes values.
+- Load report now includes entry, module base, cache directory and per-module sources in `LoadStats`.
 - Docs now default to English in `README.md`; Chinese docs use `README_ZH-CN.md`, `DEVELOPMENT_ZH-CN.md`, `TESTING_ZH-CN.md` and `CHANGELOG_ZH-CN.md`.
 - The language code is canonical lowercase `zh-cn`; legacy `zh` is normalized/migrated. Chinese UI labels were shortened toward four-character wording.
 

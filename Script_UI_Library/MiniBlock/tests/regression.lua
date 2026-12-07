@@ -34,8 +34,8 @@ local function signal()
 end
 local delayed = {}
 task = {
-    delay = function(_, fn)
-        local t = { fn = fn }
+    delay = function(seconds, fn)
+        local t = { fn = fn, seconds = tonumber(seconds) or 0 }
         delayed[#delayed + 1] = t
         return t
     end,
@@ -49,6 +49,9 @@ task = {
 local function flush()
     local pending = delayed
     delayed = {}
+    table.sort(pending, function(left, right)
+        return (left.seconds or 0) < (right.seconds or 0)
+    end)
     for _, t in ipairs(pending) do
         if not t.cancelled then
             t.fn()
@@ -369,7 +372,57 @@ assert(
 many:Destroy()
 assert(#MiniBlock._shortcutControls == 0, "destroying the menu left shortcuts behind")
 assert(m:Pin("A"))
-assert(not m:Pin("B"))
+assert(m:Pin("B"), "button pin was rejected")
+assert(m.controls.B.shortcut and m.controls.B.shortcutFace.simple, "button shortcut face missing")
+m:Unpin("B")
+assert(not m.controls.B.shortcut, "button shortcut did not unpin")
+
+do
+    -- Every action row can be pinned by a hold, but dragging must not pin it.
+    local pinMenu = MiniBlock:Menu("Pin types", {
+        { Name = "Pin button", Type = "button" },
+        { Name = "Pin check", Type = "checkbox" },
+        { Name = "Pin mode", Type = "dropdown", Options = { "One", "Two" } },
+        { Name = "Pin label", Type = "label" },
+        { Name = "Pin divider", Type = "divider" },
+    })
+    local pinButton = pinMenu.controls["Pin button"]
+    local pinCheck = pinMenu.controls["Pin check"]
+    local pinMode = pinMenu.controls["Pin mode"]
+    assert(pinMenu.controls["Pin label"].row.Text == "Pin label", "label component missing")
+    assert(
+        pinMenu.controls["Pin divider"].row:FindFirstChild("DividerLine"),
+        "divider component missing"
+    )
+    local dragPress = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(25, 25) }
+    pinButton.row.InputBegan:Fire(dragPress)
+    dragPress.Position = Vector2.new(80, 25)
+    input.InputChanged:Fire(dragPress)
+    flush()
+    input.InputEnded:Fire(dragPress)
+    assert(not pinButton.shortcut, "dragging a row pinned it")
+    press(pinButton.row, true)
+    assert(pinButton.shortcut and pinButton.shortcutFace.simple, "button hold did not pin")
+    pinMenu:Unpin("Pin button")
+    press(pinCheck.row, true)
+    assert(pinCheck.shortcut and pinCheck.shortcutFace.checkbox, "checkbox hold did not pin")
+    pinMenu:Unpin("Pin check")
+    assert(pinMode:SetOpen(true), "dropdown child window did not open")
+    local dropdownHeader = pinMode.picker:FindFirstChild("ChoicesHeader")
+    assert(
+        pinMode.picker.Parent == pinMenu.frame.Parent and dropdownHeader,
+        "dropdown did not create a detached draggable child window"
+    )
+    local pickerX = pinMode.picker.Position.X.Offset
+    local pickerDrag = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(30, 30) }
+    dropdownHeader.InputBegan:Fire(pickerDrag)
+    pickerDrag.Position = Vector2.new(60, 60)
+    input.InputChanged:Fire(pickerDrag)
+    input.InputEnded:Fire(pickerDrag)
+    assert(pinMode.picker.Position.X.Offset ~= pickerX, "dropdown child window is not draggable")
+    pinMode:SetOpen(false)
+    pinMenu:Destroy()
+end
 
 -- Parent collapse must hide its open submenu, and initial placement must not overlap.
 local nestedParent = MiniBlock:Menu("Nested parent test", {
@@ -1078,9 +1131,10 @@ assert(
     "checkbox mark missing"
 )
 assert(
-    not MiniBlock._statusRows.Checked and not gallery:Pin("Checked"),
-    "checkbox became a feature or pin"
+    not MiniBlock._statusRows.Checked and gallery:Pin("Checked"),
+    "checkbox feature status or shortcut is wrong"
 )
+gallery:Unpin("Checked")
 press(checkbox.row, false)
 assert(
     gallery:Get("Checked") == false and checkboxCalls == 1 and checkbox.face.knob.Size.X.Scale == 0,
@@ -1136,6 +1190,16 @@ palette:SetOpen(true)
 assert(
     not choices.open and palette.open and #palette.pickerItems == 2,
     "multiple pickers or invalid palette item"
+)
+local colorBody = palette.pickerContent:FindFirstChild("ColorPickerBody")
+assert(
+    colorBody
+        and colorBody:FindFirstChild("ColorPreview")
+        and colorBody:FindFirstChild("HexInput")
+        and colorBody:FindFirstChild("RTrack")
+        and colorBody:FindFirstChild("GTrack")
+        and colorBody:FindFirstChild("BTrack"),
+    "visual color picker UI missing"
 )
 press(palette.pickerItems[2].row, false)
 local selected = gallery:Get("Palette")
@@ -1329,18 +1393,33 @@ input.InputEnded:Fire(rootHiddenTouch)
 MiniBlock:SetVisible(true)
 assert(sliderCommits == 3, "hidden root committed pending gesture")
 local liveTrack = sliderRows:FindFirstChild("MiniBlockSlider_Live"):FindFirstChild("Track")
+local liveBefore = liveCalls
 local liveTouch = sliderTouch(liveTrack, 0.32)
 liveTrack.InputBegan:Fire(liveTouch)
+assert(liveCalls == liveBefore, "slider committed on touch-down")
+liveTouch.Position = sliderTouch(liveTrack, 0.62).Position
+input.InputChanged:Fire(liveTouch)
 assert(
-    liveCalls == 1 and deferredOption.Details[2].Default == 30,
+    liveCalls == liveBefore + 1 and deferredOption.Details[2].Default == 60,
     "live slider or step rounding changed"
 )
 liveTouch.Position = sliderTouch(liveTrack, 1).Position
 input.InputChanged:Fire(liveTouch)
 input.InputEnded:Fire(liveTouch)
 assert(
-    liveCalls == 2 and deferredOption.Details[2].Default == 100,
+    liveCalls == liveBefore + 2 and deferredOption.Details[2].Default == 100,
     "live release duplicated callback"
+)
+-- A vertical swipe belongs to the scrolling frame, not the slider.
+local vertical = sliderTouch(liveTrack, 0.4)
+local verticalCalls, verticalValue = liveCalls, deferredOption.Details[2].Default
+liveTrack.InputBegan:Fire(vertical)
+vertical.Position = Vector2.new(vertical.Position.X, vertical.Position.Y + 36)
+input.InputChanged:Fire(vertical)
+input.InputEnded:Fire(vertical)
+assert(
+    liveCalls == verticalCalls and deferredOption.Details[2].Default == verticalValue,
+    "vertical scroll changed a slider"
 )
 local destroyTouch = sliderTouch(scaleTrack, 0.9)
 scaleTrack.InputBegan:Fire(destroyTouch)
@@ -1929,6 +2008,9 @@ assert(
         and statsInstance.LoadStats.Modules == 8
         and statsInstance.LoadStats.Total == 8
         and statsInstance.LoadStats.Local == 8
+        and statsInstance.LoadStats.Entry == "local"
+        and statsInstance.LoadStats.ModuleSources
+        and statsInstance.LoadStats.ModuleSources.menu
         and statsInstance.LoadStats.ElapsedMs >= 0,
     "load statistics missing"
 )
@@ -1936,7 +2018,9 @@ assert(
     captured[1]
         and captured[1]:match("^%[MiniBlock%] 20261207%-12%.3%.1")
         and captured[1]:match("modules 8/8")
-        and captured[1]:match("source local"),
+        and captured[1]:match("entry local")
+        and captured[1]:match("base MiniBlock/modules/")
+        and captured[1]:match("cache MiniBlock/cache/"),
     "load report missing or malformed"
 )
 statsInstance:Destroy()

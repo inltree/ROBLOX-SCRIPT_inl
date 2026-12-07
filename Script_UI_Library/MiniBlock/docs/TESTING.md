@@ -104,6 +104,11 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Menu titles, control NameKeys, icons, status templates and Config appearance fields can be changed at runtime.
 - [ ] Two menus with different `Id`s and the same display title coexist; `GetMenu`/`ListMenus` find both and `DestroyMenu` removes only the target.
 - [ ] Notifications support center, top-center, bottom-center and custom X/Y; multiple centered notices do not overlap.
+- [ ] Dropdown opens a detached child window; the same row closes it, selecting an option commits and closes, and the header drags the window.
+- [ ] Toggle, checkbox, button, submenu, dropdown, color and keybind rows pin on hold; dragging a row/window does not pin.
+- [ ] A vertical swipe over a slider scrolls the menu without changing the slider; horizontal drag changes it once.
+- [ ] Color controls open a visual picker with preview, HEX, RGB and presets.
+- [ ] Label/divider render without interaction; keybind captures a keyboard key and calls back.
 
 ## Multiple scripts and UI parent
 

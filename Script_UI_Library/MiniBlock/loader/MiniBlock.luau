@@ -28,7 +28,7 @@ local function wallClock()
 end
 
 local startedAt = wallClock()
-local loadStats = { modules = 0, localCount = 0, webCount = 0, cacheCount = 0 }
+local loadStats = { modules = 0, localCount = 0, webCount = 0, cacheCount = 0, sources = {} }
 
 local MiniBlock
 local function logError(code, context, detail)
@@ -237,6 +237,7 @@ local function loadModule(moduleName)
             chunk, loadError = compileSource(cachedSource, cachePath)
             if chunk then
                 source = cachedSource
+                sourcePath = cachePath
             end
         else
             loadError = tostring(loadError) .. "; cache unavailable: " .. cachePath
@@ -246,6 +247,9 @@ local function loadModule(moduleName)
     if not chunk then
         return false, hadSource and "MiniBlock-E1003" or "MiniBlock-E1002", tostring(loadError)
     end
+
+    local sourceKind = usedCache and "cache" or (isWeb(baseDirectory) and "web" or "local")
+    loadStats.sources[moduleName] = { path = sourcePath, kind = sourceKind }
 
     local capture = MiniBlock.Capture
             and function(callback, ...)
@@ -350,25 +354,36 @@ if loadStats.webCount > 0 and loadStats.localCount == 0 and loadStats.cacheCount
 elseif loadStats.cacheCount > 0 or (loadStats.webCount > 0 and loadStats.localCount > 0) then
     sourceLabel = "mixed"
 end
+local baseDisplay = tostring(baseDirectory):gsub(
+    "^https://raw.githubusercontent%.com/inltree/ROBLOX%-SCRIPT_inl/main/",
+    ""
+)
+local entryDisplay = isWeb(baseDirectory) and "web" or "local"
 MiniBlock.LoadStats = {
     Version = VERSION,
+    Entry = entryDisplay,
     Source = sourceLabel,
+    Base = baseDirectory,
+    CacheDir = CACHE_DIR,
     Modules = loadStats.modules,
     Total = #MODULE_ORDER,
     Local = loadStats.localCount,
     Web = loadStats.webCount,
     Cache = loadStats.cacheCount,
+    ModuleSources = loadStats.sources,
     ElapsedMs = elapsed,
 }
 local report = string.format(
-    "[MiniBlock] %s | source %s | modules %d/%d | local %d | web %d | cache %d | %d ms",
+    "[MiniBlock] %s | entry %s | modules %d/%d | local %d | web %d | cache %d | base %s | cache %s | %d ms",
     VERSION,
-    sourceLabel,
+    entryDisplay,
     loadStats.modules,
     #MODULE_ORDER,
     loadStats.localCount,
     loadStats.webCount,
     loadStats.cacheCount,
+    baseDisplay,
+    CACHE_DIR,
     elapsed
 )
 if type(print) == "function" then

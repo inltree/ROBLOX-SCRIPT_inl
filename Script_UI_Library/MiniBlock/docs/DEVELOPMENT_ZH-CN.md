@@ -76,6 +76,22 @@ MiniBlock/
 
 `loader/MiniBlock.lua` 是唯一入口，旧根入口 `MiniBlock.lua` 已移除。执行器需要 `loadstring`；本地模式需要 `readfile`，网页模式需要 `game:HttpGet`。`writefile` 与 `makefolder` 只影响设置和缓存，缺失时界面仍可使用。
 
+## 加载报告
+
+加载成功后控制台只打印一行：
+
+```text
+[MiniBlock] 20261207-12.3.1 | entry local | modules 8/8 | local 8 | web 0 | cache 0 | base MiniBlock/modules/ | cache MiniBlock/cache/20261207-12.3.1/ | 32 ms
+```
+
+依次是版本、入口（local/web）、已加载/总模块、本地/网页/缓存数量、模块基址、缓存目录和耗时。`MiniBlock.LoadStats` 还提供 `Entry`、`Base`、`CacheDir` 和逐模块来源：
+
+```lua
+print(MiniBlock.LoadStats.Entry, MiniBlock.LoadStats.Base)
+print(MiniBlock.LoadStats.ModuleSources.menu.path)
+print(MiniBlock.LoadStats.ModuleSources.menu.kind) -- local / web / cache
+```
+
 ## 菜单
 
 ```lua
@@ -141,16 +157,21 @@ MiniBlock:DestroyMenu("player-panel")
 | Type | 交互与参数 |
 |---|---|
 | toggle | 胶囊轨道与圆形滑钮；支持长按收藏、Details、Icon |
-| checkbox | 方形复选框，Tora 风格图片勾选从左侧裁开；Default 为布尔值；不进入功能状态或快捷收藏 |
-| button | 执行 Callback；只有 Details 时点击主按钮也能打开详情 |
-| submenu | 点击创建可拖动、折叠和滚动的独立子菜单；标题按 NameKey 本地化 |
-| dropdown | 点击展开列表，选择具体选项才提交 |
+| checkbox | 方形复选框，Tora 风格图片勾选从左侧裁开；Default 为布尔值；支持收藏，但不进入功能状态 |
+| button | 执行 Callback；只有 Details 时点击主按钮也能打开详情；支持收藏 |
+| submenu | 点击创建可拖动、折叠和滚动的独立子菜单；标题按 NameKey 本地化；支持收藏 |
+| dropdown | 打开独立可拖动的选择子窗口；再次点同一行或选中选项后关闭 |
 | input | 可编辑文本，回车提交；`Placeholder`/`PlaceholderKey` |
-| color | 展开带色块的颜色列表，Options 可给 Color3 或六位十六进制 |
+| color | 打开可拖动的可视化取色窗口：实时预览、HEX 输入、RGB 滑条和预设色块 |
+| keybind | 点击后监听键盘按键，保存键名并触发 Callback |
+| label | 只读文本行；`Wrap = true` 可换行 |
+| divider | 只读分隔线 |
 
 控件公共字段：`Name`（稳定标识）、`NameKey`（翻译键）、`Type`、`Default`、`Status`、`Icon`、`GetValue`、`Callback`、`Details`。`Status = false` 表示不进入功能状态面板，适合界面设置。
 
 `GetValue` 在初始化、语言切换和外观刷新时读取外部值，不触发 Callback。程序 `Set` 与用户操作会触发 Callback；toggle/checkbox 初始值不触发。
+
+所有操作行（toggle、checkbox、button、submenu、dropdown、color、keybind）都可长按收藏。拖动窗口或行不会创建快捷方式；只有指针保持在 8px 死区内长按才生效。快捷按钮使用紧凑动作面，不显示开关。
 
 ### Details 滑块
 
@@ -177,7 +198,7 @@ Details = {
 }
 ```
 
-支持 `Min`、`Max`、`Default`、`Step`、`Format`、`Callback`、`GetValue`、`CommitOnRelease`。`Step > 0` 从 Min 起按步进量化并保留两端点；`CommitOnRelease = true` 时拖动只预览，匹配的鼠标/触摸释放后提交一次。取消手势、隐藏、切换主题或销毁详情都不会提交待定值。
+支持 `Min`、`Max`、`Default`、`Step`、`Format`、`Callback`、`GetValue`、`CommitOnRelease`。`Step > 0` 从 Min 起按步进量化并保留两端点；`CommitOnRelease = true` 时拖动只预览，匹配的鼠标/触摸释放后提交一次。滑块带横向轴锁定：按下不立即改值，横向位移占优才进入拖动；纵向滑动让给外层滚动条，不会误触其他滑块。取消手势、隐藏、切换主题或销毁详情都不会提交待定值。
 
 ## 图标
 

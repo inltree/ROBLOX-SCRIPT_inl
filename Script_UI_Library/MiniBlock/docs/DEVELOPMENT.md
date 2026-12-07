@@ -81,16 +81,15 @@ The loader is the only entry point; the old root `MiniBlock.lua` shim has been r
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261207-12.3.1 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261207-12.3.1 | entry local | modules 8/8 | local 8 | web 0 | cache 0 | base MiniBlock/modules/ | cache MiniBlock/cache/20261207-12.3.1/ | 32 ms
 ```
 
-The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
+The fields are version, entry (local/web), loaded/total modules, local modules, web modules, cached modules, the resolved module base, the cache directory and elapsed time. `MiniBlock.LoadStats` also exposes `Entry`, `Base`, `CacheDir` and `ModuleSources[name] = { path, kind }` for per-module details:
 
 ```lua
-print(MiniBlock.LoadStats.Version)
-print(MiniBlock.LoadStats.Source)   -- local / web / mixed
-print(MiniBlock.LoadStats.Modules, MiniBlock.LoadStats.Total)
-print(MiniBlock.LoadStats.ElapsedMs)
+print(MiniBlock.LoadStats.Entry, MiniBlock.LoadStats.Base)
+print(MiniBlock.LoadStats.ModuleSources.menu.path)
+print(MiniBlock.LoadStats.ModuleSources.menu.kind) -- local / web / cache
 ```
 
 A failed load prints no success report; the error report is written to the console and copied to the clipboard. Runtime errors also auto-copy by default and can be disabled in settings.
@@ -158,16 +157,21 @@ MiniBlock:DestroyMenu("player-panel")
 | Type | Behavior |
 |---|---|
 | toggle | Capsule track and round thumb; supports pin, Details and Icon |
-| checkbox | Square checkbox with a Tora-style image tick clipped open from the left; boolean Default; not part of feature status or pins |
-| button | Runs Callback; with Details only, clicking the row also opens details |
-| submenu | Lazily creates a draggable, collapsible, scrollable child menu |
-| dropdown | Expands a list; clicking a specific option commits |
+| checkbox | Square checkbox with a Tora-style image tick clipped open from the left; boolean Default; supports pin, but never enters feature status |
+| button | Runs Callback; with Details only, clicking the row also opens details; supports pin |
+| submenu | Creates a draggable, collapsible, scrollable child menu; supports pin |
+| dropdown | Opens a detached, draggable choices window; clicking the same row or an option closes it |
 | input | Text field, Enter submits; `Placeholder` / `PlaceholderKey` |
-| color | Expands swatches; Options accept Color3 or six-digit hex |
+| color | Opens a draggable visual picker with live preview, HEX input, RGB sliders and preset swatches |
+| keybind | Click to listen for a keyboard key; stores the key name and fires Callback |
+| label | Non-interactive text row; `Wrap = true` enables wrapping |
+| divider | Non-interactive separator line |
 
 Shared fields: `Name`, `NameKey`, `Type`, `Default`, `Status`, `Icon`, `GetValue`, `Callback`, `Details`. `Status = false` keeps a toggle out of the feature status panel.
 
 `GetValue` is read during init, language changes and appearance refreshes without firing Callback. Programmatic `Set` and user actions fire Callback; initial toggle/checkbox values do not.
+
+All action rows (toggle, checkbox, button, submenu, dropdown, color and keybind) can be pinned with a hold. Dragging the window or row does not create a shortcut; a hold is only accepted when the pointer stays within the 8 px dead zone. Shortcut buttons use a compact action face instead of a switch.
 
 ### Details sliders
 

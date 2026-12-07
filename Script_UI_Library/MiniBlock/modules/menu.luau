@@ -1140,7 +1140,7 @@ return function(MiniBlock)
         return self:SetVisible(not (self._gui and self._gui.Enabled == true))
     end
 
-    local function toggleFace(button, scope, subtitle, checkbox, iconSpec)
+    local function toggleFace(button, scope, subtitle, checkbox, iconSpec, simple)
         button.TextTransparency = 1
         local label = Utilities.create("TextLabel", {
             Name = "Caption",
@@ -1168,18 +1168,20 @@ return function(MiniBlock)
         if icon then
             icon.Position = UDim2.new(0, 8, 0.5, 0)
         end
-        local track = Utilities.create("Frame", {
-            Name = checkbox and "Checkbox" or "SwitchTrack",
-            BorderSizePixel = 0,
-            Parent = button,
-        })
-        -- Shape geometry is independent of the theme's configurable control corners.
-        local trackCorner = Utilities.round(track, checkbox and 3 or 24)
-        if not checkbox then
-            trackCorner.CornerRadius = UDim.new(1, 0)
+        local track, knob
+        if not simple then
+            track = Utilities.create("Frame", {
+                Name = checkbox and "Checkbox" or "SwitchTrack",
+                BorderSizePixel = 0,
+                Parent = button,
+            })
+            -- Shape geometry is independent of the theme's configurable control corners.
+            local trackCorner = Utilities.round(track, checkbox and 3 or 24)
+            if not checkbox then
+                trackCorner.CornerRadius = UDim.new(1, 0)
+            end
         end
-        local knob
-        if checkbox then
+        if not simple and checkbox then
             -- Tora-style check: a clipped image that grows in from the left.
             knob = Utilities.create("Frame", {
                 Name = "Checkmark",
@@ -1198,7 +1200,7 @@ return function(MiniBlock)
                 Parent = knob,
             })
             Utilities.outline(track)
-        else
+        elseif not simple then
             knob = Utilities.create(
                 "Frame",
                 { Name = "SwitchThumb", BorderSizePixel = 0, Parent = track }
@@ -1231,6 +1233,7 @@ return function(MiniBlock)
             checkbox = checkbox == true,
             icon = icon,
             iconOffset = iconOffset,
+            simple = simple == true,
             scope = scope,
         }
     end
@@ -1245,6 +1248,35 @@ return function(MiniBlock)
         local row = face and face.row or control.row
         row.BackgroundColor3 = theme.bgSoft
         row.TextColor3 = theme.text
+        if face and face.simple then
+            row.Text = title
+            face.badge.Visible = false
+            local iconOffset = face.iconOffset or 0
+            face.label.Text = title
+            face.label.TextColor3 = theme.text
+            face.label.TextSize = MiniBlock.Config.TextSize
+            face.label.Font = theme.fontSoft
+            face.label.Position = UDim2.fromOffset(8 + iconOffset, 0)
+            face.label.Size = UDim2.new(
+                1,
+                -(8 + iconOffset),
+                face.source and 0 or 1,
+                face.source and math.floor(row.Size.Y.Offset * 0.58) or 0
+            )
+            if face.source then
+                face.source.Text = control.menu.config.TitleKey
+                        and MiniBlock:T(control.menu.config.TitleKey)
+                    or control.menu.title
+                face.source.TextColor3 = theme.subtext
+                face.source.TextSize = math.max(10, MiniBlock.Config.TextSize - 2)
+                face.source.Position =
+                    UDim2.fromOffset(8 + iconOffset, math.floor(row.Size.Y.Offset * 0.58))
+                face.source.Font = theme.fontSoft
+                face.source.Size =
+                    UDim2.new(1, -(8 + iconOffset), 0, math.floor(row.Size.Y.Offset * 0.38))
+            end
+            return
+        end
         row.Text = title .. " · " .. MiniBlock:T(active and "on" or "off")
         if not face then
             return
@@ -1615,8 +1647,70 @@ return function(MiniBlock)
         end
     end
 
+    local PINNABLE = {
+        toggle = true,
+        checkbox = true,
+        button = true,
+        dropdown = true,
+        color = true,
+        submenu = true,
+        keybind = true,
+    }
+
+    local function activateSubmenu(control)
+        local menu, name = control.menu, control.name
+        local child = menu.children[name]
+        if child and not child.destroyed then
+            -- The parent row is a show/hide switch for the child window,
+            -- not just an expand/collapse control for its header.
+            if child.frame.Visible == false then
+                child:Show(true)
+            else
+                child:Show(false)
+            end
+        else
+            child = MiniBlock:Menu(
+                name,
+                type(control.option.Options) == "table" and control.option.Options or {},
+                {
+                    anchor = control.row,
+                    parentMenu = menu,
+                    TitleKey = control.option.NameKey,
+                    Icon = control.option.Icon,
+                }
+            )
+            if child then
+                menu.children[name] = child
+                child:Toggle()
+            end
+        end
+    end
+
+    local function shortcutClick(control)
+        local kind = control.option.Type
+        if kind == "toggle" or kind == "checkbox" then
+            updateToggle(control, not control.value, true)
+        elseif kind == "button" then
+            if control.option.Details and type(control.option.Callback) ~= "function" then
+                if MiniBlock._OpenDetail then
+                    MiniBlock._OpenDetail(control.option, control.detailButton)
+                end
+            else
+                task.spawn(function()
+                    Utilities.call("shortcut.button." .. control.name, control.option.Callback)
+                end)
+            end
+        elseif kind == "dropdown" or kind == "color" then
+            control:SetOpen(not control.open)
+        elseif kind == "submenu" then
+            activateSubmenu(control)
+        elseif kind == "keybind" then
+            control:Listen()
+        end
+    end
+
     local function pinControl(menu, control)
-        if control.option.Type ~= "toggle" or menu.destroyed then
+        if not PINNABLE[control.option.Type] or menu.destroyed then
             return false
         end
         if control.shortcut and control.shortcut.Parent then
@@ -1638,10 +1732,18 @@ return function(MiniBlock)
         Utilities.surface(button, "control")
         Utilities.feedback(button, scope)
         control.shortcut, control.shortcutScope = button, scope
-        control.shortcutFace = toggleFace(button, scope, true, false, control.option.Icon)
+        control.shortcutFace = toggleFace(
+            button,
+            scope,
+            true,
+            control.option.Type == "checkbox",
+            control.option.Icon,
+            not (control.option.Type == "toggle" or control.option.Type == "checkbox")
+        )
+        control.shortcutSimple = control.shortcutFace.simple
         MiniBlock._shortcutControls[#MiniBlock._shortcutControls + 1] = control
         Utilities.press(button, scope, function()
-            updateToggle(control, not control.value, true)
+            shortcutClick(control)
         end, function()
             unpinControl(control)
         end)
@@ -1714,7 +1816,17 @@ return function(MiniBlock)
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = parent,
         }
-        if optionType == "input" then
+        if optionType == "label" then
+            rowProperties.Text = Utilities.IconPrefix(
+                option.Icon,
+                option.NameKey and MiniBlock:T(option.NameKey) or name
+            )
+            rowProperties.TextWrapped = option.Wrap == true
+            rowProperties.BackgroundTransparency = 1
+        elseif optionType == "divider" then
+            rowProperties.Text = ""
+            rowProperties.BackgroundTransparency = 1
+        elseif optionType == "input" then
             rowProperties.ClearTextOnFocus = false
             rowProperties.PlaceholderText =
                 tostring(option.Placeholder or MiniBlock:T("input_hint"))
@@ -1727,10 +1839,21 @@ return function(MiniBlock)
             "UIPadding",
             { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6), Parent = row }
         )
-        Utilities.theme(row, "bgSoft")
-        Utilities.theme(row, "text")
-        Utilities.surface(row, "control")
-        if optionType ~= "input" then
+        if optionType == "divider" then
+            Utilities.create("Frame", {
+                Name = "DividerLine",
+                Size = UDim2.new(1, 0, 0, 1),
+                Position = UDim2.new(0, 0, 0.5, 0),
+                BackgroundColor3 = MiniBlock.Theme.stroke,
+                BorderSizePixel = 0,
+                Parent = row,
+            })
+        else
+            Utilities.theme(row, "bgSoft")
+            Utilities.theme(row, "text")
+            Utilities.surface(row, "control")
+        end
+        if optionType ~= "input" and optionType ~= "label" and optionType ~= "divider" then
             Utilities.feedback(row, scope)
         end
         if optionType ~= "input" and optionType ~= "toggle" and optionType ~= "checkbox" then
@@ -1808,8 +1931,20 @@ return function(MiniBlock)
                 if control.swatch then
                     control.swatch.BackgroundColor3 = control.value
                 end
+                if control.colorSync then
+                    control.colorSync()
+                end
             elseif optionType == "input" then
                 row.Text = tostring(control.value == nil and "" or control.value)
+            elseif optionType == "label" then
+                row.Text = title
+            elseif optionType == "divider" then
+                row.Text = ""
+            elseif optionType == "keybind" then
+                row.Text = title
+                    .. " · "
+                    .. tostring(control.value or "—")
+                    .. (control.listening and " …" or "")
             end
         end
         local function applyValue(value, fireCallback)
@@ -1849,6 +1984,30 @@ return function(MiniBlock)
         function control:Set(value)
             return applyValue(value, true)
         end
+        function control:Listen()
+            if menu.destroyed or self.destroyed or self.listening then
+                return false
+            end
+            self.listening = true
+            paintValue()
+            local connection
+            connection = scope:Connect(UserInputService.InputBegan, function(input)
+                if input.UserInputType ~= Enum.UserInputType.Keyboard then
+                    return
+                end
+                local key = tostring(input.KeyCode or ""):gsub("Enum%.KeyCode%.", "")
+                if key == "" then
+                    return
+                end
+                self.listening = false
+                if connection and connection.Disconnect then
+                    pcall(connection.Disconnect, connection)
+                end
+                self:Set(key)
+            end)
+            return true
+        end
+
         function control:Refresh()
             if menu.destroyed or self.destroyed or self.editing then
                 return false
@@ -1952,106 +2111,363 @@ return function(MiniBlock)
                 end
                 self.open = value
                 if not value then
+                    local picker = self.picker
+                    self.picker = nil
+                    self.pickerItems = nil
+                    self.colorSync = nil
                     if self.pickerScope then
                         self.pickerScope:Destroy()
                         self.pickerScope = nil
                     end
-                    if self.picker then
-                        self.picker:Destroy()
-                        self.picker = nil
+                    if picker and picker.Parent then
+                        picker:Destroy()
                     end
-                    self.pickerItems = nil
                     if menu.openControl == self then
                         menu.openControl = nil
                     end
-                else
-                    menu.openControl = self
-                    self.pickerScope = Utilities.Scope()
-                    self.picker = Utilities.create("ScrollingFrame", {
-                        Name = "Choices_" .. index,
-                        BackgroundColor3 = MiniBlock.Theme.panel,
-                        BorderSizePixel = 0,
-                        ScrollBarThickness = 3,
-                        CanvasSize = UDim2.new(),
-                        ScrollingDirection = Enum.ScrollingDirection.Y,
-                        ClipsDescendants = true,
-                        Parent = parent,
+                    if self.paintValue then
+                        self.paintValue()
+                    end
+                    return false
+                end
+
+                menu.openControl = self
+                self.pickerScope = Utilities.Scope()
+                local choices = self.choices
+                if optionType == "color" and #choices == 0 then
+                    choices = {
+                        MiniBlock.Theme.accent,
+                        MiniBlock.Theme.accentWarm,
+                        MiniBlock.Theme.danger,
+                        MiniBlock.Theme.text,
+                    }
+                end
+                local itemHeight =
+                    math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
+                local rowHeight = math.max(1, row.AbsoluteSize.Y)
+                local anchor = Utilities.toCanvas(row.AbsolutePosition)
+                local width = math.clamp(row.AbsoluteSize.X, 160, 280)
+                local visibleRows = math.min(#choices, 6)
+                local contentHeight = math.max(itemHeight + 8, visibleRows * (itemHeight + 2) + 8)
+                local panel = Utilities.create("Frame", {
+                    Name = "ChoicesWindow_" .. index,
+                    Size = UDim2.fromOffset(width, 26 + contentHeight),
+                    Position = UDim2.fromOffset(anchor.X, anchor.Y + rowHeight + 6),
+                    BackgroundColor3 = MiniBlock.Theme.bg,
+                    BackgroundTransparency = MiniBlock.Theme.panelTransparency,
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 80,
+                    Parent = menu.frame.Parent,
+                })
+                Utilities.surface(panel, "window")
+                local header = Utilities.create("TextButton", {
+                    Name = "ChoicesHeader",
+                    Size = UDim2.new(1, 0, 0, 26),
+                    BackgroundColor3 = MiniBlock.Theme.panel,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Font = MiniBlock.Theme.font,
+                    TextSize = MiniBlock.Config.TextSize,
+                    TextColor3 = MiniBlock.Theme.text,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    Text = Utilities.IconPrefix(
+                        option.Icon,
+                        option.NameKey and MiniBlock:T(option.NameKey) or name
+                    ),
+                    Parent = panel,
+                })
+                Utilities.create("UIPadding", {
+                    PaddingLeft = UDim.new(0, 8),
+                    PaddingRight = UDim.new(0, 8),
+                    Parent = header,
+                })
+                local content = Utilities.create("ScrollingFrame", {
+                    Name = "ChoicesContent",
+                    Size = UDim2.new(1, -8, 0, contentHeight),
+                    Position = UDim2.fromOffset(4, 30),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ScrollBarThickness = 3,
+                    CanvasSize = UDim2.new(),
+                    ScrollingDirection = Enum.ScrollingDirection.Y,
+                    ClipsDescendants = true,
+                    Parent = panel,
+                })
+                Utilities.draggable(panel, header, self.pickerScope)
+                self.picker = panel
+                self.pickerItems = {}
+                self.pickerContent = content
+                self.pickerHeader = header
+                self.pickerListTop = 0
+                if optionType == "color" then
+                    self.pickerListTop = 116
+                    local body = Utilities.create("Frame", {
+                        Name = "ColorPickerBody",
+                        Size = UDim2.new(1, -8, 0, 108),
+                        Position = UDim2.fromOffset(4, 4),
+                        BackgroundTransparency = 1,
+                        Parent = content,
                     })
-                    local picker = self.picker
-                    self.pickerScope:Connect(picker.Destroying, function()
-                        if self.picker == picker then
-                            self.picker = nil
-                            self:SetOpen(false)
+                    local preview = Utilities.create("Frame", {
+                        Name = "ColorPreview",
+                        Size = UDim2.fromOffset(42, 42),
+                        Position = UDim2.fromOffset(4, 4),
+                        BackgroundColor3 = self.value,
+                        BorderSizePixel = 0,
+                        Parent = body,
+                    })
+                    Utilities.round(preview, 4)
+                    Utilities.outline(preview)
+                    local hex = Utilities.create("TextBox", {
+                        Name = "HexInput",
+                        Size = UDim2.fromOffset(102, 24),
+                        Position = UDim2.fromOffset(56, 4),
+                        BackgroundColor3 = MiniBlock.Theme.bgSoft,
+                        BorderSizePixel = 0,
+                        Font = MiniBlock.Theme.fontSoft,
+                        TextSize = MiniBlock.Config.TextSize,
+                        TextColor3 = MiniBlock.Theme.text,
+                        Text = colorCaption(self.value),
+                        PlaceholderText = "#RRGGBB",
+                        ClearTextOnFocus = false,
+                        Parent = body,
+                    })
+                    Utilities.round(hex, "control")
+                    Utilities.surface(hex, "control")
+                    local channels = {}
+                    local function paintColor()
+                        local color = self.value
+                        preview.BackgroundColor3 = color
+                        hex.Text = colorCaption(color)
+                        for _, item in ipairs(channels) do
+                            local component = color[item.channel]
+                            item.fill.Size = UDim2.new(component, 0, 1, 0)
+                            item.marker.Position = UDim2.new(component, 0, 0.5, 0)
+                            item.value.Text = tostring(math.floor(component * 255 + 0.5))
+                        end
+                    end
+                    self.colorSync = paintColor
+                    local function setComponent(channel, component)
+                        local color = self.value
+                        local values = { R = color.R, G = color.G, B = color.B }
+                        values[channel] = math.clamp(component, 0, 1)
+                        local nextColor = Color3.fromRGB(
+                            math.floor(values.R * 255 + 0.5),
+                            math.floor(values.G * 255 + 0.5),
+                            math.floor(values.B * 255 + 0.5)
+                        )
+                        self:Set(nextColor)
+                    end
+                    for index, channel in ipairs({ "R", "G", "B" }) do
+                        local y = 40 + (index - 1) * 22
+                        local label = Utilities.create("TextLabel", {
+                            Name = channel .. "Label",
+                            Size = UDim2.fromOffset(14, 14),
+                            Position = UDim2.fromOffset(4, y),
+                            BackgroundTransparency = 1,
+                            Font = MiniBlock.Theme.fontSoft,
+                            TextSize = 10,
+                            TextColor3 = MiniBlock.Theme.subtext,
+                            Text = channel,
+                            Parent = body,
+                        })
+                        local track = Utilities.create("Frame", {
+                            Name = channel .. "Track",
+                            Size = UDim2.new(1, -70, 0, 12),
+                            Position = UDim2.fromOffset(20, y + 2),
+                            BackgroundColor3 = MiniBlock.Theme.bgSoft,
+                            BorderSizePixel = 0,
+                            Active = true,
+                            Parent = body,
+                        })
+                        Utilities.round(track, "control")
+                        local fill = Utilities.create("Frame", {
+                            Name = "Fill",
+                            Size = UDim2.new(0, 0, 1, 0),
+                            BackgroundColor3 = MiniBlock.Theme.accent,
+                            BorderSizePixel = 0,
+                            Active = true,
+                            Parent = track,
+                        })
+                        Utilities.round(fill, "control")
+                        local marker = Utilities.create("Frame", {
+                            Name = "Marker",
+                            Size = UDim2.fromOffset(14, 14),
+                            AnchorPoint = Vector2.new(0.5, 0.5),
+                            Position = UDim2.new(0, 0, 0.5, 0),
+                            BackgroundColor3 = MiniBlock.Theme.text,
+                            BorderSizePixel = 0,
+                            Parent = track,
+                        })
+                        Utilities.round(marker, 99)
+                        Utilities.outline(marker)
+                        local valueLabel = Utilities.create("TextLabel", {
+                            Name = "Value",
+                            Size = UDim2.fromOffset(28, 14),
+                            Position = UDim2.new(1, -30, 0, y),
+                            BackgroundTransparency = 1,
+                            Font = MiniBlock.Theme.fontSoft,
+                            TextSize = 10,
+                            TextColor3 = MiniBlock.Theme.subtext,
+                            TextXAlignment = Enum.TextXAlignment.Right,
+                            Parent = body,
+                        })
+                        channels[#channels + 1] = {
+                            channel = channel,
+                            fill = fill,
+                            marker = marker,
+                            value = valueLabel,
+                        }
+                        local activeInput, startX
+                        local function apply(input)
+                            if not track.Parent then
+                                return
+                            end
+                            local x = input.Position.X - track.AbsolutePosition.X
+                            setComponent(channel, x / math.max(1, track.AbsoluteSize.X))
+                        end
+                        self.pickerScope:Connect(track.InputBegan, function(input)
+                            local kind = input.UserInputType
+                            if
+                                kind ~= Enum.UserInputType.MouseButton1
+                                and kind ~= Enum.UserInputType.Touch
+                            then
+                                return
+                            end
+                            activeInput = input
+                            apply(input)
+                        end)
+                        self.pickerScope:Connect(UserInputService.InputChanged, function(input)
+                            if not activeInput then
+                                return
+                            end
+                            if
+                                input ~= activeInput
+                                and not (
+                                    activeInput.UserInputType == Enum.UserInputType.MouseButton1
+                                    and input.UserInputType == Enum.UserInputType.MouseMovement
+                                )
+                            then
+                                return
+                            end
+                            apply(input)
+                        end)
+                        self.pickerScope:Connect(UserInputService.InputEnded, function(input)
+                            if not activeInput then
+                                return
+                            end
+                            if
+                                input == activeInput
+                                or (
+                                    activeInput.UserInputType == Enum.UserInputType.MouseButton1
+                                    and input.UserInputType == Enum.UserInputType.MouseButton1
+                                )
+                            then
+                                activeInput = nil
+                            end
+                        end)
+                    end
+                    self.pickerScope:Connect(hex.FocusLost, function(enter)
+                        if not enter then
+                            return
+                        end
+                        local parsed = colorValue(hex.Text)
+                        if parsed then
+                            self:Set(parsed)
+                        else
+                            hex.Text = colorCaption(self.value)
                         end
                     end)
-                    Utilities.surface(self.picker, "control")
-                    self.pickerItems = {}
-                    local choices = self.choices
-                    if optionType == "color" and #choices == 0 then
-                        choices = {
-                            MiniBlock.Theme.accent,
-                            MiniBlock.Theme.accentWarm,
-                            MiniBlock.Theme.danger,
-                            MiniBlock.Theme.text,
-                        }
+                    paintColor()
+                end
+                for _, candidate in ipairs(choices) do
+                    local chosen = candidate
+                    if optionType == "color" then
+                        chosen = colorValue(candidate)
                     end
-                    for _, candidate in ipairs(choices) do
-                        local chosen = candidate
+                    if optionType ~= "color" or chosen then
+                        local entry = Utilities.create("TextButton", {
+                            Name = "Choice_" .. (#self.pickerItems + 1),
+                            AutoButtonColor = false,
+                            BorderSizePixel = 0,
+                            TextXAlignment = Enum.TextXAlignment.Left,
+                            TextTruncate = Enum.TextTruncate.AtEnd,
+                            Parent = content,
+                        })
+                        Utilities.create("UIPadding", {
+                            PaddingLeft = UDim.new(0, 8),
+                            PaddingRight = UDim.new(0, optionType == "color" and 30 or 6),
+                            Parent = entry,
+                        })
+                        local item = { row = entry, value = chosen }
                         if optionType == "color" then
-                            chosen = colorValue(candidate)
-                        end
-                        if optionType ~= "color" or chosen then
-                            local entry = Utilities.create("TextButton", {
-                                Name = "Choice_" .. (#self.pickerItems + 1),
-                                AutoButtonColor = false,
+                            item.swatch = Utilities.create("Frame", {
+                                Name = "Swatch",
                                 BorderSizePixel = 0,
-                                TextXAlignment = Enum.TextXAlignment.Left,
-                                TextTruncate = Enum.TextTruncate.AtEnd,
-                                Parent = self.picker,
-                            })
-                            Utilities.create("UIPadding", {
-                                PaddingLeft = UDim.new(0, 8),
-                                PaddingRight = UDim.new(0, optionType == "color" and 30 or 6),
+                                BackgroundColor3 = chosen,
+                                Size = UDim2.fromOffset(16, 16),
+                                AnchorPoint = Vector2.new(1, 0.5),
+                                Position = UDim2.new(1, -8, 0.5, 0),
                                 Parent = entry,
                             })
-                            local item = { row = entry, value = chosen }
-                            if optionType == "color" then
-                                item.swatch = Utilities.create("Frame", {
-                                    Name = "Swatch",
-                                    BorderSizePixel = 0,
-                                    BackgroundColor3 = chosen,
-                                    Size = UDim2.fromOffset(16, 16),
-                                    AnchorPoint = Vector2.new(1, 0.5),
-                                    Position = UDim2.new(1, -8, 0.5, 0),
-                                    Parent = entry,
-                                })
-                                Utilities.round(item.swatch, 3)
-                            end
-                            self.pickerItems[#self.pickerItems + 1] = item
-                            Utilities.round(entry, "control")
-                            Utilities.feedback(entry, self.pickerScope)
-                            Utilities.marquee(entry, self.pickerScope)
-                            Utilities.press(entry, self.pickerScope, function()
-                                -- Close before callbacks, which may destroy or rebuild this menu.
-                                self:SetOpen(false)
-                                self:Set(chosen)
-                            end)
+                            Utilities.round(item.swatch, 3)
                         end
+                        self.pickerItems[#self.pickerItems + 1] = item
+                        Utilities.round(entry, "control")
+                        Utilities.feedback(entry, self.pickerScope)
+                        Utilities.marquee(entry, self.pickerScope)
+                        Utilities.press(entry, self.pickerScope, function()
+                            self:SetOpen(false)
+                            self:Set(chosen)
+                        end)
                     end
                 end
-                paintValue()
-                layoutMenu(menu)
-                return value
+                self.pickerScope:Connect(
+                    menu.frame.VisibleChanged or menu.frame:GetPropertyChangedSignal("Visible"),
+                    function()
+                        if not menu.frame.Visible then
+                            self:SetOpen(false)
+                        end
+                    end
+                )
+                self.pickerScope:Connect(panel.Destroying, function()
+                    if self.picker == panel then
+                        local pickerScope = self.pickerScope
+                        self.picker = nil
+                        self.pickerItems = nil
+                        self.pickerScope = nil
+                        self.open = false
+                        if pickerScope then
+                            pcall(pickerScope.Destroy, pickerScope)
+                        end
+                        if menu.openControl == self then
+                            menu.openControl = nil
+                        end
+                        if self.paintValue then
+                            self.paintValue()
+                        end
+                    end
+                end)
+                self.paintChoices()
+                Utilities.clampToViewport(panel)
+                if self.paintValue then
+                    self.paintValue()
+                end
+                return true
             end
             function control.paintChoices()
                 if not control.picker then
                     return
                 end
-                local theme, height =
-                    MiniBlock.Theme,
-                    math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
-                control.picker.BackgroundColor3, control.picker.ScrollBarImageColor3 =
-                    theme.panel, theme.accent
+                local theme = MiniBlock.Theme
+                local height = math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
+                control.picker.BackgroundColor3 = theme.bg
+                control.picker.BackgroundTransparency = theme.panelTransparency
+                control.pickerHeader.TextColor3, control.pickerHeader.Font = theme.text, theme.font
+                control.pickerHeader.BackgroundColor3 = theme.panel
                 for pos, item in ipairs(control.pickerItems) do
                     local selected = item.value == control.value
                     if optionType == "color" then
@@ -2060,7 +2476,6 @@ return function(MiniBlock)
                             and item.value.B == control.value.B
                     end
                     item.row.Size = UDim2.new(1, -8, 0, height)
-                    item.row.Position = UDim2.fromOffset(4, 4 + (pos - 1) * (height + 2))
                     item.row.BackgroundColor3 = selected and theme.bgSoft or theme.panel
                     item.row.TextColor3, item.row.Font, item.row.TextSize =
                         selected and theme.accent or theme.text,
@@ -2072,8 +2487,13 @@ return function(MiniBlock)
                             or tostring(item.value)
                         )
                 end
-                control.picker.CanvasSize =
-                    UDim2.fromOffset(0, 8 + #control.pickerItems * (height + 2))
+                local contentHeight = math.max(height + 8, 8 + #control.pickerItems * (height + 2))
+                control.pickerContent.CanvasSize = UDim2.fromOffset(0, contentHeight)
+                control.picker.Size = UDim2.fromOffset(
+                    control.picker.Size.X.Offset,
+                    30 + math.min(contentHeight, 240)
+                )
+                control.pickerContent.Size = UDim2.new(1, -8, 0, math.min(contentHeight, 240))
             end
             scope:AddCleanup(function()
                 if control.pickerScope then
@@ -2091,7 +2511,7 @@ return function(MiniBlock)
             end)
         end
 
-        if optionType ~= "input" then
+        if optionType ~= "input" and optionType ~= "label" and optionType ~= "divider" then
             Utilities.press(row, scope, function()
                 if booleanControl then
                     updateToggle(control, not control.value, true)
@@ -2104,35 +2524,13 @@ return function(MiniBlock)
                         end)
                     end
                 elseif optionType == "submenu" then
-                    local child = menu.children[name]
-                    if child and not child.destroyed then
-                        -- The parent row is a show/hide switch for the child window,
-                        -- not just an expand/collapse control for its header.
-                        if child.frame.Visible == false then
-                            child:Show(true)
-                        else
-                            child:Show(false)
-                        end
-                    else
-                        child = MiniBlock:Menu(
-                            name,
-                            type(option.Options) == "table" and option.Options or {},
-                            {
-                                anchor = row,
-                                parentMenu = menu,
-                                TitleKey = option.NameKey,
-                                Icon = option.Icon,
-                            }
-                        )
-                        if child then
-                            menu.children[name] = child
-                            child:Toggle()
-                        end
-                    end
+                    activateSubmenu(control)
                 elseif optionType == "dropdown" or optionType == "color" then
                     control:SetOpen(not control.open)
+                elseif optionType == "keybind" then
+                    control:Listen()
                 end
-            end, optionType == "toggle" and function()
+            end, PINNABLE[optionType] and function()
                 pinControl(menu, control)
             end or nil)
         end
