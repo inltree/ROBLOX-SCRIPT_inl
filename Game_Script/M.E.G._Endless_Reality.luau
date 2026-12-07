@@ -870,8 +870,23 @@ end
 -- 自动任务辅助
 --==========================================================================
 local AutoTask = false
-local AutoTaskControl = nil
 local AutoReturn = true
+local MainMenu = nil
+
+local function findControl(name)
+    if not MainMenu then
+        return nil
+    end
+    if MainMenu.controls and MainMenu.controls[name] then
+        return MainMenu.controls[name]
+    end
+    for _, child in pairs(MainMenu.children or {}) do
+        if child.controls and child.controls[name] then
+            return child.controls[name]
+        end
+    end
+    return nil
+end
 local TaskThread = nil
 
 local function taskData()
@@ -1018,8 +1033,9 @@ local function startAutoTask()
         end
         AutoTask = false
         TaskThread = nil
-        if AutoTaskControl then
-            pcall(AutoTaskControl.Set, AutoTaskControl, false)
+        local control = findControl("自动任务辅助")
+        if control then
+            pcall(control.Set, control, false)
         end
         syncCapsule()
     end)
@@ -1029,7 +1045,6 @@ end
 -- 任务目标下拉
 --==========================================================================
 local TargetOptionEntries = {}
-local TeleportMenu = nil
 
 local TargetScanCache, TargetScanAt = nil, 0
 
@@ -1355,8 +1370,9 @@ local function buildUi()
             Icon = "lucide:refresh",
             Callback = function()
                 TargetScanCache, TargetScanAt = nil, 0
-                if TeleportMenu and TeleportMenu.RefreshOptions then
-                    TeleportMenu:RefreshOptions("目标选择")
+                local control = findControl("目标选择")
+                if control and control.RefreshOptions then
+                    control:RefreshOptions()
                 end
                 notify("目标已刷新")
             end,
@@ -1379,9 +1395,33 @@ local function buildUi()
         end,
     }
 
+    local groupInfo = {
+        ["通用功能"] = { "通用设置", "lucide:settings-2" },
+        ["显示功能"] = { "显示设置", "lucide:eye" },
+        ["层级功能"] = { "任务设置", "lucide:list-checks" },
+        ["传送功能"] = { "传送设置", "lucide:map-pin" },
+        ["数据提示"] = { "数据设置", "lucide:database" },
+    }
+    local groups = {}
+    local current
+    for _, option in ipairs(options) do
+        if option.Type == "label" then
+            local info = groupInfo[option.Name] or { "其他设置", "lucide:folder" }
+            current = {
+                Name = info[1],
+                Type = "submenu",
+                Icon = info[2],
+                Options = {},
+            }
+            groups[#groups + 1] = current
+        elseif current then
+            current.Options[#current.Options + 1] = option
+        end
+    end
+    options = groups
+
     local menu = MiniBlock:Menu("M.E.G. 无尽现实", options, { Icon = "lucide:building-2" })
-    TeleportMenu = menu
-    AutoTaskControl = menu and menu.controls and menu.controls["自动任务辅助"] or nil
+    MainMenu = menu
     syncCapsule()
 end
 
