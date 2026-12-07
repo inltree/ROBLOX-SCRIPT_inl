@@ -137,6 +137,8 @@ local function currentFloor()
     return "-"
 end
 
+local taskSummary
+
 local function displayStatus()
     if EntityDisplay and ItemDisplay then
         return "实体+物品"
@@ -166,6 +168,7 @@ local function syncCapsule()
                     return tostring(WalkSpeed)
                 end },
                 { Name = "显示", Get = displayStatus },
+                { Name = "任务", Get = taskSummary },
             },
         }, false)
         if type(MiniBlock.SetStatusVisible) == "function" then
@@ -506,6 +509,133 @@ local function chooseRandom()
 end
 
 --==========================================================================
+-- 自动任务辅助
+--==========================================================================
+local AutoTask = false
+local AutoTaskControl = nil
+local TaskThread = nil
+
+local function taskData()
+    local objectives = ReplicatedStorage:FindFirstChild("Objectives")
+    local task = objectives and objectives:FindFirstChild("TaskText1")
+    if not task then
+        return nil
+    end
+    local object = task:FindFirstChild("Obj1")
+    local value = task:FindFirstChild("Val1")
+    local complete = task:FindFirstChild("Complete")
+    local target = object and object.Value or nil
+    local finalValue = nil
+    if target then
+        local final = target:FindFirstChild("FinalVal")
+        finalValue = final and final.Value or nil
+    end
+    local progress = value and tostring(value.Value) or "?"
+    if finalValue ~= nil then
+        progress = progress .. "/" .. tostring(finalValue)
+    end
+    return {
+        task = task,
+        text = tostring(task.Value or ""),
+        target = target,
+        progress = progress,
+        complete = complete and complete.Value == true,
+    }
+end
+
+function taskSummary()
+    local data = taskData()
+    if not data then
+        return "-"
+    end
+    return data.text .. " " .. data.progress
+end
+
+local function targetPart(target)
+    if not target then
+        return nil
+    end
+    if target:IsA("BasePart") then
+        return target
+    end
+    if target:IsA("Model") then
+        return target.PrimaryPart or target:FindFirstChildWhichIsA("BasePart", true)
+    end
+    if target:IsA("Attachment") and target.Parent and target.Parent:IsA("BasePart") then
+        return target.Parent
+    end
+    return target:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function triggerTarget(target)
+    if not target then
+        return
+    end
+    local root = currentRoot()
+    local firePrompt = fireproximityprompt
+    local fireTouch = firetouchinterest
+    for _, descendant in ipairs(target:GetDescendants()) do
+        if descendant:IsA("ProximityPrompt") and type(firePrompt) == "function" then
+            pcall(firePrompt, descendant)
+        elseif descendant:IsA("BasePart") and root and type(fireTouch) == "function" then
+            pcall(fireTouch, root, descendant, 0)
+            task.wait(0.03)
+            pcall(fireTouch, root, descendant, 1)
+        end
+    end
+end
+
+local function startAutoTask()
+    if TaskThread then
+        return
+    end
+    TaskThread = task.spawn(function()
+        local announced = false
+        while AutoTask and not Stopped do
+            local data = taskData()
+            if not data then
+                notify("未找到任务数据", false)
+                break
+            end
+            if data.complete then
+                notify("任务已完成: " .. data.text)
+                break
+            end
+            local part = targetPart(data.target)
+            local root = currentRoot()
+            if part and root then
+                local distance = (root.Position - part.Position).Magnitude
+                if distance > 10 then
+                    local character = currentCharacter()
+                    if character then
+                        pcall(function()
+                            character:MoveTo(part.Position + Vector3.new(0, 3, 0))
+                        end)
+                    end
+                    announced = false
+                else
+                    triggerTarget(data.target)
+                    if not announced then
+                        notify("任务辅助: " .. data.text)
+                        announced = true
+                    end
+                end
+            elseif not announced then
+                notify("任务目标不可用", false)
+                announced = true
+            end
+            task.wait(0.65)
+        end
+        AutoTask = false
+        TaskThread = nil
+        if AutoTaskControl then
+            pcall(AutoTaskControl.Set, AutoTaskControl, false)
+        end
+        syncCapsule()
+    end)
+end
+
+--==========================================================================
 -- UI
 --==========================================================================
 local function buildUi()
@@ -604,6 +734,21 @@ local function buildUi()
         },
         { Name = "层级功能", Type = "label" },
         {
+            Name = "自动任务辅助",
+            Type = "toggle",
+            Status = false,
+            Default = AutoTask,
+            Icon = "lucide:bot",
+            Callback = function(value)
+                AutoTask = value == true
+                if AutoTask then
+                    startAutoTask()
+                end
+                syncCapsule()
+                notify("自动任务: " .. (AutoTask and "开启" or "关闭"))
+            end,
+        },
+        {
             Name = "提交并刷新任务",
             Type = "button",
             Icon = "lucide:check",
@@ -701,7 +846,8 @@ local function buildUi()
         end,
     }
 
-    MiniBlock:Menu("M.E.G. 无尽现实", options, { Icon = "lucide:building-2" })
+    local menu = MiniBlock:Menu("M.E.G. 无尽现实", options, { Icon = "lucide:building-2" })
+    AutoTaskControl = menu and menu.controls and menu.controls["自动任务辅助"] or nil
     syncCapsule()
 end
 
@@ -742,6 +888,7 @@ Environment.__MEGEndlessState = {
             PromptHoldConnection:Disconnect()
             PromptHoldConnection = nil
         end
+        AutoTask = false
         EntityDisplay, ItemDisplay = false, false
         clearDisplays(nil)
         if MiniBlock then
