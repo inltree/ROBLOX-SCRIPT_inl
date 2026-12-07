@@ -1190,6 +1190,21 @@ assert(
     "single dropdown closed early or lost the value"
 )
 choices:SetOpen(false)
+__mbScCalls = 0
+__mbScMenu = MiniBlock:Menu("Shortcut button test", {
+    {
+        Name = "Run shortcut",
+        Type = "button",
+        Callback = function()
+            __mbScCalls = __mbScCalls + 1
+        end,
+    },
+})
+assert(__mbScMenu:Pin("Run shortcut"), "button shortcut pin failed")
+press(__mbScMenu.controls["Run shortcut"].shortcut, false)
+assert(__mbScCalls == 1, "button shortcut callback failed")
+__mbScMenu:Destroy()
+
 __mbMultiMenu = MiniBlock:Menu("Multi test", {
     {
         Name = "Multi choices",
@@ -1705,7 +1720,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.15.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.15.2" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -2324,7 +2339,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.15.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.15.2" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2349,7 +2364,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.15%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.15%.2")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

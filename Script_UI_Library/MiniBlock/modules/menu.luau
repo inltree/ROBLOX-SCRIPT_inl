@@ -1967,6 +1967,12 @@ return function(MiniBlock)
         end
     end
 
+    local function hasDetailsOption(candidate)
+        return type(candidate) == "table"
+            and type(candidate.Details) == "table"
+            and #candidate.Details > 0
+    end
+
     local function shortcutClick(control)
         local kind = control.option.Type
         if kind == "toggle" or kind == "checkbox" then
@@ -2067,12 +2073,6 @@ return function(MiniBlock)
             math.floor(value.G * 255 + 0.5),
             math.floor(value.B * 255 + 0.5)
         )
-    end
-
-    local function hasDetailsOption(candidate)
-        return type(candidate) == "table"
-            and type(candidate.Details) == "table"
-            and #candidate.Details > 0
     end
 
     local function buildOption(menu, option, index, parent)
