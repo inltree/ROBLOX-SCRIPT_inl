@@ -1,8 +1,8 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **12.3.10.1**.
+Modular floating UI library for Roblox Luau. Current version: **12.3.11.1**.
 
-Versioning: `total.today.minor.patch`. Example: `12.3.10.1` = 12th update overall, 3rd that day, 10th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.11.1` = 12th update overall, 3rd that day, 11th cumulative minor release, patch 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color, slider, label, divider and keybind controls
@@ -13,16 +13,31 @@ Versioning: `total.today.minor.patch`. Example: `12.3.10.1` = 12th update overal
 - WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets; no built-in emoji fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
 - Chinese / English UI, diagnostics and persistent settings
-- Direct network-only loader from GitHub raw; no local module copies or cache
+- Network loader with optional local install at `MiniBlock/MiniBlock.lua` + `MiniBlock/modules/` (relative paths only)
 
 ## Quick start
 
-Network only (`loadstring` + `game:HttpGet`):
+Network (`loadstring` + `game:HttpGet`):
 
 ```lua
 local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock failed to load")
 ```
+
+Local install (executor-relative paths):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Install.luau"))()
+-- creates MiniBlock/MiniBlock.lua and MiniBlock/modules/*.lua
+```
+
+Then load locally:
+
+```lua
+local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+```
+
+The loader uses the local set only when all eight modules exist; otherwise it loads the complete set from the network. A partial local folder never mixes versions.
 
 Demo:
 
@@ -101,6 +116,7 @@ See the development guide's customization section for the full list.
 ```text
 MiniBlock/
 ├── Demo.lua
+├── Install.luau           local downloader
 ├── loader/MiniBlock.lua  entry and module loader
 ├── modules/
 ├── docs/
@@ -110,4 +126,4 @@ MiniBlock/
 └── README_ZH-CN.md       简体中文
 ```
 
-The loader fetches every module from `Script_UI_Library/MiniBlock/modules/` on GitHub raw. Local module files and the old cache are no longer read, so an update can never mix old and new child-window layouts.
+The loader first checks executor-relative `MiniBlock/modules/` and `modules/`; a local install is used only when all eight modules are present. Otherwise it fetches the complete set from `Script_UI_Library/MiniBlock/modules/` on GitHub raw. No absolute device paths are used.

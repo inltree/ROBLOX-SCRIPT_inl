@@ -620,6 +620,10 @@ return function(MiniBlock)
         object.Text = Utilities.RichText(text, options)
     end
 
+    function Utilities.LastPressPosition()
+        return Utilities.lastPressPosition
+    end
+
     function Utilities.feedback(button, scope)
         if not button or feedbackBindings[button] then
             return button
@@ -851,6 +855,7 @@ return function(MiniBlock)
                 -- Another finger or a duplicate press never steals the owned gesture.
                 return
             end
+            Utilities.lastPressPosition = input.Position
             gesture = {
                 input = input,
                 position = input.Position,

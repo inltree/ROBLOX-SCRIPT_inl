@@ -1,10 +1,11 @@
 --[[ MiniBlock.lua · 入口与模块加载器 ]]
 
 local MODULE_ORDER = { "messages", "theme", "util", "text", "status", "notify", "detail", "menu" }
+local LOCAL_BASE_CANDIDATES = { "MiniBlock/modules/", "modules/" }
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "12.3.10.1"
+local VERSION = "12.3.11.1"
 local WEB_EXTENSIONS = { ".luau", ".lua" }
 
 local function wallClock()
@@ -18,7 +19,7 @@ local function wallClock()
 end
 
 local startedAt = wallClock()
-local loadStats = { modules = 0, webCount = 0, sources = {} }
+local loadStats = { modules = 0, localCount = 0, webCount = 0, sources = {} }
 
 local MiniBlock
 local function logError(code, context, detail)
@@ -55,6 +56,7 @@ if type(running) == "table" and running.__alive then
     return running
 end
 
+local readFile = readfile
 local loadString = loadstring
 local httpGet
 do
@@ -76,12 +78,39 @@ if type(loadString) ~= "function" then
     logError("MiniBlock-E1001", "bootstrap", "loadstring is unavailable")
     return nil
 end
-if not httpGet then
-    logError("MiniBlock-E1001", "bootstrap", "HttpGet is unavailable")
+if not httpGet and type(readFile) ~= "function" then
+    logError("MiniBlock-E1001", "bootstrap", "HttpGet and readfile are unavailable")
     return nil
 end
 
-local baseDirectory = WEB_BASE_CANDIDATES[1]
+-- Local loading uses only executor-relative paths. A partial local set is ignored
+-- as a whole, so old and new modules can never be mixed.
+local localBase, localSources, localPaths, localCount = nil, {}, {}, 0
+if type(readFile) == "function" then
+    for _, directory in ipairs(LOCAL_BASE_CANDIDATES) do
+        local sources, paths, count = {}, {}, 0
+        for _, moduleName in ipairs(MODULE_ORDER) do
+            for _, extension in ipairs({ ".lua", ".luau" }) do
+                local path = directory .. moduleName .. extension
+                local ok, source = pcall(readFile, path)
+                if ok and type(source) == "string" and source ~= "" then
+                    sources[moduleName] = source
+                    paths[moduleName] = path
+                    count = count + 1
+                    break
+                end
+            end
+        end
+        if count > localCount then
+            localBase, localSources, localPaths, localCount = directory, sources, paths, count
+        end
+        if count == #MODULE_ORDER then
+            break
+        end
+    end
+end
+local useLocal = localCount == #MODULE_ORDER
+local baseDirectory = useLocal and localBase or WEB_BASE_CANDIDATES[1]
 
 MiniBlock = {
     Name = "MiniBlock",
@@ -110,12 +139,16 @@ end
 
 local function loadModule(moduleName)
     local source, sourcePath
-    for _, extension in ipairs(WEB_EXTENSIONS) do
-        local path = baseDirectory .. moduleName .. extension
-        local ok, response = pcall(httpGet, path)
-        if ok and type(response) == "string" and response ~= "" then
-            source, sourcePath = response, path
-            break
+    if useLocal then
+        source, sourcePath = localSources[moduleName], localPaths[moduleName]
+    else
+        for _, extension in ipairs(WEB_EXTENSIONS) do
+            local path = baseDirectory .. moduleName .. extension
+            local ok, response = pcall(httpGet, path)
+            if ok and type(response) == "string" and response ~= "" then
+                source, sourcePath = response, path
+                break
+            end
         end
     end
     if not source then
@@ -127,7 +160,10 @@ local function loadModule(moduleName)
     if not chunk then
         return false, "MiniBlock-E1003", tostring(loadError)
     end
-    loadStats.sources[moduleName] = { path = sourcePath, kind = "web" }
+    loadStats.sources[moduleName] = {
+        path = sourcePath,
+        kind = useLocal and "local" or "web",
+    }
 
     local capture = MiniBlock.Capture
             and function(callback, ...)
@@ -147,7 +183,11 @@ local function loadModule(moduleName)
         return false, "MiniBlock-E1004", applyError
     end
     loadStats.modules = loadStats.modules + 1
-    loadStats.webCount = loadStats.webCount + 1
+    if useLocal then
+        loadStats.localCount = loadStats.localCount + 1
+    else
+        loadStats.webCount = loadStats.webCount + 1
+    end
     return true
 end
 
@@ -220,26 +260,31 @@ if not registerOk then
 end
 
 local elapsed = math.max(0, math.floor((wallClock() - startedAt) * 1000 + 0.5))
+local sourceLabel = useLocal and "local" or "web"
 local baseDisplay = tostring(baseDirectory):gsub(
     "^https://raw.githubusercontent%.com/inltree/ROBLOX%-SCRIPT_inl/main/",
     ""
 )
 MiniBlock.LoadStats = {
     Version = VERSION,
-    Entry = "web",
-    Source = "web",
+    Entry = sourceLabel,
+    Source = sourceLabel,
     Base = baseDirectory,
     Modules = loadStats.modules,
     Total = #MODULE_ORDER,
+    Local = loadStats.localCount,
     Web = loadStats.webCount,
     ModuleSources = loadStats.sources,
     ElapsedMs = elapsed,
 }
 local report = string.format(
-    "[MiniBlock] %s | entry web | modules %d/%d | base %s | %d ms",
+    "[MiniBlock] %s | entry %s | modules %d/%d | local %d | web %d | base %s | %d ms",
     VERSION,
+    sourceLabel,
     loadStats.modules,
     #MODULE_ORDER,
+    loadStats.localCount,
+    loadStats.webCount,
     baseDisplay,
     elapsed
 )

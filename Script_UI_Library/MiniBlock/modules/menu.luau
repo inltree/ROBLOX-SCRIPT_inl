@@ -2561,6 +2561,7 @@ return function(MiniBlock)
                 local theme = MiniBlock.Theme
                 local height = math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
                 local listTop = control.pickerListTop or 0
+                Utilities.surface(control.picker, "window")
                 control.picker.BackgroundColor3 = theme.bg
                 control.picker.BackgroundTransparency = theme.panelTransparency
                 control.pickerHeader.TextColor3, control.pickerHeader.Font = theme.text, theme.font
@@ -3266,11 +3267,11 @@ return function(MiniBlock)
             math.max(16, self.Config.TextSize + 8)
         )
         if icon then
-            icon.Position = UDim2.fromOffset(14, 14)
+            icon.Position = UDim2.fromOffset(14, 22)
         end
         local title = Utilities.create("TextLabel", {
             Name = "DialogTitle",
-            Size = UDim2.new(1, icon and -62 or -24, 0, 24),
+            Size = UDim2.new(1, icon and -92 or -52, 0, 24),
             Position = UDim2.fromOffset(icon and 44 or 14, 10),
             BackgroundTransparency = 1,
             Font = self.Theme.font,
@@ -3285,14 +3286,37 @@ return function(MiniBlock)
         })
         local bodyHeight = math.max(1, panelHeight - 54 - 46)
         local dialogScope = Utilities.Scope()
+        local closeDialog
+        local closeButton = Utilities.create("TextButton", {
+            Name = "DialogClose",
+            Size = UDim2.fromOffset(28, 28),
+            Position = UDim2.new(1, -38, 0, 8),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 904,
+            Parent = panel,
+        })
+        local closeIcon = Utilities.CreateIcon(closeButton, "lucide:x", 14)
+        if closeIcon then
+            closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+            closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+        end
+        Utilities.press(closeButton, dialogScope, function()
+            if closeDialog then
+                closeDialog()
+            end
+        end)
         local body = Utilities.create("ScrollingFrame", {
             Name = "DialogBody",
             Size = UDim2.new(1, -20, 0, bodyHeight),
             Position = UDim2.fromOffset(10, 48),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            ScrollBarThickness = 3,
+            ScrollBarThickness = 6,
             ScrollBarImageColor3 = self.Theme.accent,
+            ScrollingEnabled = true,
             CanvasSize = UDim2.new(),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             ClipsDescendants = true,
@@ -3300,8 +3324,9 @@ return function(MiniBlock)
             Parent = panel,
         })
         local y = 0
+        local messageLabel
         if messageText ~= "" then
-            Utilities.create("TextLabel", {
+            messageLabel = Utilities.create("TextLabel", {
                 Name = "DialogMessage",
                 Size = UDim2.new(1, -4, 0, messageHeight - 6),
                 Position = UDim2.fromOffset(2, y),
@@ -3462,6 +3487,9 @@ return function(MiniBlock)
                 overlay:Destroy()
             end
         end
+        closeDialog = function()
+            close()
+        end
         local buttonMap = {}
         local function buttonAction(buttonSpec)
             local ok, result = Utilities.call("dialog.button", buttonSpec.Callback, values())
@@ -3522,7 +3550,38 @@ return function(MiniBlock)
                 buttonAction(buttonSpec)
             end)
             local name = tostring(buttonSpec.Name or ("DialogButton_" .. index))
-            buttonMap[name] = { button = button, action = buttonAction, spec = buttonSpec }
+            buttonMap[name] = {
+                button = button,
+                label = label,
+                action = buttonAction,
+                spec = buttonSpec,
+            }
+        end
+        function handle:Refresh()
+            if closed then
+                return
+            end
+            Utilities.surface(panel, "window")
+            panel.BackgroundColor3 = MiniBlock.Theme.bg
+            panel.BackgroundTransparency = MiniBlock.Theme.panelTransparency
+            title.TextColor3 = MiniBlock.Theme.text
+            title.Font = MiniBlock.Theme.font
+            if messageLabel then
+                messageLabel.TextColor3 = MiniBlock.Theme.subtext
+                messageLabel.Font = MiniBlock.Theme.fontSoft
+            end
+            body.ScrollBarImageColor3 = MiniBlock.Theme.accent
+            for _, entry in pairs(buttonMap) do
+                local style = entry.spec.Style
+                entry.button.BackgroundColor3 = style == "danger" and MiniBlock.Theme.danger
+                    or style == "primary" and MiniBlock.Theme.accent
+                    or MiniBlock.Theme.bgSoft
+                Utilities.surface(entry.button, "control")
+                if entry.label then
+                    entry.label.TextColor3 = MiniBlock.Theme.text
+                    entry.label.Font = MiniBlock.Theme.fontSoft
+                end
+            end
         end
         function handle:GetValues()
             return values()

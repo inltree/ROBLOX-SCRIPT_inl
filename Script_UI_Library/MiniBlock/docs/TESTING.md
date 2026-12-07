@@ -1,9 +1,9 @@
-# MiniBlock 12.3.10.1 Testing Checklist
+# MiniBlock 12.3.11.1 Testing Checklist
 
 ## Load report
 
-- [ ] A successful load prints exactly one compact `[MiniBlock] ...` line with version, entry web, module count, base path and elapsed time.
-- [ ] `MiniBlock.LoadStats.Modules == 8` and `Total == 8`; Source matches the actual load path.
+- [ ] A successful load prints one compact `[MiniBlock] ...` line with version, entry (local/web), module count, local/web counts, base path and elapsed time.
+- [ ] `MiniBlock.LoadStats.Modules == 8`, `Total == 8`, and `Entry` matches local/web.
 - [ ] Breaking a module on purpose makes the bootstrap error appear in the clipboard automatically.
 - [ ] Separators use ` · ` consistently, with no stray double spaces or indentation.
 
@@ -110,6 +110,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Color controls open a visual picker with preview, HEX, RGB and presets.
 - [ ] Label/divider render without interaction; keybind captures a keyboard key and calls back.
 - [ ] `Confirm` shows an overlay and invokes exactly one of confirm/cancel; the other buttons are blocked.
+- [ ] Advanced Dialog closes from its buttons and top-right X; the body scrollbar works with long content; changing corner radius updates the dialog border; the title icon is vertically centered with the title.
 - [ ] Dropdown/checkbox checks and menu icons render as image assets; no emoji glyphs appear.
 
 ## Multiple scripts and UI parent
@@ -123,7 +124,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With network disabled, loading reports `MiniBlock-E1002`; no local module fallback or stale cache is used.
+- [ ] With a complete local install, loading succeeds with network disabled; without a complete local set, it reports `MiniBlock-E1002`.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

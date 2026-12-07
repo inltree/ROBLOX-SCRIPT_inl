@@ -1,9 +1,9 @@
-# MiniBlock 12.3.10.1 预览与验收
+# MiniBlock 12.3.11.1 预览与验收
 
 ## 加载报告
 
 - [ ] 成功加载后控制台只有一条 `[MiniBlock] ...` 报告，包含版本、来源、模块数、缓存数和耗时。
-- [ ] `MiniBlock.LoadStats.Modules == 8` 且 `Total == 8`，来源与实际加载方式一致。
+- [ ] `MiniBlock.LoadStats.Modules == 8`、`Total == 8`，`Entry` 与实际 local/web 一致。
 - [ ] 故意破坏一个模块后加载失败，错误报告自动出现在剪贴板。
 - [ ] 文本分隔统一为 ` · `，没有多余双空格或缩进。
 
@@ -92,8 +92,9 @@ Demo 只有三个顶层菜单：Showcase、Settings、Utilities。启动仅展�
 ## GitHub 网页部署
 
 - [ ] 入口 `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` 能正常出现界面。
-- [ ] 核心与 8 个模块都从 raw.githubusercontent.com 读取，没有本地模块或缓存回退。
-- [ ] 断网时报告 `MiniBlock-E1002`，不会读取本地模块或旧缓存。
+- [ ] `Install.luau` 写入 `MiniBlock/MiniBlock.lua` 与 `MiniBlock/modules/*.lua`，断网可启动。
+- [ ] 删除一个本地模块后，loader 忽略不完整本地集，整体从网络读取 8 个模块，不混用版本。
+- [ ] 无完整本地模块且断网时报告 `MiniBlock-E1002`，不会混用部分本地模块。
 - [ ] 网页 Demo 地址能打开完整演示。
 - [ ] Demo 使用网络入口；修改本地 `Delta/Workspace/MiniBlock` 不影响本次运行。
 

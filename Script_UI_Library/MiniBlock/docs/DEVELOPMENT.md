@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 12.3.10.1
+Version: 12.3.11.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.10.1` = 12th update overall, 3rd that day, 10th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.11.1` = 12th update overall, 3rd that day, 11th cumulative minor release, patch 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.10.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.11.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
 
 ## Features
 
@@ -15,18 +15,25 @@ MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use 
 - Top status capsule with local time, runtime, console errors, Job ID, Place ID, players, templates and custom text
 - WindUI-compatible image icons: `lucide:`/`geist:`/`craft:` names, bundled common assets, lazy pack loading; no built-in emoji fallback
 - Chinese / English UI, diagnostics, persistent settings and independent notifications
-- Network-only GitHub raw module loading; no local modules or cache
+- GitHub raw network loading plus optional executor-relative local install (`MiniBlock/`), no absolute paths or cache
 
 ## Quick start
 
-Network only (`loadstring` + `game:HttpGet`):
+Network (`loadstring` + `game:HttpGet`):
 
 ```lua
 local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock failed to load")
 ```
 
-The loader always fetches `Script_UI_Library/MiniBlock/modules/*.luau` from GitHub raw. It does not read local module files or an old module cache, so an update can never mix old and new child-window layouts.
+Optional local install (relative executor paths only):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Install.luau"))()
+local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+```
+
+`Install.luau` writes `MiniBlock/MiniBlock.lua` and `MiniBlock/modules/*.lua`. The loader checks `MiniBlock/modules/` and `modules/`; a local install is used only when all eight modules exist. Otherwise it loads the complete set from GitHub raw. No absolute device paths are used.
 
 Demo:
 
@@ -34,13 +41,14 @@ Demo:
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
-The Demo downloads the same loader directly and replaces a running older instance automatically.
+The Demo uses the same relative local entry when present and falls back to the network.
 
 ## Structure
 
 ```text
 MiniBlock/
 ├── Demo.lua
+├── Install.luau            local downloader (relative paths)
 ├── loader/MiniBlock.lua   entry and module resolution
 ├── modules/
 │   ├── messages.lua       text, errors, localization
@@ -64,22 +72,22 @@ MiniBlock/
 └── README_ZH-CN.md        Simplified Chinese
 ```
 
-The loader is the only entry point; the old root shim and local module loading are removed. Required APIs: `loadstring` and `game:HttpGet`. `readfile` / `writefile` are only used for settings persistence.
+The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` for network mode; `readfile`/`writefile` for local install and settings.
 
 ## Load report
 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 12.3.10.1 | entry web | modules 8/8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.11.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
-The fields are version, entry, loaded/total modules, the resolved module base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:
+The fields are version, entry, loaded/total modules, local/web counts, the resolved base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Local`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:
 
 ```lua
 print(MiniBlock.LoadStats.Entry, MiniBlock.LoadStats.Base)
 print(MiniBlock.LoadStats.ModuleSources.menu.path)
-print(MiniBlock.LoadStats.ModuleSources.menu.kind) -- web
+print(MiniBlock.LoadStats.ModuleSources.menu.kind) -- local / web
 ```
 
 A failed load prints no success report; the error report is written to the console and copied to the clipboard. Runtime errors also auto-copy by default and can be disabled in settings.
@@ -488,9 +496,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.10.1
+Version: 12.3.11.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.10.1` = 12th update overall, 3rd that day, 10th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.11.1` = 12th update overall, 3rd that day, 11th cumulative minor release, patch 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -519,8 +527,8 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 
 ## Limitations
 
-- Executors must provide `loadstring` and `game:HttpGet`; no local module fallback is used.
-- Network loading makes about nine requests on first load. A network failure reports `MiniBlock-E1002`; there is no local module fallback or cache.
+- Executors must provide `loadstring`; network loading needs `game:HttpGet`, local loading needs `readfile`.
+- Network loading makes about nine requests on first load. A local install avoids them; a network failure reports `MiniBlock-E1002` only when no complete local module set exists.
 - Icon assets come from Footagesus/Icons (MIT, the same packs WindUI uses). Common icons are bundled; other names load a pack on first use. If the network or assets are blocked, unknown names are omitted; only explicitly registered custom glyphs are used.
 - Real touch timing, font rendering and safe-area behavior still need device verification.
 - The regression harness uses a lightweight Roblox API model; it does not replace in-game testing.

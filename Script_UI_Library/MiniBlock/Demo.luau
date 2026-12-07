@@ -1,8 +1,12 @@
---[[ Demo.lua · MiniBlock 12.3.10.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 12.3.11.1 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
-    local url =
+    local networkUrl =
         "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
+    local localCandidates = {
+        "MiniBlock/MiniBlock.lua",
+        "MiniBlock/loader/MiniBlock.lua",
+    }
     local httpGet
     local okGame, dataModel = pcall(function()
         return game
@@ -31,27 +35,44 @@ local function loadMiniBlock()
             pcall(setclipboard, report)
         end
     end
-    if type(loadstring) ~= "function" or not httpGet then
-        fail(
-            "MiniBlock-E1001",
-            "Demo.bootstrap: loadstring or HttpGet is unavailable.",
-            "Network-only loading requires both APIs."
-        )
+    if type(loadstring) ~= "function" then
+        fail("MiniBlock-E1001", "Demo.bootstrap: loadstring is unavailable.", "")
         return nil
     end
 
-    local fetched, source = pcall(httpGet, url)
-    if not fetched or type(source) ~= "string" or source == "" then
-        fail("MiniBlock-E1002", "Demo.bootstrap: loader download failed.", url)
-        return nil
+    local source, sourceLabel
+    if type(readfile) == "function" then
+        for _, path in ipairs(localCandidates) do
+            local ok, value = pcall(readfile, path)
+            if ok and type(value) == "string" and value ~= "" then
+                source, sourceLabel = value, path
+                break
+            end
+        end
     end
-    local compiled, chunk = pcall(loadstring, source, "@MiniBlock/loader")
+    if not source then
+        if not httpGet then
+            fail(
+                "MiniBlock-E1001",
+                "Demo.bootstrap: local files are missing and HttpGet is unavailable.",
+                table.concat(localCandidates, ", ")
+            )
+            return nil
+        end
+        local ok, value = pcall(httpGet, networkUrl)
+        if not ok or type(value) ~= "string" or value == "" then
+            fail("MiniBlock-E1002", "Demo.bootstrap: loader download failed.", networkUrl)
+            return nil
+        end
+        source, sourceLabel = value, networkUrl
+    end
+
+    local compiled, chunk = pcall(loadstring, source, "@" .. sourceLabel)
     if not compiled or type(chunk) ~= "function" then
         fail("MiniBlock-E1003", "Demo.bootstrap: loader compilation failed.", chunk)
         return nil
     end
 
-    -- Replace only an older live instance; the loader itself owns singleton reuse.
     local declared = source:match('local VERSION%s*=%s*"([^"]+)"')
     local environment = _G
     if type(getgenv) == "function" then
@@ -233,7 +254,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 12.3.10.1",
+                "MiniBlock 12.3.11.1",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -641,6 +662,21 @@ MiniBlock:Menu("Utilities", {
                 },
             }, { TitleKey = "temporary_window", isPopup = true })
             temporary:Toggle()
+            local point = MiniBlock.U.LastPressPosition()
+            if point then
+                local canvas = MiniBlock.U.canvasSize()
+                local target = MiniBlock.U.toCanvas(point)
+                local width = temporary.frame.Size.X.Offset
+                local height = temporary.frame.Size.Y.Offset
+                local x, y = target.X + 14, target.Y + 14
+                if x + width > canvas.X - 6 then
+                    x = target.X - width - 14
+                end
+                if y + height > canvas.Y - 6 then
+                    y = target.Y - height - 14
+                end
+                temporary:SetPosition(x, y)
+            end
         end,
     },
     {
@@ -951,7 +987,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 12.3.10.1",
+    "MiniBlock 12.3.11.1",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

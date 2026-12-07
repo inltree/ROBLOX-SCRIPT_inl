@@ -288,6 +288,9 @@ return function(MiniBlock)
         if self._RefreshMenus then
             self:Run("layout.menus", self._RefreshMenus, self)
         end
+        if self._dialog and type(self._dialog.Refresh) == "function" then
+            self:Run("layout.dialog", self._dialog.Refresh, self._dialog)
+        end
         if self._RefreshStatus then
             self:Run("layout.status", self._RefreshStatus, self)
         end

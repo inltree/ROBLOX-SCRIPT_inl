@@ -1620,7 +1620,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.10.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.11.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1702,6 +1702,40 @@ do
     )
     custom:Activate("DialogSave")
     assert(received == "changed" and not loaded._dialog, "custom dialog callback failed")
+    local closeTest = loaded:Dialog({
+        Title = "Close test",
+        Buttons = { { Name = "CloseOnly", Text = "Close" } },
+    })
+    local closeButton = closeTest.Frame:FindFirstChild("DialogClose")
+    assert(closeButton, "dialog close button missing")
+    press(closeButton, false)
+    assert(not loaded._dialog, "dialog close button failed")
+    local styleDialog = loaded:Dialog({
+        Title = "Border test",
+        Inputs = {
+            { Name = "one", Label = "One" },
+            { Name = "two", Label = "Two" },
+            { Name = "three", Label = "Three" },
+            { Name = "four", Label = "Four" },
+            { Name = "five", Label = "Five" },
+            { Name = "six", Label = "Six" },
+        },
+        Buttons = { { Name = "CloseStyle", Text = "Close" } },
+    })
+    local dialogBody = styleDialog.Frame:FindFirstChild("DialogBody")
+    assert(
+        dialogBody.ScrollingEnabled == true
+            and dialogBody.CanvasSize.Y.Offset > dialogBody.Size.Y.Offset,
+        "dialog long content is not scrollable"
+    )
+    loaded:SetAppearance({ CornerRadius = 0 }, false)
+    local dialogCorner = styleDialog.Frame:FindFirstChildOfClass("UICorner")
+    assert(
+        dialogCorner and dialogCorner.CornerRadius.Offset == 0,
+        "dialog border did not follow appearance"
+    )
+    loaded:SetAppearance({ CornerRadius = 10 }, false)
+    styleDialog:Close()
 end
 for key, entry in pairs(loaded.Messages) do
     assert(
@@ -2123,7 +2157,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.10.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.11.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2148,13 +2182,38 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.10%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.11%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),
     "load report missing or malformed"
 )
 statsInstance:Destroy()
+do
+    __mbRealRead = readfile
+    __mbRealGet = game.HttpGet
+    readfile = function(path)
+        local relative = path:gsub("^MiniBlock/", "")
+        local file = io.open(relative, "r")
+        if not file then
+            return nil
+        end
+        local source = file:read("*a")
+        file:close()
+        return source
+    end
+    game.HttpGet = nil
+    __mbLocalInstance = assert(loadfile("loader/MiniBlock.lua"))()
+    assert(
+        __mbLocalInstance.LoadStats.Entry == "local"
+            and __mbLocalInstance.LoadStats.Local == 8
+            and __mbLocalInstance.LoadStats.Web == 0,
+        "complete local install was not preferred"
+    )
+    __mbLocalInstance:Destroy()
+    readfile = __mbRealRead
+    game.HttpGet = __mbRealGet
+end
 assert(#failures == 0, table.concat(failures, "\n"))
 print(
     "PASS: release-only sliders, touch/mouse pairing/cancellation/frozen geometry, stepped/live values, visual switches/checkboxes, expanded dropdowns/color palettes, input draft protection, external destruction, complete Demo/theme editor; existing shortcuts/status/appearance/settings/popups/loader regressions"

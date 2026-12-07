@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：12.3.10.1
+版本：12.3.11.1
 
-版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.10.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 10 次、修订 1。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.11.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 11 次、修订 1。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.10.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.11.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
 
 ## 特性
 
@@ -15,18 +15,25 @@ MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使�
 - 顶部状态栏：本地时间、运行时间、控制台报错数、工作编号、地图编号、玩家数、模板与自定义文字
 - WindUI 同款图标：`lucide:`/`geist:`/`craft:` 名称、常用图标内置、按需加载图标包、无内置表情字形
 - 中文 / English 界面、错误诊断、设置持久化、独立通知
-- 纯 GitHub raw 网络模块加载，不使用本地模块或缓存
+- GitHub raw 网络加载 + 可选执行器相对路径本地安装（`MiniBlock/`），不使用绝对路径或缓存
 
 ## 快速开始
 
-只支持网络加载（需要 `loadstring` + `game:HttpGet`）：
+网络加载（需要 `loadstring` + `game:HttpGet`）：
 
 ```lua
 local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-loader 每次都从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取网络模块，不读取本地模块文件或旧缓存；因此不会出现新旧子窗口布局混用。
+可选本地安装（只用执行器相对路径）：
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Install.luau"))()
+local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
+```
+
+`Install.luau` 会写入 `MiniBlock/MiniBlock.lua` 和 `MiniBlock/modules/*.lua`。loader 只检查 `MiniBlock/modules/` 和 `modules/`；8 个模块全部存在才使用本地，否则整体走网络，不使用绝对设备路径。
 
 Demo：
 
@@ -34,13 +41,14 @@ Demo：
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
-Demo 同样直接下载 loader，并自动替换仍在运行的旧版本实例。
+Demo 优先使用同一相对路径的本地入口，缺失时回退网络，并自动替换旧版本实例。
 
 ## 目录与模块
 
 ```text
 MiniBlock/
 ├── Demo.lua
+├── Install.luau           本地下载器（相对路径）
 ├── loader/MiniBlock.lua  入口与模块加载器
 ├── modules/
 │   ├── messages.lua      文案、错误目录、语言
@@ -64,22 +72,22 @@ MiniBlock/
 └── README_ZH-CN.md       简体中文
 ```
 
-`loader/MiniBlock.lua` 是唯一入口，旧根入口和本地模块加载已移除。执行器需要 `loadstring` 和 `game:HttpGet`；`readfile` / `writefile` 只用于设置持久化。
+`loader/MiniBlock.lua` 是唯一入口。执行器需要 `loadstring`；网络模式需要 `game:HttpGet`，本地安装/设置需要 `readfile`、`writefile`。
 
 ## 加载报告
 
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 12.3.10.1 | entry web | modules 8/8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.11.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
-依次是版本、入口、已加载/总模块、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：
+依次是版本、入口、已加载/总模块、本地/网络数量、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Local`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：
 
 ```lua
 print(MiniBlock.LoadStats.Entry, MiniBlock.LoadStats.Base)
 print(MiniBlock.LoadStats.ModuleSources.menu.path)
-print(MiniBlock.LoadStats.ModuleSources.menu.kind) -- web
+print(MiniBlock.LoadStats.ModuleSources.menu.kind) -- local / web
 ```
 
 ## 菜单
@@ -510,7 +518,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.10.1
+Version: 12.3.11.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -539,8 +547,8 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 
 ## 兼容与限制
 
-- 执行器需要 `loadstring` 和 `game:HttpGet`，不再使用本地模块回退。
-- 网络加载首次约 9 个请求；网络失败报告 `MiniBlock-E1002`，不再使用本地模块回退或缓存。
+- 执行器需要 `loadstring`；网络模式需要 `game:HttpGet`，本地模式需要 `readfile`。
+- 网络加载首次约 9 个请求；完整本地安装可避免请求。只有本地模块不完整时才走网络，网络也失败会报告 `MiniBlock-E1002`。
 - 图标资源来自 Footagesus/Icons（MIT，WindUI 同款）；常用图标已内置，其他名称首次使用时会联网加载图标包。无网络或资源被拦截时，未内置名称不显示图标；只有显式注册的自定义字形会回退为文本。
 - 真实触控时序、字体渲染和安全区域仍需在目标执行器中验收。
 - 自动检查使用轻量 Roblox API 模型，不能替代真机测试。
