@@ -1177,6 +1177,8 @@ return function(MiniBlock)
         return false
     end
 
+    Utilities.ColorHex = colorHex
+
     Utilities.playerGui = Utilities.uiParent -- Compatibility with the previous helper name.
 
     function Utilities.viewport()

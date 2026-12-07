@@ -188,19 +188,53 @@ return function(MiniBlock)
         { key = "Place", config = "ToggleShowPlace", value = "place" },
         { key = "Players", config = "ToggleShowPlayers", value = "players" },
         { key = "Player", config = "ToggleShowPlayer", value = "player" },
+        { key = "Username", config = "ToggleShowUsername", value = "username" },
+        { key = "Team", config = "ToggleShowTeam", value = "team" },
         { key = "Ping", config = "ToggleShowPing", value = "ping" },
         { key = "Health", config = "ToggleShowHealth", value = "health" },
         { key = "Position", config = "ToggleShowPosition", value = "position" },
         { key = "Account", config = "ToggleShowAccount", value = "account" },
-        { key = "UserId", config = "ToggleShowUserId", value = "userid" },
+        { key = "UserId", config = "ToggleShowUserId", value = "userid", label = "toggle_user_id" },
         { key = "Member", config = "ToggleShowMember", value = "member" },
-        { key = "MapName", config = "ToggleShowMapName", value = "mapname" },
-        { key = "MaxPlayers", config = "ToggleShowMaxPlayers", value = "maxplayers" },
+        {
+            key = "MapName",
+            config = "ToggleShowMapName",
+            value = "mapname",
+            label = "toggle_map_name",
+        },
+        { key = "Creator", config = "ToggleShowCreator", value = "creator" },
+        { key = "Genre", config = "ToggleShowGenre", value = "genre" },
+        {
+            key = "PlaceVersion",
+            config = "ToggleShowPlaceVersion",
+            value = "placeversion",
+            label = "toggle_place_version",
+        },
+        { key = "GameId", config = "ToggleShowGameId", value = "gameid", label = "toggle_game_id" },
+        {
+            key = "MaxPlayers",
+            config = "ToggleShowMaxPlayers",
+            value = "maxplayers",
+            label = "toggle_max_players",
+        },
         { key = "Joined", config = "ToggleShowJoined", value = "joined" },
         { key = "Left", config = "ToggleShowLeft", value = "left" },
         { key = "Friends", config = "ToggleShowFriends", value = "friends" },
+        {
+            key = "ServerTime",
+            config = "ToggleShowServerTime",
+            value = "servertime",
+            label = "toggle_server_time",
+        },
         { key = "FPS", config = "ToggleShowFPS", value = "fps" },
         { key = "Memory", config = "ToggleShowMemory", value = "memory" },
+        { key = "Platform", config = "ToggleShowPlatform", value = "platform" },
+        { key = "Executor", config = "ToggleShowExecutor", value = "executor" },
+        { key = "Device", config = "ToggleShowDevice", value = "device" },
+        { key = "Input", config = "ToggleShowInput", value = "input" },
+        { key = "Resolution", config = "ToggleShowResolution", value = "resolution" },
+        { key = "Quality", config = "ToggleShowQuality", value = "quality" },
+        { key = "Locale", config = "ToggleShowLocale", value = "locale" },
     }
     local function findStatusField(key)
         for _, entry in ipairs(STATUS_FIELDS) do
@@ -240,23 +274,163 @@ return function(MiniBlock)
         return (text:gsub("^%s+", ""):gsub("%s+$", ""))
     end
 
-    local placeNameCache
-    local function placeNameValue()
-        if placeNameCache ~= nil then
-            return placeNameCache
+    local placeInfoCache
+    local function placeInfo()
+        if placeInfoCache then
+            return placeInfoCache
         end
+        local info = {}
         local ok, marketplace = pcall(game.GetService, game, "MarketplaceService")
         if ok and marketplace then
-            local fetched, info = pcall(function()
+            local fetched, product = pcall(function()
                 return marketplace:GetProductInfo(game.PlaceId)
             end)
-            if fetched and type(info) == "table" and info.Name then
-                placeNameCache = tostring(info.Name)
-                return placeNameCache
+            if fetched and type(product) == "table" then
+                info.name = product.Name
+                info.creator = product.Creator and product.Creator.Name
+                info.genre = product.AssetGenre or product.Genre
             end
         end
-        placeNameCache = tostring(game.Name or "-")
-        return placeNameCache
+        info.name = info.name or game.Name or "-"
+        placeInfoCache = info
+        return info
+    end
+    local function placeNameValue()
+        return tostring(placeInfo().name or "-")
+    end
+    local function creatorValue()
+        return tostring(placeInfo().creator or "-")
+    end
+    local function genreValue()
+        return tostring(placeInfo().genre or "-")
+    end
+    local function usernameValue()
+        local player = localPlayer()
+        return player and tostring(player.Name) or "-"
+    end
+    local function teamValue()
+        local player = localPlayer()
+        local ok, team = pcall(function()
+            return player and player.Team
+        end)
+        return ok and team and tostring(team.Name) or "None"
+    end
+    local function placeVersionValue()
+        local ok, value = pcall(function()
+            return game.PlaceVersion
+        end)
+        return ok and value ~= nil and tostring(value) or "-"
+    end
+    local function gameIdValue()
+        local ok, value = pcall(function()
+            return game.GameId
+        end)
+        return ok and value ~= nil and tostring(value) or "-"
+    end
+    local function durationText(seconds)
+        local value = math.max(0, math.floor(tonumber(seconds) or 0))
+        local hours = math.floor(value / 3600)
+        local minutes = math.floor((value % 3600) / 60)
+        local secs = value % 60
+        if hours > 0 then
+            return string.format("%d:%02d:%02d", hours, minutes, secs)
+        end
+        return string.format("%02d:%02d", minutes, secs)
+    end
+    local function serverTimeValue()
+        local ok, value = pcall(function()
+            return workspace.DistributedGameTime
+        end)
+        return ok and durationText(value) or "-"
+    end
+    local function platformValue()
+        local ok, input = pcall(game.GetService, game, "UserInputService")
+        if not ok or not input then
+            return "-"
+        end
+        local fetched, platform = pcall(function()
+            return input:GetPlatform()
+        end)
+        return fetched and tostring(platform.Name or platform) or "-"
+    end
+    local function executorValue()
+        local environment = _G
+        if type(getgenv) == "function" then
+            local ok, value = pcall(getgenv)
+            if ok and type(value) == "table" then
+                environment = value
+            end
+        end
+        for _, name in ipairs({ "identifyexecutor", "getexecutorname" }) do
+            local fn = rawget(environment, name) or rawget(_G, name)
+            if type(fn) == "function" then
+                local ok, value = pcall(fn)
+                if ok and value ~= nil and tostring(value) ~= "" then
+                    return tostring(value)
+                end
+            end
+        end
+        return "-"
+    end
+    local function deviceValue()
+        local ok, input = pcall(game.GetService, game, "UserInputService")
+        if not ok or not input then
+            return "-"
+        end
+        if input.TouchEnabled then
+            return "Mobile"
+        end
+        if input.GamepadEnabled and not input.KeyboardEnabled then
+            return "Console"
+        end
+        return "Desktop"
+    end
+    local function inputValue()
+        local ok, input = pcall(game.GetService, game, "UserInputService")
+        if not ok or not input then
+            return "-"
+        end
+        local parts = {}
+        if input.TouchEnabled then
+            parts[#parts + 1] = "Touch"
+        end
+        if input.GamepadEnabled then
+            parts[#parts + 1] = "Gamepad"
+        end
+        if input.KeyboardEnabled or input.MouseEnabled then
+            parts[#parts + 1] = "KB/M"
+        end
+        return #parts > 0 and table.concat(parts, ", ") or "-"
+    end
+    local function resolutionValue()
+        local ok, camera = pcall(function()
+            return workspace.CurrentCamera
+        end)
+        if ok and camera and camera.ViewportSize then
+            return string.format(
+                "%dx%d",
+                math.floor(camera.ViewportSize.X),
+                math.floor(camera.ViewportSize.Y)
+            )
+        end
+        return "-"
+    end
+    local function qualityValue()
+        local ok, settings = pcall(function()
+            return UserSettings():GetService("UserGameSettings")
+        end)
+        if not ok or not settings then
+            return "-"
+        end
+        local quality = settings.SavedQualityLevel
+        return quality and tostring(quality.Name or quality) or "-"
+    end
+    local function localeValue()
+        local ok, service = pcall(game.GetService, game, "LocalizationService")
+        if not ok or not service then
+            return "-"
+        end
+        return tostring(service.RobloxLocaleId or service.SystemLocaleId or "-")
     end
     local function userIdValue()
         local player = localPlayer()
@@ -354,6 +528,8 @@ return function(MiniBlock)
             place = dataModelValue("PlaceId"),
             players = tostring(playerCount()),
             player = playerLabel(),
+            username = usernameValue(),
+            team = teamValue(),
             ping = pingValue(),
             health = healthValue(),
             position = positionValue(),
@@ -361,12 +537,24 @@ return function(MiniBlock)
             userid = userIdValue(),
             member = memberValue(),
             mapname = placeNameValue(),
+            creator = creatorValue(),
+            genre = genreValue(),
+            placeversion = placeVersionValue(),
+            gameid = gameIdValue(),
+            servertime = serverTimeValue(),
             maxplayers = maxPlayersValue(),
             joined = tostring(MiniBlock._playerJoined or 0),
             left = tostring(MiniBlock._playerLeft or 0),
             friends = friendsValue(),
             fps = fpsValue(),
             memory = memoryValue(),
+            platform = platformValue(),
+            executor = executorValue(),
+            device = deviceValue(),
+            input = inputValue(),
+            resolution = resolutionValue(),
+            quality = qualityValue(),
+            locale = localeValue(),
             version = tostring(MiniBlock.Version or ""),
             extra = toggleStatusConfig().Extra,
         }
@@ -411,7 +599,15 @@ return function(MiniBlock)
         owner.Config.ToggleFieldOrder = order
     end
 
-    local function appendToggleValue(parts, key, values, config)
+    local function paintCapsule(value, color)
+        local text = tostring(value)
+        if type(color) == "string" and color ~= "" then
+            return "[color=#" .. color .. "]" .. text .. "[/color]"
+        end
+        return text
+    end
+
+    local function appendToggleValue(parts, key, values, config, labelColor, valueColor)
         local entry = findStatusField(key)
         if not entry or not config[entry.key] then
             return
@@ -421,23 +617,32 @@ return function(MiniBlock)
             return
         end
         if entry.raw then
-            parts[#parts + 1] = tostring(value)
+            parts[#parts + 1] = paintCapsule(value, valueColor)
         else
-            parts[#parts + 1] = MiniBlock:T("toggle_" .. key:lower()) .. " " .. tostring(value)
+            parts[#parts + 1] = paintCapsule(
+                MiniBlock:T(entry.label or ("toggle_" .. key:lower())),
+                labelColor
+            ) .. " " .. paintCapsule(value, valueColor)
         end
     end
 
     local function statusText()
         local config, values = toggleStatusConfig(), statusValues()
+        local labelColor = type(MiniBlock.Config.CapsuleTextColor) == "string"
+                and MiniBlock.Config.CapsuleTextColor
+            or ""
+        local valueColor = type(MiniBlock.Config.CapsuleValueColor) == "string"
+                and MiniBlock.Config.CapsuleValueColor
+            or ""
         local parts = {}
         if config.Template ~= "" then
             local rendered = renderTemplate(config.Template, values)
             if rendered ~= "" then
-                parts[#parts + 1] = rendered
+                parts[#parts + 1] = paintCapsule(rendered, valueColor)
             end
         else
             for _, key in ipairs(ensureToggleOrder(MiniBlock)) do
-                appendToggleValue(parts, key, values, config)
+                appendToggleValue(parts, key, values, config, labelColor, valueColor)
             end
             for _, field in ipairs(MiniBlock._toggleFields or {}) do
                 local value = field.Value
@@ -447,12 +652,16 @@ return function(MiniBlock)
                 end
                 if value ~= nil and tostring(value) ~= "" then
                     local name = type(field.Name) == "string" and field.Name or ""
-                    parts[#parts + 1] = name ~= "" and (name .. " " .. tostring(value))
-                        or tostring(value)
+                    local color = type(field.Color) == "string" and field.Color or labelColor
+                    local colorValue = type(field.ValueColor) == "string" and field.ValueColor
+                        or valueColor
+                    parts[#parts + 1] = name ~= ""
+                            and (paintCapsule(name, color) .. " " .. paintCapsule(value, colorValue))
+                        or paintCapsule(value, colorValue)
                 end
             end
             if config.Extra ~= "" then
-                parts[#parts + 1] = config.Extra
+                parts[#parts + 1] = paintCapsule(config.Extra, labelColor)
             end
         end
         return (table.concat(parts, " · "):gsub("[%c]", " "))
@@ -479,7 +688,14 @@ return function(MiniBlock)
         local available = math.max(0, maxWidth - TOGGLE_PAD * 2 - buttonWidth - TOGGLE_GAP)
         local infoWidth = placeholder and 24
             or math.min(
-                math.max(0, measureText(Utilities.PlainText(text), textSize, self.Theme.fontSoft)),
+                math.max(
+                    0,
+                    measureText(
+                        Utilities.PlainText(Utilities.RichText(text)),
+                        textSize,
+                        self.Theme.fontSoft
+                    )
+                ),
                 available
             )
         local height = math.max(TOGGLE_HEIGHT, textSize + 14)
@@ -503,6 +719,69 @@ return function(MiniBlock)
         Utilities.clampToViewport(bar, TOGGLE_MARGIN)
         self._toggleStatusText = text
         return true
+    end
+
+    local function normalizeCapsuleColor(value)
+        if value == nil or value == false or value == "" or value == "default" then
+            return ""
+        end
+        return Utilities.ColorHex(value)
+    end
+
+    function MiniBlock:SetCapsuleTextColor(value, persist)
+        local hex = normalizeCapsuleColor(value)
+        if hex == nil then
+            return false
+        end
+        self.Config.CapsuleTextColor = hex
+        self:RefreshToggleStatus()
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    function MiniBlock:SetCapsuleValueColor(value, persist)
+        local hex = normalizeCapsuleColor(value)
+        if hex == nil then
+            return false
+        end
+        self.Config.CapsuleValueColor = hex
+        self:RefreshToggleStatus()
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    function MiniBlock:SetCapsuleColors(colors, persist)
+        if type(colors) ~= "table" then
+            return false
+        end
+        local changed = false
+        if colors.Text ~= nil then
+            local hex = normalizeCapsuleColor(colors.Text)
+            if hex == nil then
+                return false
+            end
+            self.Config.CapsuleTextColor = hex
+            changed = true
+        end
+        if colors.Value ~= nil then
+            local hex = normalizeCapsuleColor(colors.Value)
+            if hex == nil then
+                return false
+            end
+            self.Config.CapsuleValueColor = hex
+            changed = true
+        end
+        if changed then
+            self:RefreshToggleStatus()
+            if persist ~= false then
+                self:SaveSettings()
+            end
+        end
+        return changed
     end
 
     function MiniBlock:SetAllStatusFields(enabled, persist)
@@ -756,6 +1035,16 @@ return function(MiniBlock)
                 end,
             }
         end
+        local function capsuleColor3(key, fallback)
+            local raw = self.Config[key]
+            if type(raw) == "string" and raw ~= "" then
+                local ok, color = pcall(Color3.fromHex, raw)
+                if ok and typeof(color) == "Color3" then
+                    return color
+                end
+            end
+            return fallback or self.Theme.text
+        end
         local function copyPlayerInfo()
             local values = statusValues()
             local account = player and string.format("%dd", tonumber(player.AccountAge) or 0) or "-"
@@ -836,6 +1125,28 @@ return function(MiniBlock)
                 end,
             },
             {
+                Name = "Text color",
+                NameKey = "capsule_text_color",
+                Type = "color",
+                Icon = "lucide:type",
+                Default = capsuleColor3("CapsuleTextColor", self.Theme.text),
+                Callback = function(value)
+                    self:SetCapsuleTextColor(value, false)
+                    self:SaveSettings()
+                end,
+            },
+            {
+                Name = "Value color",
+                NameKey = "capsule_value_color",
+                Type = "color",
+                Icon = "lucide:palette",
+                Default = capsuleColor3("CapsuleValueColor", self.Theme.accent),
+                Callback = function(value)
+                    self:SetCapsuleValueColor(value, false)
+                    self:SaveSettings()
+                end,
+            },
+            {
                 Name = "Basic fields",
                 NameKey = "status_basic",
                 Type = "submenu",
@@ -853,6 +1164,8 @@ return function(MiniBlock)
                 Icon = "lucide:user",
                 Options = {
                     statusToggle("Player", "toggle_player", "Player"),
+                    statusToggle("Username", "toggle_username", "Username"),
+                    statusToggle("Team", "toggle_team", "Team"),
                     statusToggle("User ID", "toggle_user_id", "UserId"),
                     statusToggle("Account age", "toggle_account", "Account"),
                     statusToggle("Membership", "toggle_member", "Member"),
@@ -867,12 +1180,17 @@ return function(MiniBlock)
                 Icon = "lucide:map",
                 Options = {
                     statusToggle("Map name", "toggle_map_name", "MapName"),
+                    statusToggle("Creator", "toggle_creator", "Creator"),
+                    statusToggle("Genre", "toggle_genre", "Genre"),
+                    statusToggle("Place version", "toggle_place_version", "PlaceVersion"),
+                    statusToggle("Game ID", "toggle_game_id", "GameId"),
                     statusToggle("Place ID", "toggle_place", "Place"),
                     statusToggle("Job ID", "toggle_job", "Job"),
                     statusToggle("Players", "toggle_players", "Players"),
                     statusToggle("Max players", "toggle_max_players", "MaxPlayers"),
                     statusToggle("Joined", "toggle_joined", "Joined"),
                     statusToggle("Left", "toggle_left", "Left"),
+                    statusToggle("Server time", "toggle_server_time", "ServerTime"),
                     statusToggle("Server contacts", "toggle_friends", "Friends"),
                 },
             },
@@ -885,6 +1203,13 @@ return function(MiniBlock)
                     statusToggle("Ping", "toggle_ping", "Ping"),
                     statusToggle("FPS", "toggle_fps", "FPS"),
                     statusToggle("Memory", "toggle_memory", "Memory"),
+                    statusToggle("Platform", "toggle_platform", "Platform"),
+                    statusToggle("Executor", "toggle_executor", "Executor"),
+                    statusToggle("Device", "toggle_device", "Device"),
+                    statusToggle("Input", "toggle_input", "Input"),
+                    statusToggle("Resolution", "toggle_resolution", "Resolution"),
+                    statusToggle("Quality", "toggle_quality", "Quality"),
+                    statusToggle("Locale", "toggle_locale", "Locale"),
                 },
             },
             {

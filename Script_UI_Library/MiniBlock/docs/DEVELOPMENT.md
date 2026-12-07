@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 12.3.16.1
+Version: 12.3.17.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.16.1` = 12th update overall, 3rd that day, 16th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.17.1` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.16.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.17.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
 
 ## Features
 
@@ -79,7 +79,7 @@ The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 12.3.16.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.17.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 The fields are version, entry, loaded/total modules, local/web counts, the resolved base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Local`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:
@@ -287,6 +287,9 @@ MiniBlock:SetToggleStatus({
     Template = "{time} · {uptime} · E{errors} · {job} · {place}",
 }, false)
 
+MiniBlock:SetCapsuleTextColor("#FFD166") -- label color
+MiniBlock:SetCapsuleValueColor("#7DBEFF") -- value color
+MiniBlock:SetCapsuleColors({ Text = "#FFD166", Value = "#7DBEFF" })
 MiniBlock:ResetTogglePosition()
 MiniBlock:SetTogglePosition(24, 6)
 MiniBlock:GetToggleStatus()
@@ -299,7 +302,7 @@ MiniBlock:SetAllStatusFields(true, false)
 
 Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{mapname}`, `{players}`, `{maxplayers}`, `{joined}`, `{left}`, `{friends}`, `{player}`, `{userid}`, `{member}`, `{ping}`, `{health}`, `{position}`, `{account}`, `{fps}`, `{memory}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
 
-Clicking the status area opens a settings submenu. Status switches are grouped into four child submenus opened at the tap position: **Basic fields** (time/runtime/errors), **Player fields** (player, User ID, account, membership, health, position), **Map & server** (map name, place/job, current/max players, joined/left totals, server contacts) and **System fields** (ping, FPS, memory). Language, theme, save/reload/reset, copy player info, open console, reset position, clear errors and close stay in the main list. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
+Clicking the status area opens a settings submenu. Status switches are grouped into four child submenus opened at the tap position: **Basic fields** (time/runtime/errors), **Player fields** (player, username, team, User ID, account, membership, health, position), **Map & server** (map name, creator, genre, place version, place/game/job IDs, current/max players, joined/left totals, server contacts, server uptime) and **System fields** (ping, FPS, memory, platform, executor, device, input, resolution, quality, locale). Text and value colors are editable in the same menu. Language, theme, save/reload/reset, copy player info, open console, reset position, clear errors and close stay in the main list. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
 
 ## Customization and branding
 
@@ -525,9 +528,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.16.1
+Version: 12.3.17.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.16.1` = 12th update overall, 3rd that day, 16th cumulative minor release, patch 1.
+Versioning: `total.today.minor.patch`. Example: `12.3.17.1` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

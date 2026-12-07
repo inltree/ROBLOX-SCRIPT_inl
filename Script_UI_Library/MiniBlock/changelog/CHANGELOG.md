@@ -4,7 +4,19 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
+
+### Added
+
+- Capsule info expanded from the Nameless Admin snapshot layout: username, team, map creator/genre/version, game ID, server uptime, platform, executor, device, input method, resolution, quality and locale; grouped into Player / Map & server / System.
+- Custom capsule label and value colors via `SetCapsuleTextColor`, `SetCapsuleValueColor`, `SetCapsuleColors` and two color controls in the capsule menu.
+
+### Fixed
+
+- Missing translation keys (`copy`, `load_settings`, `reset_settings`, `defaults_preview`, `settings_loaded`) and camel-case status labels (`UserId`, `MapName`, `MaxPlayers`, `PlaceVersion`, `GameId`, `ServerTime`) now resolve correctly.
+
+
+## [12.3.17.1] - 2026-12-07
 
 ### Added
 
@@ -12,14 +24,14 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Automatic UI language: `LanguageAuto` checks `LocalizationService.SystemLocaleId`, `RobloxLocaleId` and `Player.LocaleId`; `zh*` selects `zh-cn`. `SetLanguage("auto")` and `DetectLanguage()` are public.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Fixed
 
 - `shortcutClick` referenced `hasDetailsOption` before its local definition, so button shortcuts raised `MiniBlock-E2002` with "attempt to call a nil value". The helper now precedes all callers, with a regression test for pinned button shortcuts.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Fixed
 
@@ -33,14 +45,14 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Status field lists collapsed into one `STATUS_FIELDS` source; dead code removed (gradientStrip, blend, choiceIndex, shortcutSimple, duplicate pickerHeight); `menu:Set` returns the control result; Dynamic option functions receive the control.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Added
 
 - Dynamic dropdown options: `Menu:SetOptions(name, options)` refreshes a closed or open picker in place, `Menu:RefreshOptions(name)` re-runs an `Options = function()` source, and `Options` may be a function re-read on every open. Invalid selections fall back or are filtered.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Added
 
@@ -53,7 +65,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Added `scripts/check.sh` for syntax, version and regression automation.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Fixed
 
@@ -62,7 +74,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Collapsing a parent menu no longer hides or closes its submenu, dropdown and child windows; hiding/destroying the parent still closes them.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Added
 
@@ -75,7 +87,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - New Chinese labels use four-character wording (`基础显示`, `玩家信息`, `地图服务`, `系统信息`, `同服好友`).
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Fixed
 
@@ -84,7 +96,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Capsule status fields now follow activation order instead of a fixed sequence.
 
 
-## [12.3.16.1] - 2026-12-07
+## [12.3.17.1] - 2026-12-07
 
 ### Added
 

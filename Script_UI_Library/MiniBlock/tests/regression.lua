@@ -1720,7 +1720,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.16.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.17.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1993,6 +1993,37 @@ loaded:ResetTogglePosition()
 assert(info.Text:match("%d%d:%d%d:%d%d"), "local clock missing")
 assert(info.Text:match(loaded:T("toggle_uptime")), "runtime label missing")
 assert(info.Text:match(loaded:T("toggle_errors")), "error label missing")
+loaded:SetCapsuleTextColor("#FF0000", false)
+loaded:SetCapsuleValueColor("00FF00", false)
+assert(
+    info.Text:find('color="#FF0000"', 1, true) and info.Text:find('color="#00FF00"', 1, true),
+    "capsule custom colors missing"
+)
+loaded:SetCapsuleColors({ Text = "default", Value = "default" }, false)
+assert(
+    loaded.Config.CapsuleTextColor == "" and loaded.Config.CapsuleValueColor == "",
+    "capsule colors did not reset"
+)
+loaded:EnableAllStatusFields(false)
+for _, key in ipairs({
+    "toggle_username",
+    "toggle_team",
+    "toggle_creator",
+    "toggle_genre",
+    "toggle_place_version",
+    "toggle_game_id",
+    "toggle_server_time",
+    "toggle_platform",
+    "toggle_executor",
+    "toggle_device",
+    "toggle_input",
+    "toggle_resolution",
+    "toggle_quality",
+    "toggle_locale",
+}) do
+    assert(info.Text:find(loaded:T(key), 1, true), "NA info field missing: " .. key)
+end
+loaded:DisableAllStatusFields(false)
 do
     loaded:SetToggleStatus({
         Template = "",
@@ -2098,7 +2129,9 @@ assert(
         and statusMenu.controls["Copy player info"]
         and statusMenu.controls["Map & server"]
         and statusMenu.controls["System fields"]
-        and statusMenu.controls["Open console"],
+        and statusMenu.controls["Open console"]
+        and statusMenu.controls["Text color"]
+        and statusMenu.controls["Value color"],
     "built-in settings are missing from the capsule menu"
 )
 press(statusMenu.controls["Player fields"].row, false)
@@ -2345,7 +2378,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.16.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.17.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2370,7 +2403,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.16%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.17%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),
