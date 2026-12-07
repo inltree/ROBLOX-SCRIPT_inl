@@ -13,7 +13,7 @@
 - 父菜单隐藏时自动关闭挂载的选择窗口；外部销毁时清理作用域。
 - 移除内置表情/Unicode 图标；下拉选中勾和复选框勾改用图片资源。
 - 新增 `MiniBlock:Confirm` 和 `MiniBlock:Dialog`：全屏遮罩、危险色、输入框、可复制代码块、带图标按钮、回调与 handle 方法。
-- Demo 补充 label/divider/keybind、确认/高级弹窗、全部通知位置，以及带 `Id`/`DestroyMenu` 的附加面板预览。
+- Demo 重排为“基础 → 选择 → 高级”；Settings 分为外观/行为；Utilities 分为快捷、交互、通知、危险。补充 label/divider/keybind、确认/高级弹窗、全部通知位置，以及带 `Id`/`DestroyMenu` 的附加面板预览。
 - 菜单标题、选项、通知、弹窗和胶囊状态支持轻量 Markdown：粗体、斜体、删除线、下划线、代码、自定义/命名颜色和标题；公开 `RichText`/`ColorText` 辅助方法。
 
 ### 变更

@@ -236,9 +236,11 @@ local corners = { "top-left", "top-right", "bottom-left", "bottom-right" }
 
 -- One showcase menu keeps the control examples easy to scan.
 local showcase = MiniBlock:Menu("Showcase", {
+    { Name = "Section basics", NameKey = "section_basic", Type = "label" },
     {
         Name = "Instructions",
         NameKey = "gallery_help",
+        Icon = "lucide:info",
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
@@ -247,6 +249,15 @@ local showcase = MiniBlock:Menu("Showcase", {
                 true,
                 { Key = "instructions", Duration = 12 }
             )
+        end,
+    },
+    {
+        Name = "Sample button",
+        NameKey = "button_sample",
+        Icon = "lucide:play",
+        Type = "button",
+        Callback = function()
+            notifyValue("button_sample", "MiniBlock")
         end,
     },
     {
@@ -283,6 +294,17 @@ local showcase = MiniBlock:Menu("Showcase", {
         end,
     },
     {
+        Name = "Note",
+        NameKey = "note",
+        Icon = "lucide:edit",
+        Type = "input",
+        PlaceholderKey = "input_hint",
+        Callback = function(value)
+            notifyValue("note", value)
+        end,
+    },
+    { Name = "Section choices", NameKey = "section_choice", Type = "label" },
+    {
         Name = "Mode",
         NameKey = "mode_sample",
         Icon = "lucide:list",
@@ -318,15 +340,13 @@ local showcase = MiniBlock:Menu("Showcase", {
         end,
     },
     {
-        Name = "Note",
-        NameKey = "note",
-        Icon = "lucide:edit",
-        Type = "input",
-        PlaceholderKey = "input_hint",
-        Callback = function(value)
-            notifyValue("note", value)
-        end,
+        Name = "Keybind",
+        NameKey = "keybind_sample",
+        Icon = "lucide:key",
+        Type = "keybind",
+        Default = "F",
     },
+    { Name = "Section advanced", NameKey = "section_advanced", Type = "label" },
     {
         Name = "Slider gallery",
         NameKey = "slider_gallery",
@@ -400,27 +420,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Icon = "lucide:edit",
         Type = "label",
     },
-    {
-        Name = "Divider",
-        NameKey = "divider_preview",
-        Type = "divider",
-    },
-    {
-        Name = "Keybind",
-        NameKey = "keybind_sample",
-        Icon = "lucide:key",
-        Type = "keybind",
-        Default = "F",
-    },
-    {
-        Name = "Test notification",
-        NameKey = "test_notice",
-        Icon = "lucide:bell",
-        Type = "button",
-        Callback = function()
-            MiniBlock:Notify("MiniBlock 12.3.9.2", MiniBlock:T("ready"), true, { Key = "preview" })
-        end,
-    },
+    { Name = "Divider", NameKey = "divider_preview", Type = "divider" },
 }, { TitleKey = "showcase", Icon = "lucide:grid" })
 
 showcase:Toggle()
@@ -497,6 +497,7 @@ end
 
 -- Settings groups deep options into submenus so the top level stays short.
 local settings = MiniBlock:Menu("Settings", {
+    { Name = "Section appearance", NameKey = "section_appearance", Type = "label" },
     {
         Name = "Style preset",
         NameKey = "style_preset",
@@ -540,6 +541,14 @@ local settings = MiniBlock:Menu("Settings", {
         },
     },
     {
+        Name = "Colors",
+        NameKey = "theme_colors",
+        Icon = "lucide:palette",
+        Type = "submenu",
+        Options = colorOptions,
+    },
+    { Name = "Section behavior", NameKey = "section_behavior", Type = "label" },
+    {
         Name = "Shortcut layout",
         NameKey = "shortcut_layout",
         Icon = "lucide:sliders",
@@ -578,19 +587,13 @@ local settings = MiniBlock:Menu("Settings", {
             },
         },
     },
-    {
-        Name = "Colors",
-        NameKey = "theme_colors",
-        Icon = "lucide:palette",
-        Type = "submenu",
-        Options = colorOptions,
-    },
 }, { TitleKey = "settings", Icon = "lucide:settings" })
 
 local notificationSequence = 0
 
 -- Utilities keeps shortcuts, notifications and diagnostics out of the gallery.
 MiniBlock:Menu("Utilities", {
+    { Name = "Section shortcuts", NameKey = "section_shortcuts", Type = "label" },
     {
         Name = "Pin examples",
         NameKey = "pin_examples",
@@ -629,6 +632,7 @@ MiniBlock:Menu("Utilities", {
             notifyValue("settings", MiniBlock:T("defaults_preview"))
         end,
     },
+    { Name = "Section interaction", NameKey = "section_interaction", Type = "label" },
     {
         Name = "Temporary window",
         NameKey = "temporary_window",
@@ -662,6 +666,110 @@ MiniBlock:Menu("Utilities", {
             end)
         end,
     },
+    {
+        Name = "Confirm dialog",
+        NameKey = "confirm_dialog",
+        Icon = "lucide:warning",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Confirm({
+                Title = MiniBlock:T("danger_action"),
+                Message = MiniBlock:T("confirm_message"),
+                Icon = "lucide:warning",
+                ConfirmText = MiniBlock:T("confirm_action"),
+                CancelText = MiniBlock:T("cancel"),
+                OnConfirm = function()
+                    MiniBlock:Notify(
+                        MiniBlock:T("confirm_dialog"),
+                        MiniBlock:T("confirm_done"),
+                        true,
+                        { Icon = "lucide:check" }
+                    )
+                end,
+            })
+        end,
+    },
+    {
+        Name = "Custom dialog",
+        NameKey = "custom_dialog",
+        Icon = "lucide:edit",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Dialog({
+                Title = MiniBlock:T("custom_dialog"),
+                Icon = "lucide:file",
+                Message = MiniBlock:T("confirm_message"),
+                Inputs = {
+                    { Name = "name", Label = "名称", Default = "MiniBlock" },
+                    { Name = "notes", Label = "备注", Multiline = true },
+                },
+                Code = {
+                    Text = "print('MiniBlock dialog')",
+                    Copyable = true,
+                    Height = 84,
+                },
+                Buttons = {
+                    {
+                        Name = "DialogSave",
+                        Text = MiniBlock:T("save"),
+                        Icon = "lucide:save",
+                        Style = "primary",
+                        Callback = function(values)
+                            MiniBlock:Notify(
+                                MiniBlock:T("custom_dialog"),
+                                tostring(values.name or ""),
+                                true,
+                                { Icon = "lucide:check" }
+                            )
+                        end,
+                    },
+                    {
+                        Name = "DialogCancel",
+                        Text = MiniBlock:T("cancel"),
+                        Icon = "lucide:x",
+                        Style = "secondary",
+                    },
+                },
+            })
+        end,
+    },
+    {
+        Name = "Additional panel",
+        NameKey = "second_panel",
+        Icon = "lucide:grid",
+        Type = "button",
+        Callback = function()
+            local panel = MiniBlock:GetMenu("demo-secondary")
+            if not panel then
+                panel = MiniBlock:Menu("Second panel", {
+                    { Name = "Second toggle", Type = "toggle", Default = false },
+                    {
+                        Name = "Close",
+                        Type = "button",
+                        Callback = function()
+                            MiniBlock:DestroyMenu("demo-secondary")
+                        end,
+                    },
+                }, { Id = "demo-secondary", Title = MiniBlock:T("second_panel") })
+            end
+            if panel then
+                panel:Show(true)
+                if not panel.expanded then
+                    panel:Toggle()
+                end
+            end
+        end,
+    },
+    {
+        Name = "Destroy panel",
+        NameKey = "destroy_panel",
+        Icon = "lucide:x",
+        Type = "button",
+        Callback = function()
+            MiniBlock:DestroyMenu("demo-secondary")
+        end,
+    },
+    { Name = "Section notifications", NameKey = "section_notifications", Type = "label" },
     {
         Name = "Notifications",
         NameKey = "notifications",
@@ -836,109 +944,7 @@ MiniBlock:Menu("Utilities", {
             },
         },
     },
-    {
-        Name = "Confirm dialog",
-        NameKey = "confirm_dialog",
-        Icon = "lucide:warning",
-        Type = "button",
-        Callback = function()
-            MiniBlock:Confirm({
-                Title = MiniBlock:T("danger_action"),
-                Message = MiniBlock:T("confirm_message"),
-                Icon = "lucide:warning",
-                ConfirmText = MiniBlock:T("confirm_action"),
-                CancelText = MiniBlock:T("cancel"),
-                OnConfirm = function()
-                    MiniBlock:Notify(
-                        MiniBlock:T("confirm_dialog"),
-                        MiniBlock:T("confirm_done"),
-                        true,
-                        { Icon = "lucide:check" }
-                    )
-                end,
-            })
-        end,
-    },
-    {
-        Name = "Custom dialog",
-        NameKey = "custom_dialog",
-        Icon = "lucide:edit",
-        Type = "button",
-        Callback = function()
-            MiniBlock:Dialog({
-                Title = MiniBlock:T("custom_dialog"),
-                Icon = "lucide:file",
-                Message = MiniBlock:T("confirm_message"),
-                Inputs = {
-                    { Name = "name", Label = "名称", Default = "MiniBlock" },
-                    { Name = "notes", Label = "备注", Multiline = true },
-                },
-                Code = {
-                    Text = "print('MiniBlock dialog')",
-                    Copyable = true,
-                    Height = 84,
-                },
-                Buttons = {
-                    {
-                        Name = "DialogSave",
-                        Text = MiniBlock:T("save"),
-                        Icon = "lucide:save",
-                        Style = "primary",
-                        Callback = function(values)
-                            MiniBlock:Notify(
-                                MiniBlock:T("custom_dialog"),
-                                tostring(values.name or ""),
-                                true,
-                                { Icon = "lucide:check" }
-                            )
-                        end,
-                    },
-                    {
-                        Name = "DialogCancel",
-                        Text = MiniBlock:T("cancel"),
-                        Icon = "lucide:x",
-                        Style = "secondary",
-                    },
-                },
-            })
-        end,
-    },
-    {
-        Name = "Additional panel",
-        NameKey = "second_panel",
-        Icon = "lucide:grid",
-        Type = "button",
-        Callback = function()
-            local panel = MiniBlock:GetMenu("demo-secondary")
-            if not panel then
-                panel = MiniBlock:Menu("Second panel", {
-                    { Name = "Second toggle", Type = "toggle", Default = false },
-                    {
-                        Name = "Close",
-                        Type = "button",
-                        Callback = function()
-                            MiniBlock:DestroyMenu("demo-secondary")
-                        end,
-                    },
-                }, { Id = "demo-secondary", Title = MiniBlock:T("second_panel") })
-            end
-            if panel then
-                panel:Show(true)
-                if not panel.expanded then
-                    panel:Toggle()
-                end
-            end
-        end,
-    },
-    {
-        Name = "Destroy panel",
-        NameKey = "destroy_panel",
-        Icon = "lucide:x",
-        Type = "button",
-        Callback = function()
-            MiniBlock:DestroyMenu("demo-secondary")
-        end,
-    },
+    { Name = "Section danger", NameKey = "section_danger", Type = "label" },
     {
         Name = "Destroy interface",
         NameKey = "destroy_interface",

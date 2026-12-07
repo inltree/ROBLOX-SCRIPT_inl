@@ -535,9 +535,9 @@ Demo 由三个顶层菜单组成，深层选项收进子菜单：
 
 | 菜单 | 内容 |
 |---|---|
-| Showcase | 说明、开关 + Details、复选框、下拉子窗口、可视化颜色、输入、滑块、子菜单、通知、标签/分隔线/按键绑定 |
-| Settings | 预设、Layout、Surface、快捷排版、Behavior、Colors（语言/主题/配置/状态统一在胶囊设置） |
-| Utilities | 收藏示例、清除收藏、重新加载、默认值、临时窗口、隐藏两秒、通知位置、Diagnostics、确认/高级弹窗、附加面板、销毁 |
+| Showcase | 基础控件（说明/按钮/开关/复选框/输入）→ 选择控件（下拉/颜色/按键绑定）→ 高级组件（滑块/子菜单/富文本/分隔线） |
+| Settings | 外观设置（预设/Layout/Surface/Colors）→ 行为设置（快捷排版/Behavior）；语言、主题、配置、状态在胶囊设置 |
+| Utilities | 快捷配置（收藏/重载/默认值）→ 交互弹窗（临时窗口/隐藏/确认弹窗/高级弹窗/附加面板/销毁面板）→ 通知演示 → Diagnostics → 危险操作 |
 
 Settings 的 Behavior、Colors 和 Utilities 的 Notifications、Diagnostics 都是按需创建的子菜单。启动只展开 Showcase；Notifications 里可切换四角、居中、上/下居中和自由位置。
 
