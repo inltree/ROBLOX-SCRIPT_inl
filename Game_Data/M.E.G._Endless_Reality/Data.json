@@ -21,7 +21,6 @@
         "Twin": "双胞胎",
         "TheVirus": "病毒",
         "Window": "窗户",
-        "CheaterMedkit": "作弊医疗箱[物品]",
         "Partygoer": "派对客",
         "Bacteria": "细菌",
         "DeathMoth": "死亡飞蛾",
@@ -98,7 +97,6 @@
         "Twin": "Twin",
         "TheVirus": "Virus",
         "Window": "Window",
-        "CheaterMedkit": "Cheater Medkit [Item]",
         "Bacteria": "Bacteria",
         "DeathMoth": "Death Moth",
         "DeathMoths": "Death Moths",
@@ -157,7 +155,8 @@
         "Item": "目标",
         "Item2": "目标2",
         "ItemL": "目标L",
-        "ItemF": "目标F"
+        "ItemF": "目标F",
+        "CheaterMedkit": "作弊医疗箱[物品]"
     },
     "itemMappingsEn": {
         "PowerBox": "Power Box",
@@ -165,6 +164,31 @@
         "Item": "Objective",
         "Item2": "Objective 2",
         "ItemL": "Objective L",
-        "ItemF": "Objective F"
+        "ItemF": "Objective F",
+        "CheaterMedkit": "Cheater Medkit [Item]"
+    },
+    "objectiveMappings": {
+        "PowerBox": "电源箱",
+        "Crate": "板条箱",
+        "Keycard": "钥匙卡",
+        "KeycardScanner": "读卡器",
+        "Item": "任务物品",
+        "Item2": "任务物品",
+        "ItemL": "提灯",
+        "ItemF": "精致箱",
+        "PuzzleActivation1": "机关",
+        "Radio_FUN": "收音机"
+    },
+    "objectiveMappingsEn": {
+        "PowerBox": "Power Box",
+        "Crate": "Crate",
+        "Keycard": "Keycard",
+        "KeycardScanner": "Keycard Scanner",
+        "Item": "Objective Item",
+        "Item2": "Objective Item",
+        "ItemL": "Lantern",
+        "ItemF": "Fancy Case",
+        "PuzzleActivation1": "Puzzle Switch",
+        "Radio_FUN": "Radio"
     }
 }

@@ -109,6 +109,8 @@ local DataCache = {
     entityMappingsEn = {},
     itemMappings = {},
     itemMappingsEn = {},
+    objectiveMappings = {},
+    objectiveMappingsEn = {},
 }
 local DisplayRecords = {}
 local DisplayThread = nil
@@ -439,23 +441,81 @@ local function startDisplayThread()
 end
 
 --==========================================================================
--- 数据映射
+-- 数据映射（分文件，保留旧 Data.json 回退）
 --==========================================================================
-task.spawn(function()
+local DATA_BASE = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/"
+
+local function fetchJson(name)
     local ok, result = pcall(function()
-        local response = game:HttpGet(
-            "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/Data.json",
-            true
-        )
-        return HttpService:JSONDecode(response)
+        return HttpService:JSONDecode(game:HttpGet(DATA_BASE .. name, true))
     end)
-    if ok and type(result) == "table" then
-        NameCache = {}
-        DataCache.entityMappings = result.entityMappings or {}
-        DataCache.entityMappingsEn = result.entityMappingsEn or {}
-        DataCache.itemMappings = result.itemMappings or {}
-        DataCache.itemMappingsEn = result.itemMappingsEn or {}
-    else
+    return ok and type(result) == "table" and result or nil
+end
+
+local function applyData(entities, items, objectives)
+    NameCache = {}
+    if entities then
+        DataCache.entityMappings = entities.entityMappings or {}
+        DataCache.entityMappingsEn = entities.entityMappingsEn or {}
+    end
+    if items then
+        DataCache.itemMappings = items.itemMappings or {}
+        DataCache.itemMappingsEn = items.itemMappingsEn or {}
+    end
+    if objectives then
+        DataCache.objectiveMappings = objectives.objectiveMappings or {}
+        DataCache.objectiveMappingsEn = objectives.objectiveMappingsEn or {}
+    end
+end
+
+local function loadData()
+    local entities = fetchJson("entities.json")
+    local items = fetchJson("items.json")
+    local objectives = fetchJson("objectives.json")
+    local legacy = nil
+    if entities or items or objectives then
+        if not entities or not items or not objectives then
+            legacy = fetchJson("Data.json")
+        end
+        applyData(entities or legacy, items or legacy, objectives or legacy)
+        return true
+    end
+    legacy = fetchJson("Data.json")
+    if legacy then
+        applyData(legacy, legacy, legacy)
+        return true
+    end
+    return false
+end
+
+local function taskTargetName(target)
+    if not target then
+        return nil
+    end
+    local source = target
+    if target:IsA("ProximityPrompt") or target:IsA("ClickDetector") then
+        source = target.Parent or target
+    end
+    if source:IsA("BasePart") and source.Parent and source.Parent:IsA("Model") then
+        source = source.Parent
+    end
+    local name = source.Name
+    local base = name:gsub("%d+$", "")
+    local chinese = MiniBlock and MiniBlock.Config and MiniBlock.Config.Language == "zh-cn"
+    local maps = chinese
+            and { DataCache.objectiveMappings, DataCache.itemMappings, DataCache.entityMappings }
+        or { DataCache.objectiveMappingsEn, DataCache.itemMappingsEn, DataCache.entityMappingsEn }
+    for _, map in ipairs(maps) do
+        local resolved = resolveName(map, name) or resolveName(map, base)
+        if resolved then
+            return resolved
+        end
+    end
+    return name
+end
+
+task.spawn(function()
+    if not loadData() then
         notify("映射表加载失败，使用模型原名", false)
     end
 end)
@@ -572,6 +632,14 @@ end
 --==========================================================================
 -- 实体靠近提示
 --==========================================================================
+local EntityAlert = false
+local AlertDistance = 30
+local NearestEntity = nil
+local NearestDistance = nil
+local LastAlertModel = nil
+local LastAlertAt = 0
+local NextAlertScan = 0
+
 local function nearestEntity()
     local root = currentRoot()
     local folder = Workspace:FindFirstChild("NPCS")
@@ -631,13 +699,6 @@ end
 --==========================================================================
 local AutoTask = false
 local AutoTaskControl = nil
-local EntityAlert = false
-local AlertDistance = 30
-local NearestEntity = nil
-local NearestDistance = nil
-local LastAlertModel = nil
-local LastAlertAt = 0
-local NextAlertScan = 0
 local TaskThread = nil
 
 local function taskData()
@@ -663,6 +724,7 @@ local function taskData()
         task = task,
         text = tostring(task.Value or ""),
         target = target,
+        targetName = taskTargetName(target),
         progress = progress,
         complete = complete and complete.Value == true,
     }
@@ -673,7 +735,10 @@ function taskSummary()
     if not data then
         return "-"
     end
-    return data.text .. " " .. data.progress
+    return data.text
+        .. " "
+        .. data.progress
+        .. (data.targetName and (" → " .. data.targetName) or "")
 end
 
 function targetPart(target)
@@ -689,6 +754,9 @@ function targetPart(target)
     if target:IsA("Attachment") and target.Parent and target.Parent:IsA("BasePart") then
         return target.Parent
     end
+    if target:IsA("ProximityPrompt") or target:IsA("ClickDetector") then
+        return target.Parent and target.Parent:IsA("BasePart") and target.Parent or nil
+    end
     return target:FindFirstChildWhichIsA("BasePart", true)
 end
 
@@ -699,6 +767,18 @@ local function triggerTarget(target)
     local root = currentRoot()
     local firePrompt = fireproximityprompt
     local fireTouch = firetouchinterest
+    local fireClick = fireclickdetector
+    if target:IsA("ProximityPrompt") and type(firePrompt) == "function" then
+        pcall(firePrompt, target)
+    elseif target:IsA("ClickDetector") and type(fireClick) == "function" then
+        pcall(fireClick, target)
+    end
+    local directPart = targetPart(target)
+    if directPart and root and type(fireTouch) == "function" then
+        pcall(fireTouch, root, directPart, 0)
+        task.wait(0.03)
+        pcall(fireTouch, root, directPart, 1)
+    end
     for _, descendant in ipairs(target:GetDescendants()) do
         if descendant:IsA("ProximityPrompt") and type(firePrompt) == "function" then
             pcall(firePrompt, descendant)
@@ -979,19 +1059,8 @@ local function buildUi()
         Icon = "lucide:refresh",
         Callback = function()
             task.spawn(function()
-                local ok, result = pcall(function()
-                    return HttpService:JSONDecode(game:HttpGet(
-                        "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/Data.json",
-                        true
-                    ))
-                end)
-                if ok and type(result) == "table" then
-                    NameCache = {}
-                    DataCache.entityMappings = result.entityMappings or {}
-                    DataCache.entityMappingsEn = result.entityMappingsEn or {}
-                    DataCache.itemMappings = result.itemMappings or {}
-                    DataCache.itemMappingsEn = result.itemMappingsEn or {}
-                                notify("映射表已更新")
+                if loadData() then
+                    notify("映射表已更新")
                 else
                     notify("映射表加载失败", false)
                 end

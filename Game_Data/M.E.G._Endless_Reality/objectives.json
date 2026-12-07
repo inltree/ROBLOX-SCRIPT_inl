@@ -1,0 +1,26 @@
+{
+    "objectiveMappings": {
+        "PowerBox": "电源箱",
+        "Crate": "板条箱",
+        "Keycard": "钥匙卡",
+        "KeycardScanner": "读卡器",
+        "Item": "任务物品",
+        "Item2": "任务物品",
+        "ItemL": "提灯",
+        "ItemF": "精致箱",
+        "PuzzleActivation1": "机关",
+        "Radio_FUN": "收音机"
+    },
+    "objectiveMappingsEn": {
+        "PowerBox": "Power Box",
+        "Crate": "Crate",
+        "Keycard": "Keycard",
+        "KeycardScanner": "Keycard Scanner",
+        "Item": "Objective Item",
+        "Item2": "Objective Item",
+        "ItemL": "Lantern",
+        "ItemF": "Fancy Case",
+        "PuzzleActivation1": "Puzzle Switch",
+        "Radio_FUN": "Radio"
+    }
+}
