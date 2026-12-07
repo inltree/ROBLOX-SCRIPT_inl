@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261207-11.1.1
+Version: 20261207-11.2.1
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.1.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.2.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-11.1.1 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-11.2.1 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-11.1.1/` when `writefile` exists.
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-11.2.1/` when `writefile` exists.
 
 Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -76,7 +76,7 @@ Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web m
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261207-11.1.1 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261207-11.2.1 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
 ```
 
 The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
@@ -243,6 +243,40 @@ Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{players}`, `{pla
 
 Clicking the status area opens a full settings submenu: language, theme, save/reload/reset config, every status field, copy player info, reset position, clear errors and close. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
 
+## Customization and branding
+
+Public runtime customizations:
+
+```lua
+MiniBlock:SetBrand({
+    Name = "Tower UI",
+    CapsuleFormat = "{brand} · {state}",
+    SettingsTitle = "Tower UI settings",
+}, false)
+
+MiniBlock:SetMessage("hide", "Hide panel", "隐藏面板")
+MiniBlock:SetMessage("toggle_ping", "Latency", "网络延迟")
+
+MiniBlock:RegisterTheme("Mine", {
+    accent = Color3.fromRGB(120, 220, 180),
+    bg = "#121A1E",
+})
+MiniBlock:LoadTheme("FriendTheme", "https://example.com/theme.lua")
+MiniBlock:SetTheme("FriendTheme", false)
+
+MiniBlock:SetToggleStatus({
+    Template = "{player} · {ping} · {health}",
+    Fields = { { Name = "Job", Get = function() return game.JobId end } },
+}, false)
+MiniBlock:SetAppearance({ CornerRadius = 14, TextSize = 13 }, false)
+```
+
+Dynamic: brand/capsule format/settings title, themes and colors, appearance values, status fields/templates, all `Messages` strings, menu titles, control `NameKey`, icons, notification content, config profile and UI parent.
+
+Use the `Menu` title or `TitleKey` for menu titles, `Name`/`NameKey` for controls and `Icon` for icons. `SetMessage` changes the current run only; call it on startup if you need it again. `RegisterTheme`/`LoadTheme` accept Color3 or six-digit hex.
+
+Internal constants (layout defaults, error codes, module order, cache layout) should not be edited directly; use the public APIs or `Config`.
+
 ## Shortcuts and notifications
 
 Hold a toggle for about 0.5 s to pin it; the hold itself never toggles. Hold a shortcut to remove it. Only toggles can be pinned, each toggle has at most one shortcut, and the total is unlimited; the panel scrolls within `ShortcutMaxHeight` and scrolls to the newest pin automatically. All menus share one ordered, draggable, collapsible shortcut panel.
@@ -303,6 +337,7 @@ Defaults: width 196, row height 34, window radius 10, control radius 6, padding 
 | ToggleShowPosition / ToggleShowAccount | position / account age |
 | ToggleTemplate / ToggleExtra | template / custom text |
 | ToggleOffsetX / ToggleOffsetY | capsule offset |
+| BrandName / CapsuleFormat / SettingsTitle | brand, capsule format, settings title |
 | GuiParent | `core` prefers CoreGui (default); `player` prefers PlayerGui |
 
 `SetAppearance` validates the whole numeric batch and rejects invalid values without partial writes. `LoadSettings` reads `MiniBlock/settings.json` (change with `SetConfigPath`); `ResetSettings` restores defaults while keeping the path; `SaveSettings` returns success and an error.
@@ -356,9 +391,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261207-11.1.1
+Version: 20261207-11.2.1
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.1.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.2.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -404,6 +439,8 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | Top capsule | `SetToggleStatus`, `GetToggleStatus`, `SetTogglePosition`, `ResetTogglePosition`, `RefreshToggleStatus`, `ToggleStatusPanel`, `CloseStatusPanel` |
 | Appearance | `SetTheme`, `RegisterTheme`, `SetAppearance`, `SetStylePreset` |
 | Icons | `RegisterIcon`, `GetIcon`, `IconText`, `ResolveIcon`, `CreateIcon` |
+| Branding | `SetBrand`, `SetMessage` |
+| External themes | `LoadTheme`, `RegisterTheme` |
 | Shortcuts | `SetShortcutsCollapsed`, `SetShortcutPosition`, `ClearShortcuts` |
 | Notifications | `SetNotificationLayout` |
 | Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |

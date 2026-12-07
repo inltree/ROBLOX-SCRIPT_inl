@@ -1,8 +1,8 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **20261207-11.1.1**.
+Modular floating UI library for Roblox Luau. Current version: **20261207-11.2.1**.
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.1.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.2.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color and slider controls
@@ -82,6 +82,18 @@ local menu = MiniBlock:Menu("Tools", {
 
 MiniBlock:Notify("Done", "Saved", true, { Icon = "lucide:check" })
 ```
+
+## Customization
+
+```lua
+MiniBlock:SetBrand({ Name = "Tower UI", CapsuleFormat = "{brand} · {state}" }, false)
+MiniBlock:SetMessage("hide", "Hide panel", "隐藏面板")
+MiniBlock:RegisterTheme("Mine", { accent = "#78DCB4", bg = "#121A1E" })
+MiniBlock:LoadTheme("FriendTheme", "https://example.com/theme.lua")
+MiniBlock:SetTheme("FriendTheme", false)
+```
+
+See the development guide's customization section for the full list.
 
 ## Documentation
 

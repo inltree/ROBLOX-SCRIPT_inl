@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：20261207-11.1.1
+版本：20261207-11.2.1
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-11.1.1` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-11.2.1` 表示 2026-12-06、历史累计第 10 次更新、当天第 5 次、本次小版本第 1 次。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261207-11.1.1 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；20261207-11.2.1 精简 Demo、加入文本图标并统一文档结构。
 
 ## 特性
 
@@ -26,7 +26,7 @@ local MiniBlock = loadstring(game:HttpGet("https://raw.githubusercontent.com/inl
 assert(MiniBlock, "MiniBlock 加载失败")
 ```
 
-网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261207-11.1.1/`。
+网页入口会设置一次性的 `MiniBlockPreferWeb`，核心只从 `Script_UI_Library/MiniBlock/modules/*.luau` 读取模块，不读取本地 `MiniBlock` 目录；首次约 9 个请求，支持 `writefile` 时缓存到 `MiniBlock/cache/20261207-11.2.1/`。
 
 ### 本地加载
 
@@ -229,6 +229,44 @@ MiniBlock:ToggleStatusPanel()
 
 点击状态区打开完整设置子窗口：语言、主题、保存/重载/恢复默认配置、全部状态字段开关、复制玩家信息、重置默认位置、清零报错计数和关闭。玩家信息包含名称、User ID、账号年龄、会员状态、延迟、生命、坐标、地图/服务器与运行时间。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
 
+## 定制与品牌
+
+公开的可动态修改项：
+
+```lua
+-- 品牌名、顶部胶囊格式、胶囊设置窗口标题
+MiniBlock:SetBrand({
+    Name = "塔 UI",
+    CapsuleFormat = "{brand} · {state}", -- 也可以是 "{brand}" 或任意文本
+    SettingsTitle = "塔 UI 设置",
+}, false)
+
+-- 覆盖任意界面文案（key 来自 modules/messages.lua）
+MiniBlock:SetMessage("hide", "Hide panel", "隐藏面板")
+MiniBlock:SetMessage("toggle_ping", "Latency", "网络延迟")
+
+-- 外部/自制主题：直接注册表，或从 URL 加载
+MiniBlock:RegisterTheme("Mine", {
+    accent = Color3.fromRGB(120, 220, 180),
+    bg = "#121A1E",
+})
+MiniBlock:LoadTheme("FriendTheme", "https://example.com/theme.lua")
+MiniBlock:SetTheme("FriendTheme", false)
+
+-- 状态字段、模板、外观、菜单标题、控件名、图标
+MiniBlock:SetToggleStatus({
+    Template = "{player} · {ping} · {health}",
+    Fields = { { Name = "工作", Get = function() return game.JobId end } },
+}, false)
+MiniBlock:SetAppearance({ CornerRadius = 14, TextSize = 13 }, false)
+```
+
+可动态修改：品牌/胶囊格式/设置标题、主题、主题颜色、外观数值、状态字段与模板、所有 `Messages` 文案、菜单标题、控件 `NameKey`、控件图标、通知内容、配置档案路径、界面父级。
+
+菜单标题用 `Menu` 的第一个参数或 `TitleKey`；控件名称用 `Name`/`NameKey`；图标用 `Icon`。`SetMessage` 只改当前运行，不写入设置；需要持久化时在脚本启动时重新调用。`RegisterTheme`/`LoadTheme` 的颜色支持 Color3 或六位十六进制。
+
+内部实现（布局常量、错误码、模块加载顺序、缓存结构）不建议直接修改；请通过上面的 API 或 `Config` 中的公开字段调整。
+
 ## 快捷面板与通知
 
 长按开关约 0.5 秒创建快捷按钮，长按动作不会切换功能；长按快捷按钮只移除收藏。只有 toggle 可以收藏，每个 toggle 最多一个快捷按钮；收藏总数没有上限，面板在 `ShortcutMaxHeight` 内滚动，新增后会自动滚到最新按钮。所有菜单的收藏汇总到同一个快捷面板，按首次收藏顺序排列，可拖动、折叠，列数受宽度限制。
@@ -291,6 +329,7 @@ MiniBlock:SaveSettings()
 | ToggleShowPosition / ToggleShowAccount | 坐标 / 账号年龄 |
 | ToggleTemplate / ToggleExtra | 模板 / 自定义文字 |
 | ToggleOffsetX / ToggleOffsetY | 顶部胶囊偏移 |
+| BrandName / CapsuleFormat / SettingsTitle | 品牌名、胶囊格式、设置标题 |
 | GuiParent | `core` 优先 CoreGui（默认）或 `player` 优先 PlayerGui |
 
 `SetAppearance` 会校验数值范围；非法值整批拒绝，不会部分写入。`LoadSettings` 读取 `MiniBlock/settings.json`（可用 `SetConfigPath` 更换）；`ResetSettings` 恢复默认并保留路径；`SaveSettings` 返回成功与错误。
@@ -360,7 +399,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261207-11.1.1
+Version: 20261207-11.2.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -406,6 +445,8 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 顶部胶囊 | `SetToggleStatus`、`GetToggleStatus`、`SetTogglePosition`、`ResetTogglePosition`、`RefreshToggleStatus`、`ToggleStatusPanel`、`CloseStatusPanel` |
 | 主题外观 | `SetTheme`、`RegisterTheme`、`SetAppearance`、`SetStylePreset` |
 | 图标 | `RegisterIcon`、`GetIcon`、`IconText`、`ResolveIcon`、`CreateIcon` |
+| 品牌文案 | `SetBrand`、`SetMessage` |
+| 外部主题 | `LoadTheme`、`RegisterTheme` |
 | 快捷 | `SetShortcutsCollapsed`、`SetShortcutPosition`、`ClearShortcuts` |
 | 通知 | `SetNotificationLayout` |
 | 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |

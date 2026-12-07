@@ -419,6 +419,24 @@ return function(MiniBlock)
         return true
     end
 
+    function MiniBlock:CapsuleLabel(stateKey)
+        local brand = tostring(self.Config.BrandName or "MiniBlock")
+        local format = tostring(self.Config.CapsuleFormat or "{brand} · {state}")
+        local state = self:T(stateKey or "show")
+        local text = format
+            :gsub("{brand}", function()
+                return brand
+            end)
+            :gsub("{state}", function()
+                return state
+            end)
+        text = text:gsub("[%c]", " ")
+        if text == "" then
+            return brand .. " · " .. state
+        end
+        return text
+    end
+
     local function createVisibilityToggle(parent)
         local old = parent:FindFirstChild("MiniBlockVisibilityToggle")
         if old then
@@ -461,7 +479,7 @@ return function(MiniBlock)
             TextXAlignment = Enum.TextXAlignment.Center,
             TextTruncate = Enum.TextTruncate.AtEnd,
             ClipsDescendants = true,
-            Text = "MiniBlock · " .. MiniBlock:T("show"),
+            Text = MiniBlock:CapsuleLabel("show"),
             ZIndex = 10,
             Parent = bar,
         })
@@ -566,7 +584,15 @@ return function(MiniBlock)
             )
         end
 
-        local menu = self:Menu("Status settings", {
+        local customTitle = type(self.Config.SettingsTitle) == "string"
+                and self.Config.SettingsTitle
+            or ""
+        local menuTitle = customTitle ~= "" and customTitle or "Status settings"
+        local menuConfig = { isPopup = true, Icon = "lucide:settings" }
+        if customTitle == "" then
+            menuConfig.TitleKey = "capsule_settings"
+        end
+        local menu = self:Menu(menuTitle, {
             {
                 Name = "Language",
                 NameKey = "language",
@@ -692,11 +718,7 @@ return function(MiniBlock)
                     self:CloseStatusPanel()
                 end,
             },
-        }, {
-            isPopup = true,
-            TitleKey = "capsule_settings",
-            Icon = "lucide:settings",
-        })
+        }, menuConfig)
 
         if not menu then
             return
@@ -966,6 +988,53 @@ return function(MiniBlock)
         return self
     end
 
+    function MiniBlock:SetBrand(values, persist)
+        if type(values) ~= "table" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        if values.Name ~= nil then
+            local name = tostring(values.Name or "")
+            self.Config.BrandName = name ~= "" and name or "MiniBlock"
+        end
+        if values.CapsuleFormat ~= nil then
+            self.Config.CapsuleFormat = tostring(values.CapsuleFormat or "")
+        end
+        if values.SettingsTitle ~= nil then
+            self.Config.SettingsTitle = tostring(values.SettingsTitle or "")
+        end
+        if self._statusMenu then
+            pcall(self._statusMenu.Destroy, self._statusMenu)
+            self._statusMenu = nil
+        end
+        if self._toggleButton and self._toggleButton.Parent then
+            self._toggleButton.Text = self:CapsuleLabel(self._visible and "hide" or "restore")
+            self:RefreshToggleStatus()
+        end
+        if persist ~= false then
+            self:SaveSettings()
+        end
+        return true
+    end
+
+    function MiniBlock:SetMessage(key, en, zh)
+        if type(key) ~= "string" or key == "" then
+            return false
+        end
+        local current = self.Messages[key] or {}
+        self.Messages[key] = {
+            en = type(en) == "string" and en or current.en or key,
+            zh = type(zh) == "string" and zh or current.zh or current.en or key,
+        }
+        if self.ApplyTheme then
+            self:ApplyTheme()
+        end
+        if self._toggleButton and self._toggleButton.Parent then
+            self._toggleButton.Text = self:CapsuleLabel(self._visible and "hide" or "restore")
+            self:RefreshToggleStatus()
+        end
+        return true
+    end
+
     function MiniBlock:SetGuiParent(value, persist)
         if value ~= "core" and value ~= "player" then
             return false, self:T("MiniBlock-E3005")
@@ -1057,7 +1126,7 @@ return function(MiniBlock)
         self._visible = value
         self._gui.Enabled = value
         if self._toggleButton and self._toggleButton.Parent then
-            self._toggleButton.Text = "MiniBlock · " .. self:T(value and "hide" or "restore")
+            self._toggleButton.Text = self:CapsuleLabel(value and "hide" or "restore")
             self._toggleButton.TextColor3 = value and MiniBlock.Theme.text or MiniBlock.Theme.accent
             self:RefreshToggleStatus()
         end

@@ -1,4 +1,4 @@
-# MiniBlock 20261207-11.1.1 Testing Checklist
+# MiniBlock 20261207-11.2.1 Testing Checklist
 
 ## Load report
 
@@ -96,6 +96,13 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] Invalid names (with `..` or special characters) are rejected.
 - [ ] The same profile name in two maps/sessions reads its own file.
 
+## Customization and branding
+
+- [ ] `SetBrand` changes the brand, capsule format and settings title immediately and persists.
+- [ ] `SetMessage` overrides hide/restore or status labels immediately in the capsule and settings menu.
+- [ ] `RegisterTheme`/`LoadTheme` external themes apply via `SetTheme` and persist.
+- [ ] Menu titles, control NameKeys, icons, status templates and Config appearance fields can be changed at runtime.
+
 ## Multiple scripts and UI parent
 
 - [ ] The UI appears in CoreGui by default; if the executor rejects it, it falls back to PlayerGui without errors.
@@ -107,7 +114,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/MiniBlock.luau"))()` initializes the UI.
 - [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
-- [ ] With `writefile`, `MiniBlock/cache/20261207-11.1.1/` is created; offline reload still starts.
+- [ ] With `writefile`, `MiniBlock/cache/20261207-11.2.1/` is created; offline reload still starts.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
 

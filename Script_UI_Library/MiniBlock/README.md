@@ -1,8 +1,8 @@
 # MiniBlock
 
-模块化 Roblox Luau 浮窗 UI 库，当前版本 **20261207-11.1.1**。
+模块化 Roblox Luau 浮窗 UI 库，当前版本 **20261207-11.2.1**。
 
-版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-11.1.1` 表示 2026-12-06、历史第 10 次更新、当天第 5 次、本次第 1 个小修订。
+版本号规则：`YYYYMMDD-累计.当日.小版本`。例如 `20261207-11.2.1` 表示 2026-12-06、历史第 10 次更新、当天第 5 次、本次第 1 个小修订。
 
 - 菜单、子菜单、长按详情窗、快捷收藏、通知和顶部状态栏
 - 开关、复选框、按钮、输入框、下拉、颜色、滑块七类控件
@@ -87,6 +87,18 @@ MiniBlock:Notify("完成", "操作成功", true, { Icon = "lucide:check" })
 ```
 
 内置名称见[中文开发文档](docs/DEVELOPMENT_ZH.md#图标)或 [English development guide](docs/DEVELOPMENT.md#icons)。
+
+## 定制
+
+```lua
+MiniBlock:SetBrand({ Name = "塔 UI", CapsuleFormat = "{brand} · {state}" }, false)
+MiniBlock:SetMessage("hide", "Hide panel", "隐藏面板")
+MiniBlock:RegisterTheme("Mine", { accent = "#78DCB4", bg = "#121A1E" })
+MiniBlock:LoadTheme("FriendTheme", "https://example.com/theme.lua")
+MiniBlock:SetTheme("FriendTheme", false)
+```
+
+更多可改项见开发文档的“定制与品牌”。
 
 ## 文档
 

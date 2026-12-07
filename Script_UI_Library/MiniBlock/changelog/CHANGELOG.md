@@ -4,7 +4,21 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [20261207-11.1.1] - 2026-12-07
+## [20261207-11.2.1] - 2026-12-07
+
+### Added
+
+- `SetBrand` to change the brand name, capsule format (`{brand}` / `{state}`) and capsule settings title at runtime, with persistence.
+- `SetMessage` to override any UI string in English/Chinese and refresh bound controls immediately.
+- `LoadTheme` to load an external theme table from a URL, alongside `RegisterTheme`.
+
+### Changed
+
+- The capsule label is no longer hard-coded to `MiniBlock`; the default remains `MiniBlock · hide/restore`.
+- Added a customization checklist explaining which values are dynamic and which are internal.
+
+
+## [20261207-11.2.1] - 2026-12-07
 
 ### Changed
 
@@ -13,7 +27,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Removed unused files and old cache entries while keeping the compatibility entry and backups.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Changed
 
@@ -26,7 +40,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - `ResolveIcon`, `CreateIcon` and `IconPrefix` APIs.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Added
 
@@ -39,7 +53,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Settings are built with the normal MiniBlock menu, so scrolling, language switching and theme refresh work consistently.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Changed
 
@@ -48,7 +62,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - “Reset default position” still restores the top center.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Added
 
@@ -59,7 +73,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Documentation now explains that `MiniBlock/settings.json` is shared on a device and how profile switching behaves under the singleton.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Fixed
 
@@ -70,7 +84,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Docs clarify that only toggles can be pinned, each toggle has at most one shortcut, the total is unlimited, and the panel scrolls within `ShortcutMaxHeight`.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Added
 
@@ -83,7 +97,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - The console report stays on one line without indentation; runtime and bootstrap errors still copy to the clipboard automatically (runtime follows the auto-copy setting, enabled by default).
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Fixed
 
@@ -91,7 +105,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Collapsing the parent still hides every child window; clicking the submenu row restores it instead of getting stuck in the old state.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Fixed
 
@@ -105,11 +119,11 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Documentation covers singleton use across scripts, CoreGui/PlayerGui and adaptive placement.
 
 
-## [20261207-11.1.1] - 2026-12-06
+## [20261207-11.2.1] - 2026-12-06
 
 ### Added
 
-- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261207-11.1.1`.
+- Date-based versioning `YYYYMMDD-total.today.minor`, for example `20261207-11.2.1`.
 - Bilingual documentation: README, developer guide, testing checklist and changelog in Chinese and English.
 
 ### Changed
@@ -117,7 +131,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Reorganized folders: `loader/` for the loader, `modules/` for modules, `docs/` for guides, `changelog/` for release notes and `tests/` for regression tests.
 - The root `MiniBlock.lua` remains a compatibility entry so old local paths and web URLs keep working; the real loader moved to `loader/MiniBlock.lua`.
 - The demo stays at the root and now resolves `loader/MiniBlock.lua` locally or `loader/MiniBlock.luau` on the web.
-- Cache directory moved to `MiniBlock/cache/20261207-11.1.1/`.
+- Cache directory moved to `MiniBlock/cache/20261207-11.2.1/`.
 
 ### Fixed
 

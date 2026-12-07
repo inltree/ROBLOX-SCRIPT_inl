@@ -63,6 +63,9 @@ return function(MiniBlock)
         ToggleOffsetX = 0,
         ToggleOffsetY = 0,
         GuiParent = "core",
+        BrandName = "MiniBlock",
+        CapsuleFormat = "{brand} · {state}",
+        SettingsTitle = "",
     }
 
     local themes = {
@@ -362,6 +365,42 @@ return function(MiniBlock)
         return true
     end
 
+    function MiniBlock:LoadTheme(name, url)
+        if type(name) ~= "string" or name == "" or type(url) ~= "string" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        local ok, dataModel = pcall(function()
+            return game
+        end)
+        if not ok or not dataModel then
+            return false, self:T("MiniBlock-E3005")
+        end
+        local okGetter, getter = pcall(function()
+            return dataModel.HttpGet
+        end)
+        if not okGetter or type(getter) ~= "function" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        local okFetch, source = pcall(function()
+            return dataModel:HttpGet(url)
+        end)
+        if not okFetch or type(source) ~= "string" or source == "" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        local okCompile, chunk = pcall(loadstring, source, "@" .. url)
+        if not okCompile or type(chunk) ~= "function" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        local okRun, definition = pcall(chunk)
+        if not okRun or type(definition) ~= "table" then
+            return false, self:T("MiniBlock-E3005")
+        end
+        if not self:RegisterTheme(name, definition) then
+            return false, self:T("MiniBlock-E3005")
+        end
+        return true
+    end
+
     function MiniBlock:SetTheme(name, persist)
         if type(name) ~= "string" or not themes[name] then
             return false, self:T("MiniBlock-E3004")
@@ -568,6 +607,15 @@ return function(MiniBlock)
         end
         self.Config.Language = self.Config.Language == "zh" and "zh" or "en"
         self.Config.GuiParent = self.Config.GuiParent == "player" and "player" or "core"
+        if type(self.Config.BrandName) ~= "string" or self.Config.BrandName == "" then
+            self.Config.BrandName = defaults.BrandName
+        end
+        if type(self.Config.CapsuleFormat) ~= "string" then
+            self.Config.CapsuleFormat = defaults.CapsuleFormat
+        end
+        if type(self.Config.SettingsTitle) ~= "string" then
+            self.Config.SettingsTitle = defaults.SettingsTitle
+        end
         self.Config.SettingsVersion = defaults.SettingsVersion
         if not positions[self.Config.NotificationPosition] then
             self.Config.NotificationPosition = defaults.NotificationPosition
