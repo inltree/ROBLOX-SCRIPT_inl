@@ -94,6 +94,9 @@ end
 -- 状态
 --==========================================================================
 local NightVision = false
+local FreeCamera = false
+local CameraZoom = 32
+local DefaultCamera = nil
 local WalkSpeed = 16
 local PromptHoldDisabled = false
 local EntityDisplay = false
@@ -183,6 +186,9 @@ local function syncCapsule()
                     return tostring(WalkSpeed)
                 end },
                 { Name = "显示", Get = displayStatus },
+                { Name = "镜头", Get = function()
+                    return FreeCamera and ("自由 " .. tostring(CameraZoom)) or "锁定"
+                end },
                 { Name = "任务", Get = taskSummary },
                 { Name = "靠近", Get = nearestSummary },
             },
@@ -219,6 +225,53 @@ local function setWalkSpeed(value)
         pcall(function()
             humanoid.WalkSpeed = WalkSpeed
         end)
+    end
+end
+
+--==========================================================================
+-- 自由镜头
+--==========================================================================
+local function applyFreeCamera()
+    if not FreeCamera then
+        return
+    end
+    pcall(function()
+        LocalPlayer.CameraMode = Enum.CameraMode.Classic
+        LocalPlayer.CameraMinZoomDistance = 0.5
+        LocalPlayer.CameraMaxZoomDistance = math.clamp(CameraZoom, 4, 400)
+        local camera = Workspace.CurrentCamera
+        if camera then
+            camera.CameraType = Enum.CameraType.Custom
+        end
+    end)
+end
+
+local function setFreeCamera(enabled)
+    if enabled and not DefaultCamera then
+        local camera = Workspace.CurrentCamera
+        DefaultCamera = {
+            mode = LocalPlayer.CameraMode,
+            cameraType = camera and camera.CameraType or Enum.CameraType.Custom,
+            minZoom = LocalPlayer.CameraMinZoomDistance,
+            maxZoom = LocalPlayer.CameraMaxZoomDistance,
+        }
+    end
+    FreeCamera = enabled == true
+    if FreeCamera then
+        applyFreeCamera()
+        return
+    end
+    if DefaultCamera then
+        pcall(function()
+            LocalPlayer.CameraMode = DefaultCamera.mode
+            LocalPlayer.CameraMinZoomDistance = DefaultCamera.minZoom
+            LocalPlayer.CameraMaxZoomDistance = DefaultCamera.maxZoom
+            local camera = Workspace.CurrentCamera
+            if camera then
+                camera.CameraType = DefaultCamera.cameraType
+            end
+        end)
+        DefaultCamera = nil
     end
 end
 
@@ -1030,6 +1083,29 @@ local function buildUi()
             end,
         },
         {
+            Name = "自由镜头",
+            Type = "toggle",
+            Status = false,
+            Default = FreeCamera,
+            Icon = "lucide:camera",
+            Callback = function(value)
+                setFreeCamera(value == true)
+                notify("自由镜头: " .. (FreeCamera and "开启" or "关闭"))
+            end,
+        },
+        {
+            Name = "镜头距离",
+            Type = "input",
+            Icon = "lucide:zoom-in",
+            Placeholder = "默认 32",
+            Default = tostring(CameraZoom),
+            Callback = function(value)
+                CameraZoom = math.clamp(tonumber(value) or 32, 4, 400)
+                applyFreeCamera()
+                notify("镜头距离: " .. tostring(CameraZoom))
+            end,
+        },
+        {
             Name = "移动速度",
             Type = "input",
             Icon = "lucide:gauge",
@@ -1269,6 +1345,9 @@ task.spawn(function()
         if NightVision then
             applyNightVision()
         end
+        if FreeCamera then
+            applyFreeCamera()
+        end
         updateEntityAlert()
         local humanoid = currentHumanoid()
         if humanoid then
@@ -1285,6 +1364,7 @@ Environment.__MEGEndlessState = {
         Stopped = true
         NightVision = false
         applyNightVision()
+        setFreeCamera(false)
         WalkSpeed = 16
         setWalkSpeed(16)
         PromptHoldDisabled = false
