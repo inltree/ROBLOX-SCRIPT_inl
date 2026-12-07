@@ -4,7 +4,7 @@ Version: 12.3.9.2
 
 Versioning: `total.today.minor.patch`. Example: `12.3.9.2` = 12th update overall, 3rd that day, 9th cumulative minor release, patch 2.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.9.2 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.9.2 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
 
 ## Features
 
@@ -13,7 +13,7 @@ MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use 
 - Adjustable scale, radii, sizes, text size, spacing, opacity, outline and scroll speed
 - Nine editable theme colors plus custom themes
 - Top status capsule with local time, runtime, console errors, Job ID, Place ID, players, templates and custom text
-- WindUI-compatible icons: `lucide:`/`geist:`/`craft:` names, bundled common assets, lazy pack loading and glyph fallback
+- WindUI-compatible image icons: `lucide:`/`geist:`/`craft:` names, bundled common assets, lazy pack loading; no built-in emoji fallback
 - Chinese / English UI, diagnostics, persistent settings and independent notifications
 - Local and GitHub raw module loading
 
@@ -202,7 +202,7 @@ Details = {
 
 ## Icons
 
-Icons are text glyphs: no image resources, no network icon requests. `Icon` works on menu titles, options and notifications:
+Icons use the same [Footagesus/Icons](https://github.com/Footagesus/Icons) assets as WindUI. Common icons are bundled by asset ID; other names lazily load the matching pack. Built-in emoji/Unicode icons were removed. `Icon` works on menu titles, options, dropdown headers, notifications and dialog icons:
 
 ```lua
 local menu = MiniBlock:Menu("Tools", {
@@ -212,22 +212,22 @@ local menu = MiniBlock:Menu("Tools", {
 
 MiniBlock:Notify("Done", "Saved", true, { Icon = "lucide:check" })
 
-MiniBlock:RegisterIcon("brand", "▰")
+-- Explicit custom glyphs are opt-in; built-in UI icons are image assets.
+MiniBlock:RegisterIcon("brand", "B")
 local custom = { Name = "Brand", Type = "button", Icon = "brand" }
-local star = { Name = "Favorite", Type = "button", Icon = "★" }
 ```
 
-Names may carry `lucide:`, `geist:` or `craft:` prefixes; only the suffix is matched. Bare names work too. Unknown names are ignored, so no broken glyph is shown.
-
-Built-in names: home, settings, gear, user, users, search, bell, star, heart, shield, map, clock, warning, alert, check, x, close, info, download, upload, play, pause, trash, edit, lock, unlock, refresh, link, code, terminal, palette, color, sliders, toggle, list, grid, folder, file, mail, calendar, camera, image, music, volume, wifi, server, database, globe, gamepad, wrench, eye, eye-off, plus, minus, chevron-right, arrow-right, zap, sparkles, rocket, fire, bug, key, tag, filter, sort, copy, save, power, logout, login, moon, sun, bookmark, flag, help, question, activity, hash, at, percent, dollar, mail-open.
+Names may carry `lucide:`, `geist:` or `craft:` prefixes; only the suffix is matched. Bare names work too. Unknown names are omitted rather than replaced with an emoji. Common bundled names include: home, settings, globe, moon, sparkles, grid, eye, eye-off, sliders, toggle, palette, activity, zap, check, list, edit, folder, bell, star, trash, refresh, file, bug, play, pause, shield, map, arrow-right, chevron-right, rocket, logout, save, copy, x, database, user, clock, warning, info, link, code, volume, wifi, server, calendar, camera, image, music, gamepad, wrench, plus, minus, search, heart, lock, unlock, download, upload, filter, sort, power, flag, key, tag, terminal, sun, bookmark, rotate-ccw and move.
 
 | Method | Description |
 |---|---|
-| `MiniBlock:RegisterIcon(name, glyph)` | Register or override a name; prefixed names also register the suffix |
-| `MiniBlock:GetIcon(name)` | Return the glyph or nil |
-| `MiniBlock:IconText(name, text)` | Return `glyph + two spaces + text`, or the text unchanged |
+| `MiniBlock:RegisterIcon(name, glyph)` | Register an explicit custom glyph fallback |
+| `MiniBlock:ResolveIcon(name)` | Resolve an image asset or custom glyph |
+| `MiniBlock:CreateIcon(parent, name, size)` | Create the ImageLabel used by the UI |
+| `MiniBlock:IconText(name, text)` | Legacy text prefix; image icons are added as separate ImageLabels |
+| `MiniBlock:GetIcon(name)` | Return an explicitly registered custom glyph |
 
-Glyphs inherit font, text size and theme color.
+Image icons are tinted by the theme text color and never overlap captions: row/header icons cancel the shared `UIPadding`, and dropdown/checkbox checks use the check asset.
 
 ## Status capsule
 
@@ -329,6 +329,67 @@ MiniBlock:SetNotificationLayout({
 ```
 
 At most five notifications are kept; the oldest is removed when space is short. Hiding the UI only pauses marquees. `center` stacks as a centered column; `top-center` / `bottom-center` stack from the top/bottom middle; `custom` uses `X` / `Y` canvas offsets.
+
+## Confirmation dialog
+
+```lua
+local dialog = MiniBlock:Confirm({
+    Title = "Delete save?",
+    Message = "This cannot be undone.",
+    ConfirmText = "Delete",
+    CancelText = "Cancel",
+    Danger = true, -- red confirm button
+    Icon = "lucide:warning",
+    OnConfirm = function()
+        -- destructive action
+    end,
+    OnCancel = function() end,
+})
+
+dialog:Confirm()
+dialog:Cancel()
+dialog:Close()
+```
+
+The dialog adds a blocking dark overlay and a centered panel. Only one confirmation is open at a time; opening another closes the previous one. `handle.Frame` and `handle.Overlay` are exposed if a script needs custom positioning.
+
+For arbitrary content use `Dialog`; callbacks receive an input-value table:
+
+```lua
+local dialog = MiniBlock:Dialog({
+    Title = "Edit preset",
+    Icon = "lucide:edit",
+    Message = "Optional description above the fields.",
+    Inputs = {
+        { Name = "name", Label = "Preset name", Default = "Default" },
+        { Name = "notes", Label = "Notes", Multiline = true },
+    },
+    Code = {
+        Text = "print('copy me')",
+        Copyable = true,
+        Height = 90,
+    },
+    Buttons = {
+        {
+            Name = "Save",
+            Text = "Save",
+            Icon = "lucide:save",
+            Style = "primary",
+            Callback = function(values)
+                print(values.name, values.notes)
+            end,
+        },
+        { Name = "Cancel", Text = "Cancel", Icon = "lucide:x" },
+    },
+})
+
+dialog:SetValue("name", "New preset")
+print(dialog:GetValues().name)
+dialog:Activate("Save")
+dialog:Close()
+```
+
+`Confirm` also accepts `Inputs`, `Code` and `Buttons`; its default buttons pass `{ name = value }` to `OnConfirm`. Code blocks are copied on click when `Copyable` is not false, and button icons use the same image asset system.
 
 ## Appearance, themes and settings
 
@@ -473,6 +534,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | External themes | `LoadTheme`, `RegisterTheme` |
 | Shortcuts | `SetShortcutsCollapsed`, `SetShortcutPosition`, `ClearShortcuts` |
 | Notifications | `SetNotificationLayout`, `Notify` |
+| Dialogs | `Confirm`, `Dialog` |
 | Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |
 | Language | `SetLanguage`, `T`, `BindText` |
 | Diagnostics | `ReportError`, `GetErrors`, `CopyError` |

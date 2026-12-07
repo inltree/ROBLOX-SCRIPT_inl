@@ -147,7 +147,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"))()
 ```
 
-**脚本简介:** 模块化浮窗 UI 库，支持开关、复选框、按钮、下拉子窗口、可视化取色、输入、滑块、标签、分隔线、按键绑定、快捷收藏、通知、顶部状态栏（时间/运行时间/报错/玩家/延迟/生命/坐标/服务器信息）、WindUI 同款图片图标等。
+**脚本简介:** 模块化浮窗 UI 库，支持开关、复选框、按钮、下拉子窗口、可视化取色、输入、滑块、标签、分隔线、按键绑定、快捷收藏、通知、确认弹窗、顶部状态栏（时间/运行时间/报错/玩家/延迟/生命/坐标/服务器信息）、WindUI 同款图片图标等。
 
 **版本:** 12.3.9.2
 

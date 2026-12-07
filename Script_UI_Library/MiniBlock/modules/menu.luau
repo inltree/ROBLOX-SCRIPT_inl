@@ -672,14 +672,20 @@ return function(MiniBlock)
                 Type = "button",
                 Icon = "lucide:refresh",
                 Callback = function()
-                    self:ResetSettings(false)
-                    self:RefreshToggleStatus()
-                    self:Notify(
-                        self:T("settings"),
-                        self:T("defaults_preview"),
-                        true,
-                        { Key = "capsule-defaults" }
-                    )
+                    self:Confirm({
+                        Title = self:T("reset_settings"),
+                        Message = self:T("confirm_message"),
+                        OnConfirm = function()
+                            self:ResetSettings(false)
+                            self:RefreshToggleStatus()
+                            self:Notify(
+                                self:T("settings"),
+                                self:T("defaults_preview"),
+                                true,
+                                { Key = "capsule-defaults" }
+                            )
+                        end,
+                    })
                 end,
             },
             {
@@ -1195,7 +1201,7 @@ return function(MiniBlock)
                 Size = UDim2.new(1, 0, 1, 0),
                 SizeConstraint = Enum.SizeConstraint.RelativeYY,
                 BackgroundTransparency = 1,
-                Image = "rbxassetid://4919148038",
+                Image = "rbxassetid://93898873302694",
                 ImageColor3 = MiniBlock.Theme.bg,
                 Parent = knob,
             })
@@ -2547,11 +2553,12 @@ return function(MiniBlock)
                         selected and theme.accent or theme.text,
                         theme.fontSoft,
                         MiniBlock.Config.TextSize
-                    item.row.Text = (selected and "✓  " or "    ")
-                        .. (
-                            optionType == "color" and colorCaption(item.value)
-                            or tostring(item.value)
-                        )
+                    if item.check then
+                        item.check.Visible = selected
+                        item.check.ImageColor3 = theme.accent
+                    end
+                    item.row.Text = optionType == "color" and colorCaption(item.value)
+                        or tostring(item.value)
                 end
                 local contentHeight = math.max(height + 8, 8 + #control.pickerItems * (height + 2))
                 control.pickerContent.CanvasSize = UDim2.fromOffset(0, contentHeight)
@@ -3155,6 +3162,401 @@ return function(MiniBlock)
             return tostring(left.id) < tostring(right.id)
         end)
         return list
+    end
+
+    function MiniBlock:Dialog(spec)
+        spec = type(spec) == "table" and spec or {}
+        if not self._gui or not self._gui.Parent then
+            if not self:Init() then
+                return nil
+            end
+        end
+        if self._dialog then
+            self._dialog:Close()
+        end
+        if self._confirmDialog then
+            self._confirmDialog:Close()
+        end
+        local canvas = Utilities.canvasSize()
+        local width = math.clamp(
+            tonumber(spec.Width) or 360,
+            math.min(240, canvas.X - 24),
+            math.min(460, canvas.X - 24)
+        )
+        local messageText = tostring(spec.Message or "")
+        local inputSpecs = type(spec.Inputs) == "table" and spec.Inputs or {}
+        local codeSpec = type(spec.Code) == "table" and spec.Code or nil
+        local codeText = type(spec.Code) == "string" and spec.Code
+            or (codeSpec and tostring(codeSpec.Text or ""))
+        local hasCode = codeText ~= nil and codeText ~= ""
+        local codeHeight = hasCode
+                and math.clamp(tonumber(codeSpec and codeSpec.Height) or 82, 52, 180)
+            or 0
+        local inputHeight = 0
+        for _, input in ipairs(inputSpecs) do
+            inputHeight = inputHeight + (input.Multiline and 74 or 48)
+        end
+        local messageHeight = messageText ~= "" and 42 or 0
+        local bodyContent = messageHeight + inputHeight + (hasCode and codeHeight + 8 or 0)
+        local panelHeight =
+            math.clamp(tonumber(spec.Height) or (54 + bodyContent + 50), 180, canvas.Y - 24)
+        local overlay = Utilities.create("Frame", {
+            Name = "DialogOverlay",
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+            BackgroundTransparency = 0.45,
+            BorderSizePixel = 0,
+            Active = true,
+            ZIndex = 900,
+            Parent = self._canvas,
+        })
+        local panel = Utilities.create("Frame", {
+            Name = spec.Name or "DialogPanel",
+            Size = UDim2.fromOffset(width, panelHeight),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            BackgroundColor3 = self.Theme.bg,
+            BackgroundTransparency = self.Theme.panelTransparency,
+            BorderSizePixel = 0,
+            ZIndex = 901,
+            Parent = overlay,
+        })
+        Utilities.surface(panel, "window")
+        local icon = Utilities.CreateIcon(
+            panel,
+            spec.Icon or "lucide:warning",
+            math.max(16, self.Config.TextSize + 8)
+        )
+        if icon then
+            icon.Position = UDim2.fromOffset(14, 14)
+        end
+        local title = Utilities.create("TextLabel", {
+            Name = "DialogTitle",
+            Size = UDim2.new(1, icon and -62 or -24, 0, 24),
+            Position = UDim2.fromOffset(icon and 44 or 14, 10),
+            BackgroundTransparency = 1,
+            Font = self.Theme.font,
+            TextSize = self.Config.TextSize + 2,
+            TextColor3 = self.Theme.text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = tostring(spec.Title or self:T("confirm_title")),
+            ZIndex = 902,
+            Parent = panel,
+        })
+        local bodyHeight = math.max(1, panelHeight - 54 - 46)
+        local dialogScope = Utilities.Scope()
+        local body = Utilities.create("ScrollingFrame", {
+            Name = "DialogBody",
+            Size = UDim2.new(1, -20, 0, bodyHeight),
+            Position = UDim2.fromOffset(10, 48),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = self.Theme.accent,
+            CanvasSize = UDim2.new(),
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ClipsDescendants = true,
+            ZIndex = 902,
+            Parent = panel,
+        })
+        local y = 0
+        if messageText ~= "" then
+            Utilities.create("TextLabel", {
+                Name = "DialogMessage",
+                Size = UDim2.new(1, -4, 0, messageHeight - 6),
+                Position = UDim2.fromOffset(2, y),
+                BackgroundTransparency = 1,
+                Font = self.Theme.fontSoft,
+                TextSize = self.Config.TextSize,
+                TextColor3 = self.Theme.subtext,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                TextWrapped = true,
+                Text = messageText,
+                ZIndex = 903,
+                Parent = body,
+            })
+            y = y + messageHeight
+        end
+        local inputs = {}
+        for index, input in ipairs(inputSpecs) do
+            local name = tostring(input.Name or ("Input" .. index))
+            local label = Utilities.create("TextLabel", {
+                Name = "DialogInputLabel_" .. index,
+                Size = UDim2.new(1, -4, 0, 16),
+                Position = UDim2.fromOffset(2, y),
+                BackgroundTransparency = 1,
+                Font = self.Theme.fontSoft,
+                TextSize = self.Config.TextSize,
+                TextColor3 = self.Theme.text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                Text = tostring(input.Label or input.Name or ("Input " .. index)),
+                ZIndex = 903,
+                Parent = body,
+            })
+            local inputHeightValue = input.Multiline and 54 or 26
+            local box = Utilities.create("TextBox", {
+                Name = "DialogInput_" .. index,
+                Size = UDim2.new(1, -4, 0, inputHeightValue),
+                Position = UDim2.fromOffset(2, y + 18),
+                BackgroundColor3 = self.Theme.bgSoft,
+                BorderSizePixel = 0,
+                Font = self.Theme.fontSoft,
+                TextSize = self.Config.TextSize,
+                TextColor3 = self.Theme.text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = input.Multiline and Enum.TextYAlignment.Top
+                    or Enum.TextYAlignment.Center,
+                TextWrapped = input.Multiline == true,
+                MultiLine = input.Multiline == true,
+                ClearTextOnFocus = false,
+                PlaceholderText = tostring(input.Placeholder or ""),
+                Text = tostring(input.Default or ""),
+                ZIndex = 903,
+                Parent = body,
+            })
+            Utilities.create("UIPadding", {
+                PaddingLeft = UDim.new(0, 6),
+                PaddingRight = UDim.new(0, 6),
+                Parent = box,
+            })
+            Utilities.round(box, "control")
+            Utilities.surface(box, "control")
+            inputs[name] = box
+            y = y + (input.Multiline and 74 or 48)
+        end
+        if hasCode then
+            local codeBox = Utilities.create("Frame", {
+                Name = "DialogCode",
+                Size = UDim2.new(1, -4, 0, codeHeight),
+                Position = UDim2.fromOffset(2, y),
+                BackgroundColor3 = self.Theme.bgSoft,
+                BorderSizePixel = 0,
+                ZIndex = 903,
+                Parent = body,
+            })
+            Utilities.round(codeBox, "control")
+            Utilities.surface(codeBox, "control")
+            local codeLabel = Utilities.create("TextLabel", {
+                Name = "CodeText",
+                Size = UDim2.new(1, -24, 1, -10),
+                Position = UDim2.fromOffset(7, 5),
+                BackgroundTransparency = 1,
+                Font = Enum.Font.Code,
+                TextSize = math.max(10, self.Config.TextSize - 1),
+                TextColor3 = self.Theme.text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                TextWrapped = true,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = codeText,
+                ZIndex = 904,
+                Parent = codeBox,
+            })
+            if codeSpec and codeSpec.Copyable == false then
+                codeLabel.Size = UDim2.new(1, -14, 1, -10)
+            else
+                local copyIcon = Utilities.CreateIcon(codeBox, "lucide:copy", 14)
+                if copyIcon then
+                    copyIcon.Position = UDim2.new(1, -21, 0, 6)
+                end
+                local copyButton = Utilities.create("TextButton", {
+                    Name = "CopyCode",
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    ZIndex = 905,
+                    Parent = codeBox,
+                })
+                local copyScope = dialogScope
+                Utilities.press(copyButton, copyScope, function()
+                    local copy = setclipboard or toclipboard
+                    if type(copy) == "function" then
+                        pcall(copy, codeText)
+                    end
+                    self:Notify(self:T("copy"), self:T("copied"), true, {
+                        Key = "dialog-code-copied",
+                        Icon = "lucide:copy",
+                    })
+                end)
+                Utilities.press(codeBox, copyScope, function()
+                    local copy = setclipboard or toclipboard
+                    if type(copy) == "function" then
+                        pcall(copy, codeText)
+                    end
+                    self:Notify(self:T("copy"), self:T("copied"), true, {
+                        Key = "dialog-code-copied",
+                        Icon = "lucide:copy",
+                    })
+                end)
+            end
+            y = y + codeHeight + 8
+        end
+        body.CanvasSize = UDim2.fromOffset(0, math.max(y, bodyHeight))
+        local buttons = type(spec.Buttons) == "table" and spec.Buttons or {}
+        local handle = { Frame = panel, Overlay = overlay, Values = inputs, Body = body }
+        local function values()
+            local result = {}
+            for name, box in pairs(inputs) do
+                result[name] = box.Text
+            end
+            return result
+        end
+        local closed = false
+        local function close()
+            if closed then
+                return
+            end
+            closed = true
+            if self._dialog == handle then
+                self._dialog = nil
+            end
+            if self._confirmDialog == handle then
+                self._confirmDialog = nil
+            end
+            if overlay.Parent then
+                overlay:Destroy()
+            end
+        end
+        local buttonMap = {}
+        local function buttonAction(buttonSpec)
+            local ok, result = Utilities.call("dialog.button", buttonSpec.Callback, values())
+            if (not ok or result ~= false) and buttonSpec.Close ~= false then
+                close()
+            end
+        end
+        local buttonWidth =
+            math.min(96, math.floor((width - 28 - (#buttons - 1) * 8) / math.max(1, #buttons)))
+        local buttonHeight = 30
+        for index, buttonSpec in ipairs(buttons) do
+            local button = Utilities.create("TextButton", {
+                Name = buttonSpec.Name or ("DialogButton_" .. index),
+                Size = UDim2.fromOffset(buttonWidth, buttonHeight),
+                Position = UDim2.new(
+                    1,
+                    -14 - (#buttons - index + 1) * (buttonWidth + 8) + 8,
+                    1,
+                    -40
+                ),
+                BackgroundColor3 = buttonSpec.Style == "danger" and self.Theme.danger
+                    or buttonSpec.Style == "primary" and self.Theme.accent
+                    or self.Theme.bgSoft,
+                BorderSizePixel = 0,
+                AutoButtonColor = false,
+                Font = self.Theme.fontSoft,
+                TextSize = self.Config.TextSize,
+                TextColor3 = self.Theme.text,
+                Text = "",
+                ZIndex = 903,
+                Parent = panel,
+            })
+            Utilities.surface(button, "control")
+            local buttonIcon = Utilities.CreateIcon(button, buttonSpec.Icon, 14)
+            if buttonIcon then
+                buttonIcon.AnchorPoint = Vector2.new(0, 0.5)
+                buttonIcon.Position = UDim2.new(0, 8, 0.5, 0)
+            end
+            local label = Utilities.create("TextLabel", {
+                Name = "ButtonLabel",
+                Size = UDim2.new(1, buttonIcon and -32 or -12, 1, 0),
+                Position = UDim2.fromOffset(buttonIcon and 26 or 6, 0),
+                BackgroundTransparency = 1,
+                Font = self.Theme.fontSoft,
+                TextSize = self.Config.TextSize,
+                TextColor3 = self.Theme.text,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = tostring(
+                    buttonSpec.Text or buttonSpec.NameKey and self:T(buttonSpec.NameKey) or ""
+                ),
+                ZIndex = 904,
+                Parent = button,
+            })
+            Utilities.feedback(button, dialogScope)
+            Utilities.marquee(label, dialogScope)
+            Utilities.press(button, dialogScope, function()
+                buttonAction(buttonSpec)
+            end)
+            local name = tostring(buttonSpec.Name or ("DialogButton_" .. index))
+            buttonMap[name] = { button = button, action = buttonAction, spec = buttonSpec }
+        end
+        function handle:GetValues()
+            return values()
+        end
+        function handle:SetValue(name, value)
+            if inputs[name] then
+                inputs[name].Text = tostring(value)
+                return true
+            end
+            return false
+        end
+        function handle:Activate(name)
+            local entry = buttonMap[tostring(name)]
+            if not entry then
+                return false
+            end
+            entry.action(entry.spec)
+            return true
+        end
+        function handle:Close()
+            close()
+        end
+        dialogScope:Connect(overlay.Destroying, function()
+            if not closed then
+                closed = true
+                if self._dialog == handle then
+                    self._dialog = nil
+                end
+                if self._confirmDialog == handle then
+                    self._confirmDialog = nil
+                end
+            end
+            dialogScope:Destroy()
+        end)
+        self._dialog = handle
+        return handle
+    end
+
+    function MiniBlock:Confirm(spec)
+        spec = type(spec) == "table" and spec or {}
+        local buttons = spec.Buttons
+        if type(buttons) ~= "table" then
+            local danger = spec.Danger ~= false
+            buttons = {
+                {
+                    Name = "ConfirmCancel",
+                    Text = tostring(spec.CancelText or self:T("cancel")),
+                    Icon = "lucide:x",
+                    Style = "secondary",
+                    Callback = spec.OnCancel,
+                },
+                {
+                    Name = "ConfirmAccept",
+                    Text = tostring(spec.ConfirmText or self:T("confirm_action")),
+                    Icon = "lucide:check",
+                    Style = danger and "danger" or "primary",
+                    Callback = spec.OnConfirm,
+                },
+            }
+        end
+        local dialogSpec = {}
+        for key, value in pairs(spec) do
+            dialogSpec[key] = value
+        end
+        dialogSpec.Buttons = buttons
+        local handle = self:Dialog(dialogSpec)
+        if not handle then
+            return nil
+        end
+        self._confirmDialog = handle
+        function handle:Confirm()
+            return self:Activate("ConfirmAccept") or (self:Close() or true)
+        end
+        function handle:Cancel()
+            return self:Activate("ConfirmCancel") or (self:Close() or true)
+        end
+        return handle
     end
 
     function MiniBlock:_RefreshMenus()

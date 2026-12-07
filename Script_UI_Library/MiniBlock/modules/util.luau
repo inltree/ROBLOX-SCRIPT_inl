@@ -8,92 +8,8 @@ return function(MiniBlock)
     local feedbackBindings = setmetatable({}, { __mode = "k" })
     local Utilities = {}
 
-    -- WindUI-style icon names, adapted to dependency-free text glyphs so a script
-    -- never needs an image asset or a sprite sheet to show an icon.
-    local builtinIcons = {
-        home = "⌂",
-        settings = "⚙",
-        gear = "⚙",
-        user = "☺",
-        users = "☺",
-        search = "⌕",
-        bell = "🔔",
-        star = "★",
-        heart = "♥",
-        shield = "⛨",
-        map = "🗺",
-        clock = "◷",
-        warning = "⚠",
-        alert = "⚠",
-        check = "✓",
-        x = "✕",
-        close = "✕",
-        info = "ℹ",
-        download = "↓",
-        upload = "↑",
-        play = "▶",
-        pause = "❚❚",
-        trash = "⌫",
-        edit = "✎",
-        lock = "🔒",
-        unlock = "🔓",
-        refresh = "↻",
-        link = "🔗",
-        code = "〈〉",
-        terminal = "▣",
-        palette = "◈",
-        color = "◈",
-        sliders = "☰",
-        toggle = "⏻",
-        list = "☰",
-        grid = "▦",
-        folder = "▸",
-        file = "▤",
-        mail = "✉",
-        calendar = "▦",
-        camera = "◎",
-        image = "▧",
-        music = "♪",
-        volume = "🔊",
-        wifi = "≋",
-        server = "▥",
-        database = "▤",
-        globe = "◍",
-        gamepad = "▣",
-        wrench = "⚒",
-        eye = "◉",
-        ["eye-off"] = "◌",
-        plus = "+",
-        minus = "−",
-        ["chevron-right"] = "›",
-        ["arrow-right"] = "→",
-        zap = "⚡",
-        sparkles = "✦",
-        rocket = "▲",
-        fire = "▲",
-        bug = "⌬",
-        key = "⚿",
-        tag = "▸",
-        filter = "≡",
-        sort = "↕",
-        copy = "⧉",
-        save = "▣",
-        power = "⏻",
-        logout = "⇥",
-        login = "⇤",
-        moon = "◒",
-        sun = "◐",
-        bookmark = "▮",
-        flag = "⚑",
-        help = "?",
-        question = "?",
-        activity = "∿",
-        hash = "#",
-        at = "@",
-        percent = "%",
-        dollar = "$",
-        ["mail-open"] = "✉",
-    }
+    -- UI icons resolve to Footagesus/Icons image assets. Only explicitly
+    -- registered custom glyphs are local; no built-in emoji/Unicode fallback.
     local customIcons = {}
     -- Frequently used assets from Footagesus/Icons (same IDs WindUI uses),
     -- so common icons work instantly and offline without fetching a pack.
@@ -335,11 +251,7 @@ return function(MiniBlock)
             return nil
         end
         local suffix = name:match("^[%w_]+:(.+)$")
-        return customIcons[name]
-            or (suffix and customIcons[suffix])
-            or builtinIcons[name]
-            or (suffix and builtinIcons[suffix])
-            or nil
+        return customIcons[name] or (suffix and customIcons[suffix]) or nil
     end
 
     function Utilities.IconText(name, text)

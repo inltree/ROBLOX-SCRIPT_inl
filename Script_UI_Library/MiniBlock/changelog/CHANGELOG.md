@@ -11,6 +11,8 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Image icons no longer overlap row text, menu titles, input captions or dropdown headers; icon offsets now cancel the shared `UIPadding`.
 - Dropdown/color child windows spawn at the tap point and flip left/right or above/below when near a screen edge, then clamp into the viewport.
 - Parent menu visibility changes close attached pickers; external picker destruction cleans its scope.
+- Removed built-in emoji/Unicode icons; dropdown checks and checkbox ticks now use the check asset.
+- Added `MiniBlock:Confirm` and `MiniBlock:Dialog`: blocking overlay, danger styling, inputs, copyable code blocks, icon buttons, callbacks and handle methods.
 
 ### Changed
 

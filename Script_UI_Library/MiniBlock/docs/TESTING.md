@@ -109,6 +109,8 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] A vertical swipe over a slider scrolls the menu without changing the slider; horizontal drag changes it once.
 - [ ] Color controls open a visual picker with preview, HEX, RGB and presets.
 - [ ] Label/divider render without interaction; keybind captures a keyboard key and calls back.
+- [ ] `Confirm` shows an overlay and invokes exactly one of confirm/cancel; the other buttons are blocked.
+- [ ] Dropdown/checkbox checks and menu icons render as image assets; no emoji glyphs appear.
 
 ## Multiple scripts and UI parent
 

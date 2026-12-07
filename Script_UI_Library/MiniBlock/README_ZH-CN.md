@@ -8,7 +8,7 @@
 - 开关、复选框、按钮、输入框、下拉、颜色、滑块、文本、分隔线、按键绑定控件
 - 独立的窗口/按钮圆角、字号、间距、缩放、透明度、描边和主题颜色
 - 顶部状态栏可显示本地时间、运行时间、控制台报错数、工作编号、地图编号与自定义文本
-- WindUI 同款图标：`lucide:` / `geist:` / `craft:` 名称映射到 Footagesus/Icons 资源，常用图标离线可用，缺失时回退自定义字形
+- WindUI 同款图标：`lucide:` / `geist:` / `craft:` 名称映射到 Footagesus/Icons 资源，常用图标离线可用，已移除内置表情字形
 - 默认优先 CoreGui，失败自动回退 PlayerGui；加载后打印一条精简控制台报告
 - 可视化取色窗口、可拖动下拉子窗口，以及所有操作行的长按快捷收藏
 - 中文 / English 界面、错误诊断、设置持久化
@@ -63,7 +63,7 @@ menu:Set("启用", true)
 
 ## 图标
 
-图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源：
+图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源，内置表情/Unicode 图标已删除，只保留显式注册的自定义字形：
 
 ```lua
 -- lucide / geist / craft 名称，映射到 rbxassetid 图片
@@ -72,7 +72,7 @@ local option = { Name = "主页", Type = "button", Icon = "lucide:home" }
 -- 常用图标内置资源 ID，离线也能立即显示；其他名称会按需加载图标包
 local settings = { Name = "设置", Type = "button", Icon = "lucide:settings" }
 
--- 自定义字形仍可作为回退
+-- 只有显式注册的自定义字形仍可用
 MiniBlock:RegisterIcon("brand", "▰")
 local tag = { Name = "品牌", Type = "button", Icon = "brand" }
 ```

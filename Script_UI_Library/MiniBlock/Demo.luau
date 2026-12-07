@@ -185,7 +185,6 @@ MiniBlock:RegisterTheme("Mint", {
 })
 
 -- WindUI-style icons are text glyphs here, so no image assets are required.
-MiniBlock:RegisterIcon("miniblock", "▰")
 
 local function notifyValue(key, value)
     MiniBlock:Notify(MiniBlock:T(key), tostring(value), true, { Key = "demo-" .. key })
@@ -404,7 +403,7 @@ local showcase = MiniBlock:Menu("Showcase", {
             MiniBlock:Notify("MiniBlock 12.3.9.2", MiniBlock:T("ready"), true, { Key = "preview" })
         end,
     },
-}, { TitleKey = "showcase", Icon = "miniblock" })
+}, { TitleKey = "showcase", Icon = "lucide:grid" })
 
 showcase:Toggle()
 
@@ -758,7 +757,13 @@ MiniBlock:Menu("Utilities", {
         NameKey = "destroy_interface",
         Type = "button",
         Callback = function()
-            MiniBlock:Destroy()
+            MiniBlock:Confirm({
+                Title = MiniBlock:T("destroy_interface"),
+                Message = MiniBlock:T("confirm_message"),
+                OnConfirm = function()
+                    MiniBlock:Destroy()
+                end,
+            })
         end,
     },
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })

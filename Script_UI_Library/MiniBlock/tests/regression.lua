@@ -1127,7 +1127,7 @@ assert(
     checkbox.face.track.Name == "Checkbox"
         and checkbox.face.knob.Name == "Checkmark"
         and checkbox.face.knob.Size.X.Scale == 1
-        and checkbox.face.knob:FindFirstChild("Tick").Image == "rbxassetid://4919148038",
+        and checkbox.face.knob:FindFirstChild("Tick").Image == "rbxassetid://93898873302694",
     "checkbox mark missing"
 )
 assert(
@@ -1437,7 +1437,7 @@ input.InputEnded:Fire(destroyTouch)
 assert(sliderCommits == 3, "destroyed slider committed pending gesture")
 -- Text icons: built-in lucide-style names, custom glyphs, menus, rows and notices.
 assert(MiniBlock:RegisterIcon("test-star", "★"), "custom icon registration failed")
-assert(MiniBlock:IconText("lucide:home", "Home") == "⌂ Home", "built-in icon missing")
+assert(MiniBlock:IconText("lucide:home", "Home") == "Home", "built-in icon missing")
 assert(MiniBlock:IconText("test-star", "X") == "★ X", "custom icon missing")
 assert(MiniBlock:IconText("unknown-name", "X") == "X", "unknown icon should be omitted")
 assert(MiniBlock:IconText("★", "X") == "★ X", "literal glyph missing")
@@ -1584,6 +1584,64 @@ assert(
     "destroy removed the wrong panel"
 )
 panelB:Destroy()
+do
+    local confirmed, cancelled = false, false
+    local dialog = loaded:Confirm({
+        Title = "Danger",
+        Message = "Proceed?",
+        OnConfirm = function()
+            confirmed = true
+        end,
+        OnCancel = function()
+            cancelled = true
+        end,
+    })
+    assert(dialog and dialog.Frame and loaded._confirmDialog == dialog, "confirm dialog missing")
+    assert(dialog.Frame:FindFirstChild("ConfirmCancel"), "confirm cancel button missing")
+    dialog:Confirm()
+    assert(confirmed and not loaded._confirmDialog, "confirm callback failed")
+    local second = loaded:Confirm({
+        Message = "Cancel me",
+        OnCancel = function()
+            cancelled = true
+        end,
+    })
+    second:Cancel()
+    assert(cancelled and not loaded._confirmDialog, "cancel callback failed")
+    local received
+    local custom = loaded:Dialog({
+        Title = "Edit",
+        Inputs = {
+            { Name = "note", Label = "Note", Default = "initial" },
+        },
+        Code = { Text = "print('hello')", Copyable = true },
+        Buttons = {
+            {
+                Name = "DialogSave",
+                Text = "Save",
+                Icon = "lucide:save",
+                Style = "primary",
+                Callback = function(values)
+                    received = values.note
+                end,
+            },
+            { Name = "DialogCancel", Text = "Cancel", Icon = "lucide:x" },
+        },
+    })
+    assert(custom and custom.Frame:FindFirstChild("DialogBody"), "custom dialog missing")
+    assert(custom:SetValue("note", "changed"), "dialog input setter failed")
+    local body = custom.Frame:FindFirstChild("DialogBody")
+    assert(
+        body:FindFirstChild("DialogInput_1") and body:FindFirstChild("DialogCode"),
+        "dialog content missing"
+    )
+    assert(
+        body:FindFirstChild("DialogCode"):FindFirstChild("CopyCode"),
+        "dialog copy control missing"
+    )
+    custom:Activate("DialogSave")
+    assert(received == "changed" and not loaded._dialog, "custom dialog callback failed")
+end
 for key, entry in pairs(loaded.Messages) do
     assert(
         type(entry) == "table" and type(entry.en) == "string" and type(entry["zh-cn"]) == "string",
@@ -1604,7 +1662,11 @@ assert(
 assert(loaded.menus.Settings.header.Text:find("设置"), "Chinese settings title missing")
 loaded:SetLanguage("en", false)
 assert(loaded.menus.Showcase.header.Text:find("Showcase"), "English menu title missing")
-assert(loaded.menus.Showcase.header.Text:match("^▰"), "Demo menu icon missing")
+assert(
+    loaded.menus.Showcase.headerIcon.Visible
+        and loaded.menus.Showcase.headerIcon.Image == "rbxassetid://111491139579443",
+    "Demo menu icon missing"
+)
 assert(
     loaded.menus.Showcase.controls["Sample feature"].face.icon
         and loaded.menus.Showcase.controls["Sample feature"].face.icon.Image

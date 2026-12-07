@@ -4,7 +4,7 @@
 
 版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.9.2` 表示历史第 12 次更新、当天第 3 次、小版本累计第 9 次、修订 2。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，缺失时回退文本字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.9.2 精简 Demo、加入文本图标并统一文档结构。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.9.2 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
 
 ## 特性
 
@@ -13,7 +13,7 @@ MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使�
 - 外观可调：整体缩放、窗口/按钮圆角、尺寸、字号、间距、内边距、透明度、描边、文字滚动速度
 - 九项主题颜色编辑与自定义主题
 - 顶部状态栏：本地时间、运行时间、控制台报错数、工作编号、地图编号、玩家数、模板与自定义文字
-- WindUI 同款图标：`lucide:`/`geist:`/`craft:` 名称、常用图标内置、按需加载图标包、字形回退
+- WindUI 同款图标：`lucide:`/`geist:`/`craft:` 名称、常用图标内置、按需加载图标包、无内置表情字形
 - 中文 / English 界面、错误诊断、设置持久化、独立通知
 - 本地模块与 GitHub raw 网页双加载模式
 
@@ -202,7 +202,7 @@ Details = {
 
 ## 图标
 
-图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源。常用图标（home、settings、bell、zap 等）内置了资源 ID，离线可用；其他名称会按需从 lucide/geist/craft 图标包读取并缓存。`Icon` 可用于菜单标题、控件和通知：
+图标与 WindUI 使用同一套 [Footagesus/Icons](https://github.com/Footagesus/Icons) 资源。常用图标内置资源 ID，其他名称按需加载对应图标包。内置表情/Unicode 图标已删除；下拉选中勾、复选框勾、菜单和弹窗图标都使用图片资源。`Icon` 可用于菜单标题、控件、下拉标题、通知和弹窗：
 
 ```lua
 local menu = MiniBlock:Menu("工具", {
@@ -212,26 +212,22 @@ local menu = MiniBlock:Menu("工具", {
 
 MiniBlock:Notify("完成", "操作成功", true, { Icon = "lucide:check" })
 
-MiniBlock:RegisterIcon("brand", "▰")
+-- 只有显式注册的自定义字形会回退为文本
+MiniBlock:RegisterIcon("brand", "B")
 local button = { Name = "品牌", Type = "button", Icon = "brand" }
-
--- 直接写字形也可以
-local star = { Name = "收藏", Type = "button", Icon = "★" }
 ```
 
-名称可以带 `lucide:`、`geist:`、`craft:` 前缀，匹配时只看冒号后的名称；也接受裸名称。未知名称会回退到文字字形/自定义 `RegisterIcon`，不会显示错误图片。图标在菜单标题、选项行、开关和通知中渲染为 ImageLabel，并跟随主题文字颜色。已内置的常用名称包括：home、settings、user、search、bell、star、heart、shield、map、clock、warning、check、close、info、download、upload、play、pause、trash、edit、lock、unlock、refresh、link、code、terminal、palette、sliders、toggle、list、grid、folder、file、mail、calendar、camera、image、music、volume、wifi、server、database、globe、gamepad、wrench、eye、eye-off、plus、minus、chevron-right、arrow-right、zap、sparkles、rocket、bug、key、tag、filter、sort、copy、save、power、logout、login、moon、sun、bookmark、flag、help、activity、hash、at、percent、dollar。
-
-API：
+名称可以带 `lucide:`、`geist:`、`craft:` 前缀，匹配时只看冒号后的名称；也接受裸名称。未知名称会被省略，不再显示 emoji。内置常用名称包括：home、settings、globe、moon、sparkles、grid、eye、eye-off、sliders、toggle、palette、activity、zap、check、list、edit、folder、bell、star、trash、refresh、file、bug、play、pause、shield、map、arrow-right、chevron-right、rocket、logout、save、copy、x、database、user、clock、warning、info、link、code、volume、wifi、server、calendar、camera、image、music、gamepad、wrench、plus、minus、search、heart、lock、unlock、download、upload、filter、sort、power、flag、key、tag、terminal、sun、bookmark、rotate-ccw、move。
 
 | 方法 | 说明 |
 |---|---|
-| `MiniBlock:RegisterIcon(name, glyph)` | 注册或覆盖图标名；带前缀时同时注册后缀 |
-| `MiniBlock:GetIcon(name)` | 返回字形或 nil |
-| `MiniBlock:IconText(name, text)` | 文本字形前缀（忽略图片） |
-| `MiniBlock:ResolveIcon(name)` | 返回图片资源或字形信息 |
-| `MiniBlock:CreateIcon(parent, name, size)` | 创建图片 ImageLabel；无图片时返回 nil |
+| `MiniBlock:RegisterIcon(name, glyph)` | 注册显式自定义字形 |
+| `MiniBlock:ResolveIcon(name)` | 解析图片资源或自定义字形 |
+| `MiniBlock:CreateIcon(parent, name, size)` | 创建 UI 使用的 ImageLabel |
+| `MiniBlock:IconText(name, text)` | 旧版文本前缀；图片图标不经过文本 |
+| `MiniBlock:GetIcon(name)` | 返回显式注册的自定义字形 |
 
-图标是文本的一部分，所以会跟随字体、字号和主题颜色；不会单独加载或销毁 ImageLabel。
+图片图标会跟随主题文字颜色；行/标题图标会抵消共享 `UIPadding`，不会压住文字；下拉和复选框的勾选使用 check 图片资源。
 
 ## 顶部状态栏
 
@@ -339,6 +335,67 @@ MiniBlock:SetNotificationLayout({
 ```
 
 通知最多保留五条，空间不足时移除最旧；隐藏主界面只暂停滚动，不丢状态。`center` 形成居中列；`top-center` / `bottom-center` 从顶部/底部中间堆叠；`custom` 使用 `X` / `Y` 画布偏移。
+
+## 确认弹窗
+
+```lua
+local dialog = MiniBlock:Confirm({
+    Title = "删除存档？",
+    Message = "此操作不可撤销。",
+    ConfirmText = "删除",
+    CancelText = "取消",
+    Danger = true, -- 确认按钮使用危险色
+    Icon = "lucide:warning",
+    OnConfirm = function()
+        -- 危险操作
+    end,
+    OnCancel = function() end,
+})
+
+dialog:Confirm()
+dialog:Cancel()
+dialog:Close()
+```
+
+确认弹窗带全屏遮罩和居中面板，同一时间只保留一个；打开新的会关闭旧的。`handle.Frame` 和 `handle.Overlay` 可继续自定义位置。
+
+需要任意内容时使用 `Dialog`，按钮回调会收到输入值表：
+
+```lua
+local dialog = MiniBlock:Dialog({
+    Title = "编辑预设",
+    Icon = "lucide:edit",
+    Message = "可选说明文字。",
+    Inputs = {
+        { Name = "name", Label = "预设名称", Default = "Default" },
+        { Name = "notes", Label = "备注", Multiline = true },
+    },
+    Code = {
+        Text = "print('点击复制')",
+        Copyable = true,
+        Height = 90,
+    },
+    Buttons = {
+        {
+            Name = "Save",
+            Text = "保存",
+            Icon = "lucide:save",
+            Style = "primary",
+            Callback = function(values)
+                print(values.name, values.notes)
+            end,
+        },
+        { Name = "Cancel", Text = "取消", Icon = "lucide:x" },
+    },
+})
+
+dialog:SetValue("name", "新预设")
+print(dialog:GetValues().name)
+dialog:Activate("Save")
+dialog:Close()
+```
+
+`Confirm` 同样接受 `Inputs`、`Code`、`Buttons`；默认确认按钮会把 `{ name = value }` 传给 `OnConfirm`。代码块在 `Copyable` 不为 false 时点击复制，按钮图标使用同一套图片资源。
 
 ## 外观、主题与配置
 
@@ -497,6 +554,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 外部主题 | `LoadTheme`、`RegisterTheme` |
 | 快捷 | `SetShortcutsCollapsed`、`SetShortcutPosition`、`ClearShortcuts` |
 | 通知 | `SetNotificationLayout`、`Notify` |
+| 弹窗 | `Confirm`、`Dialog` |
 | 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |
 | 语言 | `SetLanguage`、`T`、`BindText` |
 | 诊断 | `ReportError`、`GetErrors`、`CopyError` |

@@ -9,7 +9,7 @@ Versioning: `total.today.minor.patch`. Example: `12.3.9.2` = 12th update overall
 - Adjustable scale, radii, sizes, spacing, opacity, outline and theme colors
 - Status capsule: time, runtime, errors, player, ping, health, position, server info and custom text
 - Visual color picker, draggable dropdown windows and long-press shortcuts for action rows
-- WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets, common icons offline, glyph fallback
+- WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets; no built-in emoji fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
 - Chinese / English UI, diagnostics and persistent settings
 - Direct loader entry, local modules and GitHub raw loading
@@ -63,7 +63,7 @@ menu:Set("Enabled", true)
 
 ## Icons
 
-Icons use the same [Footagesus/Icons](https://github.com/Footagesus/Icons) assets as WindUI. Common icons are bundled by asset ID and work offline; other names lazily load a pack, with glyph fallback.
+Icons use the same [Footagesus/Icons](https://github.com/Footagesus/Icons) assets as WindUI. Common icons are bundled by asset ID and work offline; other names lazily load a pack. Built-in emoji/Unicode icons were removed; only explicitly registered custom glyphs remain.
 
 ```lua
 local home = { Name = "Home", Type = "button", Icon = "lucide:home" }

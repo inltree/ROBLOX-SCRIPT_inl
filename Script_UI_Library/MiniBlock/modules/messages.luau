@@ -105,6 +105,15 @@ return function(MiniBlock)
         toggle_account = { en = "Account age", ["zh-cn"] = "账号年龄" },
         copy_player_info = { en = "Copy player info", ["zh-cn"] = "复制资料" },
         player_info_copied = { en = "Player info copied.", ["zh-cn"] = "复制成功" },
+        confirm_title = { en = "Confirm action", ["zh-cn"] = "确认操作" },
+        confirm_message = {
+            en = "This action cannot be undone.",
+            ["zh-cn"] = "此操作不可撤销。",
+        },
+        confirm_action = { en = "Confirm", ["zh-cn"] = "确认执行" },
+        cancel = { en = "Cancel", ["zh-cn"] = "取消操作" },
+        danger_action = { en = "Danger action", ["zh-cn"] = "危险操作" },
+        confirm_done = { en = "Confirmed.", ["zh-cn"] = "确认完成" },
     }
     local errors = {
         ["MiniBlock-E1001"] = {
