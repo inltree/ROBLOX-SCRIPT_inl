@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：12.3.15.2
+版本：12.3.16.1
 
-版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.15.2` 表示历史第 12 次更新、当天第 3 次、小版本累计第 15 次、修订 2。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.16.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 16 次、修订 1。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.15.2 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.16.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
 
 ## 特性
 
@@ -79,7 +79,7 @@ MiniBlock/
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 12.3.15.2 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.16.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 依次是版本、入口、已加载/总模块、本地/网络数量、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Local`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：
@@ -300,7 +300,7 @@ MiniBlock:SetAllStatusFields(true, false)
 
 占位符：`{time}`、`{uptime}`、`{errors}`、`{job}`、`{place}`、`{mapname}`、`{players}`、`{maxplayers}`、`{joined}`、`{left}`、`{friends}`、`{player}`、`{userid}`、`{member}`、`{ping}`、`{health}`、`{position}`、`{account}`、`{fps}`、`{memory}`、`{version}`、`{extra}`。模板非空时优先使用模板，`Fields` 不参与；模板为空时 `Fields` 按“名称 值”追加。`Fields.Get` 抛错时跳过该条。
 
-点击状态区打开设置窗口，状态开关按四类子窗口分组，并跟随点击位置弹出：**基础显示**（时间/运行/错误）、**玩家信息**（玩家/编号/年龄/会员/生命/坐标）、**地图服务**（地图名称/编号/工作/当前与最大玩家/累计加入退出/同服好友）、**系统信息**（延迟/帧率/内存）。语言、主题、保存/重载/恢复、复制玩家信息、重置位置、清零报错和关闭仍在主列表。玩家信息复制包含名称、编号、年龄、会员、地图、人数、加入退出、好友、延迟、生命、坐标、帧率、内存与运行时间。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
+点击状态区打开设置窗口，状态开关按四类子窗口分组，并跟随点击位置弹出：**基础显示**（时间/运行/错误）、**玩家信息**（玩家/编号/年龄/会员/生命/坐标）、**地图服务**（地图名称/编号/工作/当前与最大玩家/累计加入退出/同服好友）、**系统信息**（延迟/帧率/内存）。语言、主题、保存/重载/恢复、复制玩家信息、打开控制台、重置位置、清零报错和关闭仍在主列表。玩家信息复制包含名称、编号、年龄、会员、地图、人数、加入退出、好友、延迟、生命、坐标、帧率、内存与运行时间。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
 
 ## 定制与品牌
 
@@ -534,11 +534,12 @@ MiniBlock:Destroy()
 超出宽度的标题、按钮、状态行、详情标签和通知会水平循环滚动；短文本保持静止。所有溢出标签共享一个 Heartbeat 连接，隐藏或销毁后移除。`MarqueeSpeed` 控制速度，`ReducedMotion` 关闭过渡和自动滚动。
 
 ```lua
-MiniBlock:SetLanguage("zh-cn")
+MiniBlock:SetLanguage("auto")     -- 按 Roblox 语言自动选择
+MiniBlock:SetLanguage("zh-cn")    -- 强制中文
 MiniBlock:SetLanguage("en", false)
 ```
 
-默认 `en`；旧值 `zh` 会自动迁移为 `zh-cn`。文案集中在 `modules/messages.lua`，可用 `MiniBlock.Messages[key] = { en = "...", ["zh-cn"] = "..." }` 扩展，再用 `MiniBlock:T(key)` 读取。控件 `NameKey`、详情 `NameKey`、菜单 `TitleKey` 都会随语言刷新；子菜单标题在创建时继承 `NameKey`。
+`LanguageAuto` 默认开启：依次读取 `LocalizationService.SystemLocaleId`、`RobloxLocaleId` 和 `Player.LocaleId`，`zh*` 选择 `zh-cn`，否则 `en`。调用 `SetLanguage("en")`/`SetLanguage("zh-cn")` 会关闭自动模式；`SetLanguage("auto")` 重新开启。`DetectLanguage()` 可读取检测结果。`MiniBlock:OpenConsole()` 用 F9 打开 Roblox 开发者控制台。旧值 `zh` 会自动迁移为 `zh-cn`。文案集中在 `modules/messages.lua`，可用 `MiniBlock.Messages[key] = { en = "...", ["zh-cn"] = "..." }` 扩展，再用 `MiniBlock:T(key)` 读取。控件 `NameKey`、详情 `NameKey`、菜单 `TitleKey` 都会随语言刷新；子菜单标题在创建时继承 `NameKey`。
 
 ## 错误与诊断
 
@@ -546,7 +547,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.15.2
+Version: 12.3.16.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -598,6 +599,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 通知 | `SetNotificationLayout`、`Notify` |
 | 弹窗 | `Confirm`、`Dialog` |
 | 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |
-| 语言 | `SetLanguage`、`T`、`BindText` |
+| 语言 | `SetLanguage`、`DetectLanguage`、`T`、`BindText` |
+| 控制台 | `OpenConsole` |
 | 富文本 | `RichText`、`ColorText`、`U.RichText`、`U.ColorText`、`U.SetText` |
 | 诊断 | `ReportError`、`GetErrors`、`CopyError` |

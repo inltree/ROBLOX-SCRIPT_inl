@@ -1720,7 +1720,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.15.2" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.16.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1860,6 +1860,11 @@ for code, entry in pairs(loaded.ErrorMessages) do
         "error translation missing: " .. tostring(code)
     )
 end
+assert(
+    loaded:DetectLanguage() == "en" or loaded:DetectLanguage() == "zh-cn",
+    "auto language detection failed"
+)
+assert(loaded:SetLanguage("auto", false), "auto language mode failed")
 loaded:SetLanguage("zh-CN", false)
 assert(
     loaded.Config.Language == "zh-cn" and loaded.menus.Showcase.header.Text:find("组件展示"),
@@ -2092,7 +2097,8 @@ assert(
         and statusMenu.controls["Reset defaults"]
         and statusMenu.controls["Copy player info"]
         and statusMenu.controls["Map & server"]
-        and statusMenu.controls["System fields"],
+        and statusMenu.controls["System fields"]
+        and statusMenu.controls["Open console"],
     "built-in settings are missing from the capsule menu"
 )
 press(statusMenu.controls["Player fields"].row, false)
@@ -2339,7 +2345,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.15.2" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.16.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2364,7 +2370,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.15%.2")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.16%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

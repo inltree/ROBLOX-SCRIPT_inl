@@ -115,6 +115,9 @@ return function(MiniBlock)
         selected_count = { en = "Selected", ["zh-cn"] = "已选数量" },
         multi_dropdown = { en = "Multi dropdown", ["zh-cn"] = "多选下拉" },
         enable_all = { en = "Enable all fields", ["zh-cn"] = "一键全开" },
+        open_console = { en = "Open console", ["zh-cn"] = "打开控制台" },
+        console_opened = { en = "Console opened", ["zh-cn"] = "控制台已开" },
+        console_unavailable = { en = "Console unavailable", ["zh-cn"] = "控制台不可" },
         all_enabled = { en = "All capsule fields enabled", ["zh-cn"] = "状态全开" },
         status_basic = { en = "Basic fields", ["zh-cn"] = "基础显示" },
         status_player = { en = "Player fields", ["zh-cn"] = "玩家信息" },
@@ -279,14 +282,44 @@ return function(MiniBlock)
             end
         end
     end
+    function MiniBlock:DetectLanguage()
+        local locales = {}
+        local okService, service = pcall(game.GetService, game, "LocalizationService")
+        if okService and service then
+            pcall(function()
+                locales[#locales + 1] = service.SystemLocaleId
+            end)
+            pcall(function()
+                locales[#locales + 1] = service.RobloxLocaleId
+            end)
+        end
+        local okPlayers, players = pcall(game.GetService, game, "Players")
+        if okPlayers and players and players.LocalPlayer then
+            pcall(function()
+                locales[#locales + 1] = players.LocalPlayer.LocaleId
+            end)
+        end
+        for _, locale in ipairs(locales) do
+            local value = tostring(locale or ""):lower():gsub("_", "-")
+            if value:match("^zh") or value:find("chinese", 1, true) then
+                return "zh-cn"
+            end
+        end
+        return "en"
+    end
+
     function MiniBlock:SetLanguage(value, persist)
         value = tostring(value or ""):lower():gsub("_", "-")
-        if value == "zh" or value == "zh-hans" then
+        local auto = value == "auto"
+        if auto then
+            value = self:DetectLanguage()
+        elseif value == "zh" or value == "zh-hans" then
             value = "zh-cn"
         end
         if value ~= "en" and value ~= "zh-cn" then
             return false, self:T("MiniBlock-E3005")
         end
+        self.Config.LanguageAuto = auto
         self.Config.Language = value
         self:_RefreshLanguage()
         if self.ApplyTheme then

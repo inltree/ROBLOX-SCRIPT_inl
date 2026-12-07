@@ -969,6 +969,21 @@ return function(MiniBlock)
                 end,
             },
             {
+                Name = "Open console",
+                NameKey = "open_console",
+                Type = "button",
+                Icon = "lucide:terminal",
+                Callback = function()
+                    local opened = self:OpenConsole()
+                    self:Notify(
+                        self:T("open_console"),
+                        self:T(opened and "console_opened" or "console_unavailable"),
+                        opened,
+                        { Key = "capsule-console" }
+                    )
+                end,
+            },
+            {
                 Name = "Close",
                 NameKey = "close",
                 Type = "button",

@@ -1162,6 +1162,21 @@ return function(MiniBlock)
         return coreGui or playerGui
     end
 
+    function MiniBlock:OpenConsole()
+        local okService, inputManager = pcall(game.GetService, game, "VirtualInputManager")
+        if okService and inputManager and type(inputManager.SendKeyEvent) == "function" then
+            local sent = pcall(function()
+                inputManager:SendKeyEvent(true, Enum.KeyCode.F9, false, game)
+                task.wait(0.05)
+                inputManager:SendKeyEvent(false, Enum.KeyCode.F9, false, game)
+            end)
+            if sent then
+                return true
+            end
+        end
+        return false
+    end
+
     Utilities.playerGui = Utilities.uiParent -- Compatibility with the previous helper name.
 
     function Utilities.viewport()

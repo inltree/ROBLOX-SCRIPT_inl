@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 12.3.15.2
+Version: 12.3.16.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.15.2` = 12th update overall, 3rd that day, 15th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.16.1` = 12th update overall, 3rd that day, 16th cumulative minor release, patch 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.15.2 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.16.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
 
 ## Features
 
@@ -79,7 +79,7 @@ The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 12.3.15.2 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.16.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 The fields are version, entry, loaded/total modules, local/web counts, the resolved base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Local`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:
@@ -299,7 +299,7 @@ MiniBlock:SetAllStatusFields(true, false)
 
 Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{mapname}`, `{players}`, `{maxplayers}`, `{joined}`, `{left}`, `{friends}`, `{player}`, `{userid}`, `{member}`, `{ping}`, `{health}`, `{position}`, `{account}`, `{fps}`, `{memory}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
 
-Clicking the status area opens a settings submenu. Status switches are grouped into four child submenus opened at the tap position: **Basic fields** (time/runtime/errors), **Player fields** (player, User ID, account, membership, health, position), **Map & server** (map name, place/job, current/max players, joined/left totals, server contacts) and **System fields** (ping, FPS, memory). Language, theme, save/reload/reset, copy player info, reset position, clear errors and close stay in the main list. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
+Clicking the status area opens a settings submenu. Status switches are grouped into four child submenus opened at the tap position: **Basic fields** (time/runtime/errors), **Player fields** (player, User ID, account, membership, health, position), **Map & server** (map name, place/job, current/max players, joined/left totals, server contacts) and **System fields** (ping, FPS, memory). Language, theme, save/reload/reset, copy player info, open console, reset position, clear errors and close stay in the main list. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
 
 ## Customization and branding
 
@@ -468,6 +468,7 @@ Defaults: width 196, row height 34, window radius 10, control radius 6, padding 
 | ToggleShowFPS / ToggleShowMemory | FPS / memory |
 | ToggleFieldOrder | activation order of capsule fields |
 | ToggleTemplate / ToggleExtra | template / custom text |
+| LanguageAuto | auto-detect UI language from Roblox locale |
 | ToggleOffsetX / ToggleOffsetY | capsule offset |
 | BrandName / CapsuleFormat / SettingsTitle | brand, capsule format, settings title |
 | GuiParent | `core` prefers CoreGui (default); `player` prefers PlayerGui |
@@ -511,11 +512,12 @@ The main UI uses a Frame with UIScale. Effective scale is computed from the view
 Overflowing titles, buttons, status rows, detail labels and notifications scroll horizontally; short text stays still. All overflowing labels share one Heartbeat connection, removed on hide or destroy. `MarqueeSpeed` controls speed and `ReducedMotion` disables transitions and automatic marquee.
 
 ```lua
-MiniBlock:SetLanguage("zh-cn")
+MiniBlock:SetLanguage("auto")     -- detect from Roblox locale
+MiniBlock:SetLanguage("zh-cn")    -- force Chinese
 MiniBlock:SetLanguage("en", false)
 ```
 
-Default is `en`; `zh` is accepted as a legacy alias and normalized to `zh-cn`. Strings live in `modules/messages.lua`; extend with `MiniBlock.Messages[key] = { en = "...", ["zh-cn"] = "..." }` and read with `MiniBlock:T(key)`. `NameKey`, detail `NameKey` and menu `TitleKey` refresh with language changes; lazily created submenus inherit `NameKey`.
+`LanguageAuto` defaults to true: `LocalizationService.SystemLocaleId`, `RobloxLocaleId` and `Player.LocaleId` are checked, and a `zh*` locale selects `zh-cn`, otherwise `en`. Calling `SetLanguage` with `en`/`zh-cn` disables auto mode; `SetLanguage("auto")` re-enables it. `DetectLanguage()` exposes the detected value. `zh` is accepted as a legacy alias. `MiniBlock:OpenConsole()` opens the Roblox developer console with F9. Strings live in `modules/messages.lua`; extend with `MiniBlock.Messages[key] = { en = "...", ["zh-cn"] = "..." }` and read with `MiniBlock:T(key)`. `NameKey`, detail `NameKey` and menu `TitleKey` refresh with language changes; lazily created submenus inherit `NameKey`.
 
 ## Errors and diagnostics
 
@@ -523,9 +525,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.15.2
+Version: 12.3.16.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.15.2` = 12th update overall, 3rd that day, 15th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.16.1` = 12th update overall, 3rd that day, 16th cumulative minor release, patch 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -577,6 +579,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | Notifications | `SetNotificationLayout`, `Notify` |
 | Dialogs | `Confirm`, `Dialog` |
 | Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |
-| Language | `SetLanguage`, `T`, `BindText` |
+| Language | `SetLanguage`, `DetectLanguage`, `T`, `BindText` |
+| Console | `OpenConsole` |
 | Rich text | `RichText`, `ColorText`, `U.RichText`, `U.ColorText`, `U.SetText` |
 | Diagnostics | `ReportError`, `GetErrors`, `CopyError` |

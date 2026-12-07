@@ -18,6 +18,7 @@ return function(MiniBlock)
         CustomThemes = {},
         Theme = "Midnight",
         Language = "en",
+        LanguageAuto = true,
         AutoCopyErrors = true,
         NotificationPosition = "top-right",
         NotificationWidth = 260,
@@ -625,6 +626,12 @@ return function(MiniBlock)
             language = "zh-cn"
         end
         self.Config.Language = language == "zh-cn" and "zh-cn" or "en"
+        if self.Config.LanguageAuto ~= false and self.Config.Language == "en" then
+            local detected = self:DetectLanguage()
+            if detected then
+                self.Config.Language = detected
+            end
+        end
         self.Config.GuiParent = self.Config.GuiParent == "player" and "player" or "core"
         if type(self.Config.BrandName) ~= "string" or self.Config.BrandName == "" then
             self.Config.BrandName = defaults.BrandName
