@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261206-10.5.9
+Version: 20261207-11.1.1
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.9` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.1.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261206-10.5.9 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-11.1.1 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261206-10.5.9/` when `writefile` exists.
+The web entry sets a one-shot `MiniBlockPreferWeb` flag. The loader then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-11.1.1/` when `writefile` exists.
 
 Local loading resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -76,7 +76,7 @@ Required APIs: `loadstring`; `readfile` for local mode; `game:HttpGet` for web m
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261206-10.5.9 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
+[MiniBlock] 20261207-11.1.1 | source local | modules 8/8 | local 8 | web 0 | cache 0 | 32 ms
 ```
 
 The fields are version, source (local/web/mixed), loaded/total modules, local modules, web modules, cached modules and elapsed time. The same values are available as `MiniBlock.LoadStats`:
@@ -356,9 +356,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261206-10.5.9
+Version: 20261207-11.1.1
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261206-10.5.9` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-11.1.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
@@ -374,7 +374,7 @@ The demo has three top-level menus:
 | Menu | Contents |
 |---|---|
 | Showcase | Instructions, toggle with Details, checkbox, dropdown, color, input, sliders, submenu, notification |
-| Settings | Language, Theme, presets, Layout, Surface, shortcut layout, Behavior, Colors, Status bar, Save |
+| Settings | Presets, Layout, Surface, shortcut layout, Behavior, Colors (language/theme/config/status live in the capsule settings) |
 | Utilities | Pin examples, clear shortcuts, reload, defaults, temporary window, hide for two seconds, Notifications, Diagnostics, destroy |
 
 Behavior, Colors, Status bar, Notifications and Diagnostics are lazily created submenus. Only Showcase opens on startup.

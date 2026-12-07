@@ -5,7 +5,6 @@
   传送用 TowerMap.stepSpot + 真实落地，服务端纠正时以它的位置继续。 ]]
 
 local Players    = game:GetService("Players")
-local UIS        = game:GetService("UserInputService")
 local RS         = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local lp         = Players.LocalPlayer
@@ -76,27 +75,6 @@ do
 	end
 end
 
---==========================================================================
--- 界面
---==========================================================================
-local C = {
-	idle  = Color3.fromRGB(38, 150, 92),
-	run   = Color3.fromRGB(228, 132, 52),
-	pause = Color3.fromRGB(180, 160, 64),
-	jump  = Color3.fromRGB(150, 92, 200),
-	done  = Color3.fromRGB(52, 132, 210),
-	panel = Color3.fromRGB(66, 76, 96),
-	deep  = Color3.fromRGB(40, 46, 60),
-	blue  = Color3.fromRGB(66, 128, 208),
-	teal  = Color3.fromRGB(52, 148, 150),
-	green = Color3.fromRGB(44, 158, 100),
-	gray  = Color3.fromRGB(96, 104, 120),
-	text  = Color3.fromRGB(240, 244, 250),
-	muted = Color3.fromRGB(176, 186, 202),
-	edge  = Color3.fromRGB(126, 140, 166),
-}
-
-local function setStatus() end
 local climb, toggle, jumpTo
 
 --==========================================================================
@@ -117,7 +95,6 @@ do
 end
 
 if not Tower then
-	setStatus("塔\n✗", C.idle)
 	clip("require Client.Tower 失败")
 	return
 end
@@ -280,7 +257,6 @@ local function runSegment(tower, from, top, token)
 		end
 
 		if placed % 25 == 0 then
-			setStatus("传\n" .. step, C.run)
 			clip("  step=%d 本地=%s 服务端=%s 跳过=%d", step, tostring(tower.step),
 				RT.server and tostring(RT.server.step) or "-", skipped)
 		end
@@ -350,7 +326,6 @@ climb = function(limit)
 	end
 
 	RT.running = false
-	setStatus("传\n✓", C.done)
 	clip("完成 %d 格，本地 %s，补领 %d", placed, tostring(tower.step), recovered)
 	clip("服务端 best %d → %d   gifts %d → %d", bestBefore, tower.best or 0,
 		giftsBefore, tower.gifts or 0)

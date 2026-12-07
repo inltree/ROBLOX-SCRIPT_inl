@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 20261206-10.5.9 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 20261207-11.1.1 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local candidates = {
@@ -227,17 +227,6 @@ local function appearanceSwitch(name, key, field, controlType)
     }
 end
 
-local function saveSettings()
-    if MiniBlock:SaveSettings() then
-        MiniBlock:Notify(
-            MiniBlock:T("settings"),
-            MiniBlock:T("saved"),
-            true,
-            { Key = "settings-result" }
-        )
-    end
-end
-
 local corners = { "top-left", "top-right", "bottom-left", "bottom-right" }
 
 -- One showcase menu keeps the control examples easy to scan.
@@ -248,7 +237,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261206-10.5.9",
+                "MiniBlock 20261207-11.1.1",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -407,7 +396,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261206-10.5.9",
+                "MiniBlock 20261207-11.1.1",
                 MiniBlock:T("ready"),
                 true,
                 { Key = "preview" }
@@ -488,51 +477,8 @@ for _, entry in ipairs(colorFields) do
     }
 end
 
--- The top-center visibility bar can also report live session information.
-local function statusSwitch(name, key, apiKey)
-    return {
-        Name = name,
-        NameKey = key,
-        Type = "toggle",
-        GetValue = function()
-            return MiniBlock:GetToggleStatus()[apiKey] == true
-        end,
-        Callback = function(value)
-            MiniBlock:SetToggleStatus({ [apiKey] = value }, false)
-        end,
-    }
-end
-
 -- Settings groups deep options into submenus so the top level stays short.
 local settings = MiniBlock:Menu("Settings", {
-    {
-        Name = "Language",
-        NameKey = "language",
-        Icon = "lucide:globe",
-        Type = "dropdown",
-        Options = { "en", "zh" },
-        Default = MiniBlock.Config.Language,
-        GetValue = function()
-            return MiniBlock.Config.Language
-        end,
-        Callback = function(value)
-            MiniBlock:SetLanguage(value, false)
-        end,
-    },
-    {
-        Name = "Theme",
-        NameKey = "theme",
-        Icon = "lucide:moon",
-        Type = "dropdown",
-        Options = themeNames,
-        Default = MiniBlock.Config.Theme,
-        GetValue = function()
-            return MiniBlock.Config.Theme
-        end,
-        Callback = function(value)
-            MiniBlock:SetTheme(value, false)
-        end,
-    },
     {
         Name = "Style preset",
         NameKey = "style_preset",
@@ -621,61 +567,6 @@ local settings = MiniBlock:Menu("Settings", {
         Type = "submenu",
         Options = colorOptions,
     },
-    {
-        Name = "Status bar",
-        NameKey = "toggle_panel",
-        Icon = "lucide:activity",
-        Type = "submenu",
-        Options = {
-            statusSwitch("Local time", "toggle_time", "Time"),
-            statusSwitch("Runtime", "toggle_uptime", "Uptime"),
-            statusSwitch("Console errors", "toggle_errors", "Errors"),
-            statusSwitch("Job ID", "toggle_job", "Job"),
-            statusSwitch("Place ID", "toggle_place", "Place"),
-            statusSwitch("Players", "toggle_players", "Players"),
-            {
-                Name = "Template",
-                NameKey = "toggle_template",
-                Type = "input",
-                PlaceholderKey = "toggle_template_hint",
-                GetValue = function()
-                    return MiniBlock:GetToggleStatus().Template
-                end,
-                Callback = function(value)
-                    MiniBlock:SetToggleStatus({ Template = value }, false)
-                end,
-            },
-            {
-                Name = "Custom text",
-                NameKey = "toggle_extra",
-                Type = "input",
-                GetValue = function()
-                    return MiniBlock:GetToggleStatus().Extra
-                end,
-                Callback = function(value)
-                    MiniBlock:SetToggleStatus({ Extra = value }, false)
-                end,
-            },
-            {
-                Name = "Status settings",
-                NameKey = "toggle_options",
-                Type = "button",
-                Callback = function()
-                    MiniBlock:ToggleStatusPanel()
-                end,
-            },
-            {
-                Name = "Reset position",
-                NameKey = "toggle_reset_position",
-                Type = "button",
-                Callback = function()
-                    MiniBlock:ResetTogglePosition(false)
-                    notifyValue("toggle_panel", MiniBlock:T("toggle_reset_done"))
-                end,
-            },
-        },
-    },
-    { Name = "Save", NameKey = "save", Type = "button", Callback = saveSettings },
 }, { TitleKey = "settings", Icon = "lucide:settings" })
 
 local notificationSequence = 0
@@ -872,7 +763,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 20261206-10.5.9",
+    "MiniBlock 20261207-11.1.1",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }
