@@ -650,6 +650,41 @@ local function teleportElevator()
     notify("已传送到电梯")
 end
 
+local function pressElevator()
+    local elevators = Workspace:FindFirstChild("Elevators")
+    local elevator = elevators and elevators:FindFirstChild("Level0Elevator")
+    if elevator then
+        for _, descendant in ipairs(elevator:GetDescendants()) do
+            if descendant:IsA("ProximityPrompt") and type(fireproximityprompt) == "function" then
+                pcall(fireproximityprompt, descendant)
+            elseif descendant:IsA("ClickDetector") and type(fireclickdetector) == "function" then
+                pcall(fireclickdetector, descendant)
+            end
+        end
+    end
+    local open = ReplicatedStorage:FindFirstChild("OpenElevator")
+    if open and open:IsA("RemoteEvent") then
+        pcall(function()
+            open:FireServer()
+        end)
+    end
+    local root = currentRoot()
+    local spawn = elevator and (elevator:FindFirstChild("SpawnPart") or elevator:FindFirstChild("SpawnLocation"))
+    if root and spawn and type(firetouchinterest) == "function" then
+        pcall(firetouchinterest, root, spawn, 0)
+        task.wait(0.03)
+        pcall(firetouchinterest, root, spawn, 1)
+    end
+end
+
+local function finishTaskReturn()
+    teleportElevator()
+    task.wait(0.8)
+    pressElevator()
+    task.wait(0.8)
+    notify("任务完成，已回梯")
+end
+
 local TargetRooms = {
     ["出口传送"] = "ExitTeleport",
     ["摊位桌子"] = "BoothTables",
@@ -848,9 +883,18 @@ local function taskData()
     local object = task:FindFirstChild("Obj1")
     local value = task:FindFirstChild("Val1")
     local complete = task:FindFirstChild("Complete")
-    local target = object and object.Value or nil
+    local definition = object and object.Value or nil
+    local target = definition
     local finalValue = nil
-    if target then
+    if definition then
+        local final = definition:FindFirstChild("FinalVal")
+        finalValue = final and final.Value or nil
+        local nested = definition:FindFirstChild("Obj1")
+        if nested and nested:IsA("ObjectValue") and nested.Value then
+            target = nested.Value
+        end
+    end
+    if target and finalValue == nil then
         local final = target:FindFirstChild("FinalVal")
         finalValue = final and final.Value or nil
     end
@@ -943,7 +987,7 @@ local function startAutoTask()
             if data.complete then
                 notify("任务已完成: " .. data.text)
                 if AutoReturn then
-                    teleportElevator()
+                    finishTaskReturn()
                 end
                 break
             end
@@ -1298,6 +1342,12 @@ local function buildUi()
                 return currentTargetOptions()
             end,
             Callback = teleportSelected,
+        },
+        {
+            Name = "回梯结束",
+            Type = "button",
+            Icon = "lucide:door-closed",
+            Callback = finishTaskReturn,
         },
         {
             Name = "刷新目标",
