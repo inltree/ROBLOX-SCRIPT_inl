@@ -441,7 +441,7 @@ local function startDisplayThread()
 end
 
 --==========================================================================
--- 数据映射（分文件，保留旧 Data.json 回退）
+-- 数据映射（实体 / 物品 / 任务目标分文件）
 --==========================================================================
 local DATA_BASE = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Data/M.E.G._Endless_Reality/"
 
@@ -472,17 +472,8 @@ local function loadData()
     local entities = fetchJson("entities.json")
     local items = fetchJson("items.json")
     local objectives = fetchJson("objectives.json")
-    local legacy = nil
     if entities or items or objectives then
-        if not entities or not items or not objectives then
-            legacy = fetchJson("Data.json")
-        end
-        applyData(entities or legacy, items or legacy, objectives or legacy)
-        return true
-    end
-    legacy = fetchJson("Data.json")
-    if legacy then
-        applyData(legacy, legacy, legacy)
+        applyData(entities, items, objectives)
         return true
     end
     return false
