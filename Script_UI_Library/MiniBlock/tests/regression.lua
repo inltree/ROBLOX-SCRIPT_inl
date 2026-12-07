@@ -1221,6 +1221,29 @@ assert(
     "multi dropdown did not close from its creator row"
 )
 __mbMultiMenu:Destroy()
+__mbDynValues = { "X", "Y" }
+__mbDynMenu = MiniBlock:Menu("Dynamic options test", {
+    {
+        Name = "Dynamic choices",
+        Type = "dropdown",
+        Options = function()
+            return __mbDynValues
+        end,
+    },
+})
+__mbDyn = __mbDynMenu.controls["Dynamic choices"]
+__mbDyn:SetOpen(true)
+assert(#__mbDyn.pickerItems == 2, "dynamic option function was not read")
+__mbDynValues = { "Z" }
+__mbDyn:RefreshOptions()
+assert(
+    __mbDyn.open and #__mbDyn.pickerItems == 1,
+    "dynamic option refresh failed while open: open=" .. tostring(__mbDyn.open)
+        .. " items=" .. tostring(__mbDyn.pickerItems and #__mbDyn.pickerItems)
+        .. " choices=" .. tostring(#__mbDyn.choices)
+)
+press(__mbDyn.row, false)
+__mbDynMenu:Destroy()
 for _ = 1, 8 do
     choices:SetOpen(true)
     choices:SetOpen(false)
@@ -1651,7 +1674,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.13.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.14.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -2256,7 +2279,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.13.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.14.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2281,7 +2304,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.13%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.14%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

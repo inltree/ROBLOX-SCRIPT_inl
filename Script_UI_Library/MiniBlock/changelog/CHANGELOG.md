@@ -4,7 +4,14 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.13.1] - 2026-12-07
+## [12.3.14.1] - 2026-12-07
+
+### Added
+
+- Dynamic dropdown options: `Menu:SetOptions(name, options)` refreshes a closed or open picker in place, `Menu:RefreshOptions(name)` re-runs an `Options = function()` source, and `Options` may be a function re-read on every open. Invalid selections fall back or are filtered.
+
+
+## [12.3.14.1] - 2026-12-07
 
 ### Added
 
@@ -17,7 +24,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Added `scripts/check.sh` for syntax, version and regression automation.
 
 
-## [12.3.13.1] - 2026-12-07
+## [12.3.14.1] - 2026-12-07
 
 ### Fixed
 
@@ -26,7 +33,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Collapsing a parent menu no longer hides or closes its submenu, dropdown and child windows; hiding/destroying the parent still closes them.
 
 
-## [12.3.13.1] - 2026-12-07
+## [12.3.14.1] - 2026-12-07
 
 ### Added
 
@@ -39,7 +46,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - New Chinese labels use four-character wording (`基础显示`, `玩家信息`, `地图服务`, `系统信息`, `同服好友`).
 
 
-## [12.3.13.1] - 2026-12-07
+## [12.3.14.1] - 2026-12-07
 
 ### Fixed
 
@@ -48,7 +55,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Capsule status fields now follow activation order instead of a fixed sequence.
 
 
-## [12.3.13.1] - 2026-12-07
+## [12.3.14.1] - 2026-12-07
 
 ### Added
 

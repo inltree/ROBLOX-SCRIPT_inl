@@ -2184,6 +2184,7 @@ return function(MiniBlock)
             row = row,
             name = name,
             option = option,
+            optionsSource = option.Options,
             menu = menu,
             scope = scope,
         }
@@ -2253,7 +2254,15 @@ return function(MiniBlock)
                 padding:Destroy()
             end
         end
-        control.choices = type(option.Options) == "table" and option.Options or {}
+        local function readChoices()
+            local source = option.Options
+            if type(source) == "function" then
+                local ok, result = pcall(source)
+                return ok and type(result) == "table" and result or {}
+            end
+            return type(source) == "table" and source or {}
+        end
+        control.choices = readChoices()
         control.multi = optionType == "dropdown"
             and (option.Multi == true or option.Multiple == true)
         if control.multi then
@@ -2509,12 +2518,72 @@ return function(MiniBlock)
             end)
         end
 
+        if optionType == "dropdown" then
+            local function containsChoice(value)
+                for _, candidate in ipairs(control.choices) do
+                    if candidate == value then
+                        return true
+                    end
+                end
+                return false
+            end
+            function control:SetOptions(options, source)
+                if type(options) ~= "table" then
+                    return false
+                end
+                local wasOpen, point = control.open, control.openPoint
+                if wasOpen then
+                    control:SetOpen(false)
+                end
+                control.optionsSource = source or options
+                control.option.Options = source or options
+                control.choices = options
+                if control.multi then
+                    local kept = {}
+                    for _, value in ipairs(control.value or {}) do
+                        if containsChoice(value) then
+                            kept[#kept + 1] = value
+                        end
+                    end
+                    control.value = kept
+                elseif not containsChoice(control.value) then
+                    control.value = options[1]
+                end
+                paintValue()
+                if wasOpen then
+                    control.refreshingOptions = true
+                    control:SetOpen(true, point)
+                    control.refreshingOptions = false
+                end
+                return true
+            end
+            function control:RefreshOptions()
+                local source = control.optionsSource
+                if type(source) ~= "function" then
+                    return false
+                end
+                local ok, options = pcall(source)
+                if not ok or type(options) ~= "table" then
+                    return false
+                end
+                return control:SetOptions(options, source)
+            end
+        end
+
         if optionType == "dropdown" or optionType == "color" then
             function control:SetOpen(value, openPoint)
                 if self.destroyed or menu.destroyed then
                     return false
                 end
                 value = value == true
+                if
+                    value
+                    and not self.open
+                    and not self.refreshingOptions
+                    and type(control.optionsSource) == "function"
+                then
+                    self:RefreshOptions()
+                end
                 if value then
                     self.openPoint = openPoint
                 end
@@ -3445,6 +3514,16 @@ return function(MiniBlock)
             if control then
                 control:Set(value)
             end
+        end
+        function menu:SetOptions(name, options)
+            local control = self.controls[name]
+            return control ~= nil and control.SetOptions ~= nil and control:SetOptions(options)
+                or false
+        end
+        function menu:RefreshOptions(name)
+            local control = self.controls[name]
+            return control ~= nil and control.RefreshOptions ~= nil and control:RefreshOptions()
+                or false
         end
         function menu:Destroy(alreadyDestroying)
             if self.destroyed then
