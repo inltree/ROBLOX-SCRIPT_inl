@@ -98,10 +98,12 @@ local WalkSpeed = 16
 local PromptHoldDisabled = false
 local EntityDisplay = false
 local ItemDisplay = false
+local NightVisionEffect = Lighting:FindFirstChild("NightVision")
 local DefaultLighting = {
     Ambient = Lighting.Ambient,
     Brightness = Lighting.Brightness,
     OutdoorAmbient = Lighting.OutdoorAmbient,
+    NightVisionEnabled = NightVisionEffect and NightVisionEffect.Enabled or false,
 }
 
 local DataCache = {
@@ -195,6 +197,10 @@ end
 -- 夜视 / 速度
 --==========================================================================
 local function applyNightVision()
+    if NightVisionEffect and NightVisionEffect:IsA("ColorCorrectionEffect") then
+        NightVisionEffect.Enabled = NightVision
+        return
+    end
     if NightVision then
         Lighting.Ambient = Color3.new(1, 1, 1)
         Lighting.Brightness = 1
@@ -928,12 +934,42 @@ end
 local TargetOptionEntries = {}
 local TeleportMenu = nil
 
+local TargetScanCache, TargetScanAt = nil, 0
+
+local function scanTargetCounts(root, counts)
+    if not root then
+        return
+    end
+    for _, descendant in ipairs(root:GetDescendants()) do
+        for _, targetName in pairs(TargetRooms) do
+            if targetMatches(descendant.Name, targetName) then
+                counts[targetName] = (counts[targetName] or 0) + 1
+            end
+        end
+    end
+end
+
+local function targetCounts()
+    local now = os.clock()
+    if TargetScanCache and now - TargetScanAt < 3 then
+        return TargetScanCache
+    end
+    local counts = {}
+    local rooms = Workspace:FindFirstChild("Rooms")
+    scanTargetCounts(rooms, counts)
+    if not next(counts) then
+        scanTargetCounts(Workspace, counts)
+    end
+    TargetScanCache, TargetScanAt = counts, now
+    return counts
+end
+
 local function currentTargetOptions()
     TargetOptionEntries = {}
     local options = {}
+    local counts = targetCounts()
     for label, targetName in pairs(TargetRooms) do
-        local _, count = findRoomTarget(targetName)
-        if count and count > 0 then
+        if (counts[targetName] or 0) > 0 then
             options[#options + 1] = label
             TargetOptionEntries[label] = { targetName = targetName }
         end
@@ -1192,6 +1228,7 @@ local function buildUi()
             Type = "button",
             Icon = "lucide:refresh",
             Callback = function()
+                TargetScanCache, TargetScanAt = nil, 0
                 if TeleportMenu and TeleportMenu.RefreshOptions then
                     TeleportMenu:RefreshOptions("目标选择")
                 end
