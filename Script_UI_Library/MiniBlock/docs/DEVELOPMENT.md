@@ -499,11 +499,11 @@ The demo has three top-level menus:
 
 | Menu | Contents |
 |---|---|
-| Showcase | Instructions, toggle with Details, checkbox, dropdown, color, input, sliders, submenu, notification |
+| Showcase | Instructions, toggle with Details, checkbox, detached dropdown, visual color, input, sliders, submenu, notification, label/divider/keybind |
 | Settings | Presets, Layout, Surface, shortcut layout, Behavior, Colors (language/theme/config/status live in the capsule settings) |
-| Utilities | Pin examples, clear shortcuts, reload, defaults, temporary window, hide for two seconds, Notifications, Diagnostics, destroy |
+| Utilities | Pin examples, clear shortcuts, reload, defaults, temporary window, hide for two seconds, notification positions, Diagnostics, Confirm/custom Dialog, additional panel, destroy |
 
-Behavior, Colors, Status bar, Notifications and Diagnostics are lazily created submenus. Only Showcase opens on startup.
+Behavior, Colors, Notifications and Diagnostics are lazily created submenus. Only Showcase opens on startup; Notifications previews four corners, center, top/bottom center and custom positions.
 
 ## Multiple scripts and UI parent
 

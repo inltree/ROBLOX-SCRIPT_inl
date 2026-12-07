@@ -114,6 +114,17 @@ return function(MiniBlock)
         cancel = { en = "Cancel", ["zh-cn"] = "取消操作" },
         danger_action = { en = "Danger action", ["zh-cn"] = "危险操作" },
         confirm_done = { en = "Confirmed.", ["zh-cn"] = "确认完成" },
+        label_preview = { en = "Label preview", ["zh-cn"] = "标签预览" },
+        divider_preview = { en = "Divider", ["zh-cn"] = "分隔线条" },
+        keybind_sample = { en = "Keybind", ["zh-cn"] = "按键绑定" },
+        confirm_dialog = { en = "Confirm dialog", ["zh-cn"] = "确认弹窗" },
+        custom_dialog = { en = "Custom dialog", ["zh-cn"] = "高级弹窗" },
+        second_panel = { en = "Additional panel", ["zh-cn"] = "附加面板" },
+        destroy_panel = { en = "Destroy panel", ["zh-cn"] = "销毁面板" },
+        notification_center = { en = "Center", ["zh-cn"] = "居中显示" },
+        notification_top_center = { en = "Top center", ["zh-cn"] = "上方居中" },
+        notification_bottom_center = { en = "Bottom center", ["zh-cn"] = "下方居中" },
+        notification_custom = { en = "Custom position", ["zh-cn"] = "自由位置" },
     }
     local errors = {
         ["MiniBlock-E1001"] = {

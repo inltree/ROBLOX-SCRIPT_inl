@@ -519,11 +519,11 @@ Demo 由三个顶层菜单组成，深层选项收进子菜单：
 
 | 菜单 | 内容 |
 |---|---|
-| Showcase | 说明、开关 + Details、复选框、下拉、颜色、输入、滑块、子菜单、通知 |
+| Showcase | 说明、开关 + Details、复选框、下拉子窗口、可视化颜色、输入、滑块、子菜单、通知、标签/分隔线/按键绑定 |
 | Settings | 预设、Layout、Surface、快捷排版、Behavior、Colors（语言/主题/配置/状态统一在胶囊设置） |
-| Utilities | 收藏示例、清除收藏、重新加载、默认值、临时窗口、隐藏两秒、Notifications、Diagnostics、销毁 |
+| Utilities | 收藏示例、清除收藏、重新加载、默认值、临时窗口、隐藏两秒、通知位置、Diagnostics、确认/高级弹窗、附加面板、销毁 |
 
-Settings 的 Behavior、Colors、Status bar 和 Utilities 的 Notifications、Diagnostics 都是按需创建的子菜单。启动只展开 Showcase，避免一次铺满屏幕。
+Settings 的 Behavior、Colors 和 Utilities 的 Notifications、Diagnostics 都是按需创建的子菜单。启动只展开 Showcase；Notifications 里可切换四角、居中、上/下居中和自由位置。
 
 ## 多脚本与界面父级
 

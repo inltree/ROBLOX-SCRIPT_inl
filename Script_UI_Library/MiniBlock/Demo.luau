@@ -395,6 +395,24 @@ local showcase = MiniBlock:Menu("Showcase", {
         },
     },
     {
+        Name = "Label preview",
+        NameKey = "label_preview",
+        Icon = "lucide:info",
+        Type = "label",
+    },
+    {
+        Name = "Divider",
+        NameKey = "divider_preview",
+        Type = "divider",
+    },
+    {
+        Name = "Keybind",
+        NameKey = "keybind_sample",
+        Icon = "lucide:key",
+        Type = "keybind",
+        Default = "F",
+    },
+    {
         Name = "Test notification",
         NameKey = "test_notice",
         Icon = "lucide:bell",
@@ -672,6 +690,72 @@ MiniBlock:Menu("Utilities", {
                 end,
             },
             {
+                Name = "Center",
+                NameKey = "notification_center",
+                Type = "button",
+                Icon = "lucide:activity",
+                Callback = function()
+                    MiniBlock:_ClearNotifications()
+                    MiniBlock:Notify("Center", MiniBlock:T("test_notice"), true, {
+                        Position = "center",
+                        Width = 200,
+                        Height = 64,
+                        Duration = 6,
+                        Key = "center-preview",
+                    })
+                end,
+            },
+            {
+                Name = "Top center",
+                NameKey = "notification_top_center",
+                Type = "button",
+                Icon = "lucide:arrow-right",
+                Callback = function()
+                    MiniBlock:_ClearNotifications()
+                    MiniBlock:Notify("Top center", MiniBlock:T("test_notice"), true, {
+                        Position = "top-center",
+                        Width = 200,
+                        Height = 64,
+                        Duration = 6,
+                        Key = "top-center-preview",
+                    })
+                end,
+            },
+            {
+                Name = "Bottom center",
+                NameKey = "notification_bottom_center",
+                Type = "button",
+                Icon = "lucide:arrow-right",
+                Callback = function()
+                    MiniBlock:_ClearNotifications()
+                    MiniBlock:Notify("Bottom center", MiniBlock:T("test_notice"), true, {
+                        Position = "bottom-center",
+                        Width = 200,
+                        Height = 64,
+                        Duration = 6,
+                        Key = "bottom-center-preview",
+                    })
+                end,
+            },
+            {
+                Name = "Custom position",
+                NameKey = "notification_custom",
+                Type = "button",
+                Icon = "lucide:move",
+                Callback = function()
+                    MiniBlock:_ClearNotifications()
+                    MiniBlock:Notify("Custom", MiniBlock:T("test_notice"), true, {
+                        Position = "custom",
+                        X = 48,
+                        Y = 140,
+                        Width = 200,
+                        Height = 64,
+                        Duration = 6,
+                        Key = "custom-preview",
+                    })
+                end,
+            },
+            {
                 Name = "Keyed update",
                 NameKey = "notification_update",
                 Type = "button",
@@ -751,6 +835,109 @@ MiniBlock:Menu("Utilities", {
                 end,
             },
         },
+    },
+    {
+        Name = "Confirm dialog",
+        NameKey = "confirm_dialog",
+        Icon = "lucide:warning",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Confirm({
+                Title = MiniBlock:T("danger_action"),
+                Message = MiniBlock:T("confirm_message"),
+                Icon = "lucide:warning",
+                ConfirmText = MiniBlock:T("confirm_action"),
+                CancelText = MiniBlock:T("cancel"),
+                OnConfirm = function()
+                    MiniBlock:Notify(
+                        MiniBlock:T("confirm_dialog"),
+                        MiniBlock:T("confirm_done"),
+                        true,
+                        { Icon = "lucide:check" }
+                    )
+                end,
+            })
+        end,
+    },
+    {
+        Name = "Custom dialog",
+        NameKey = "custom_dialog",
+        Icon = "lucide:edit",
+        Type = "button",
+        Callback = function()
+            MiniBlock:Dialog({
+                Title = MiniBlock:T("custom_dialog"),
+                Icon = "lucide:file",
+                Message = MiniBlock:T("confirm_message"),
+                Inputs = {
+                    { Name = "name", Label = "名称", Default = "MiniBlock" },
+                    { Name = "notes", Label = "备注", Multiline = true },
+                },
+                Code = {
+                    Text = "print('MiniBlock dialog')",
+                    Copyable = true,
+                    Height = 84,
+                },
+                Buttons = {
+                    {
+                        Name = "DialogSave",
+                        Text = MiniBlock:T("save"),
+                        Icon = "lucide:save",
+                        Style = "primary",
+                        Callback = function(values)
+                            MiniBlock:Notify(
+                                MiniBlock:T("custom_dialog"),
+                                tostring(values.name or ""),
+                                true,
+                                { Icon = "lucide:check" }
+                            )
+                        end,
+                    },
+                    {
+                        Name = "DialogCancel",
+                        Text = MiniBlock:T("cancel"),
+                        Icon = "lucide:x",
+                        Style = "secondary",
+                    },
+                },
+            })
+        end,
+    },
+    {
+        Name = "Additional panel",
+        NameKey = "second_panel",
+        Icon = "lucide:grid",
+        Type = "button",
+        Callback = function()
+            local panel = MiniBlock:GetMenu("demo-secondary")
+            if not panel then
+                panel = MiniBlock:Menu("Second panel", {
+                    { Name = "Second toggle", Type = "toggle", Default = false },
+                    {
+                        Name = "Close",
+                        Type = "button",
+                        Callback = function()
+                            MiniBlock:DestroyMenu("demo-secondary")
+                        end,
+                    },
+                }, { Id = "demo-secondary", Title = MiniBlock:T("second_panel") })
+            end
+            if panel then
+                panel:Show(true)
+                if not panel.expanded then
+                    panel:Toggle()
+                end
+            end
+        end,
+    },
+    {
+        Name = "Destroy panel",
+        NameKey = "destroy_panel",
+        Icon = "lucide:x",
+        Type = "button",
+        Callback = function()
+            MiniBlock:DestroyMenu("demo-secondary")
+        end,
     },
     {
         Name = "Destroy interface",

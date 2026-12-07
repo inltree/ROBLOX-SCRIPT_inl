@@ -13,6 +13,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Parent menu visibility changes close attached pickers; external picker destruction cleans its scope.
 - Removed built-in emoji/Unicode icons; dropdown checks and checkbox ticks now use the check asset.
 - Added `MiniBlock:Confirm` and `MiniBlock:Dialog`: blocking overlay, danger styling, inputs, copyable code blocks, icon buttons, callbacks and handle methods.
+- Demo now previews label/divider/keybind, Confirm/custom Dialog, all notification positions and an additional panel with `Id`/`DestroyMenu`.
 
 ### Changed
 

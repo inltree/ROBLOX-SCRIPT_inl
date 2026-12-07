@@ -13,6 +13,7 @@
 - 父菜单隐藏时自动关闭挂载的选择窗口；外部销毁时清理作用域。
 - 移除内置表情/Unicode 图标；下拉选中勾和复选框勾改用图片资源。
 - 新增 `MiniBlock:Confirm` 和 `MiniBlock:Dialog`：全屏遮罩、危险色、输入框、可复制代码块、带图标按钮、回调与 handle 方法。
+- Demo 补充 label/divider/keybind、确认/高级弹窗、全部通知位置，以及带 `Id`/`DestroyMenu` 的附加面板预览。
 
 ### 变更
 
