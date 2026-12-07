@@ -5,7 +5,7 @@ local LOCAL_BASE_CANDIDATES = { "MiniBlock/modules/", "modules/" }
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "12.3.14.1"
+local VERSION = "12.3.15.1"
 local WEB_EXTENSIONS = { ".luau", ".lua" }
 
 local function wallClock()
@@ -152,9 +152,7 @@ local function loadModule(moduleName)
         end
     end
     if not source then
-        return false,
-            "MiniBlock-E1002",
-            "Module source missing: " .. baseDirectory .. moduleName .. ".luau"
+        return false, "MiniBlock-E1002", "Module source missing: " .. baseDirectory .. moduleName
     end
     local chunk, loadError = compileSource(source, sourcePath)
     if not chunk then

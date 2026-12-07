@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 12.3.14.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 12.3.15.1 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local networkUrl =
@@ -85,7 +85,7 @@ local function loadMiniBlock()
     if
         type(running) == "table"
         and running.__alive
-        and declared
+        and type(declared) == "string"
         and running.Version ~= declared
         and type(running.Destroy) == "function"
     then
@@ -254,7 +254,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 12.3.14.1",
+                "MiniBlock 12.3.15.1",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -1014,7 +1014,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 12.3.14.1",
+    "MiniBlock 12.3.15.1",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

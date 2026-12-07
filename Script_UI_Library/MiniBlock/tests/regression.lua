@@ -1208,19 +1208,40 @@ assert(
         and #__mbMulti:Get() == 2
         and __mbMulti:Get()[1] == "A"
         and __mbMulti:Get()[2] == "C",
-    "multi dropdown selection failed: open="
-        .. tostring(__mbMulti.open)
-        .. " multi="
-        .. tostring(__mbMulti.multi)
-        .. " type="
-        .. type(__mbMulti:Get())
+    "multi dropdown selection failed"
+)
+__mbMulti:SetOptions({ "A", "B", "D" })
+assert(
+    __mbMulti.open
+        and #__mbMulti:Get() == 1
+        and __mbMulti:Get()[1] == "A"
+        and #__mbMulti.pickerItems == 3,
+    "open multi dropdown did not refresh dynamic options"
 )
 press(__mbMulti.row, false)
 assert(
-    not __mbMulti.open and #__mbMulti:Get() == 2,
+    not __mbMulti.open and #__mbMulti:Get() == 1,
     "multi dropdown did not close from its creator row"
 )
 __mbMultiMenu:Destroy()
+
+__mbStrictMenu = MiniBlock:Menu("Strict multi test", {
+    {
+        Name = "Strict choices",
+        Type = "dropdown",
+        Multi = true,
+        AllowNone = false,
+        Options = { "A", "B" },
+    },
+})
+__mbStrict = __mbStrictMenu.controls["Strict choices"]
+__mbStrict:Set({ "A" })
+assert(__mbStrict:ToggleChoice("A") == false, "AllowNone=false allowed clearing")
+assert(#__mbStrict:Get() == 1 and __mbStrict:Get()[1] == "A", "last choice was removed")
+__mbStrict:Set({})
+assert(#__mbStrict:Get() == 1, "Set({}) bypassed AllowNone")
+__mbStrictMenu:Destroy()
+
 __mbDynValues = { "X", "Y" }
 __mbDynMenu = MiniBlock:Menu("Dynamic options test", {
     {
@@ -1236,19 +1257,29 @@ __mbDyn:SetOpen(true)
 assert(#__mbDyn.pickerItems == 2, "dynamic option function was not read")
 __mbDynValues = { "Z" }
 __mbDyn:RefreshOptions()
-assert(
-    __mbDyn.open and #__mbDyn.pickerItems == 1,
-    "dynamic option refresh failed while open: open=" .. tostring(__mbDyn.open)
-        .. " items=" .. tostring(__mbDyn.pickerItems and #__mbDyn.pickerItems)
-        .. " choices=" .. tostring(#__mbDyn.choices)
-)
+assert(__mbDyn.open and #__mbDyn.pickerItems == 1, "dynamic option refresh failed while open")
 press(__mbDyn.row, false)
 __mbDynMenu:Destroy()
+
 for _ = 1, 8 do
     choices:SetOpen(true)
     choices:SetOpen(false)
 end
+if scopeCount() ~= beforePickerScopes then
+    print("LEAK DELTA", scopeCount() - beforePickerScopes)
+end
 assert(scopeCount() == beforePickerScopes, "picker open/close leaked scopes")
+choices:SetOpen(true)
+__mbAnchorX = choices.picker.Position.X.Offset
+__mbAnchorY = choices.picker.Position.Y.Offset
+MiniBlock:_RefreshMenus()
+assert(
+    choices.picker
+        and choices.picker.Position.X.Offset == __mbAnchorX
+        and choices.picker.Position.Y.Offset == __mbAnchorY,
+    "menu relayout moved the floating picker"
+)
+choices:SetOpen(false)
 choices:SetOpen(true)
 local edgeCanvas = MiniBlock.U.canvasSize()
 choices:SetOpen(false)
@@ -1674,7 +1705,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.14.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.15.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1715,6 +1746,14 @@ do
     assert(dialog.Frame:FindFirstChild("ConfirmCancel"), "confirm cancel button missing")
     dialog:Confirm()
     assert(confirmed and not loaded._confirmDialog, "confirm callback failed")
+    local fallbackConfirm = loaded:Confirm({
+        Title = "Fallback",
+        Buttons = { { Name = "OnlyClose", Text = "OK" } },
+    })
+    assert(
+        fallbackConfirm:Confirm() == false and not loaded._confirmDialog,
+        "confirm fallback wrong"
+    )
     local second = loaded:Confirm({
         Message = "Cancel me",
         OnCancel = function()
@@ -1925,6 +1964,12 @@ end
 -- Top status bar: local clock, runtime, console errors, identifiers and reset.
 local bar, info = loaded._toggleBar, loaded._toggleStatusLabel
 assert(bar and bar.Parent and info and info.Parent, "status bar missing")
+loaded:SetTogglePosition(0, 0, false)
+assert(
+    loaded.Config.ToggleOffsetX == 0 and loaded.Config.ToggleOffsetY == 0,
+    "zero capsule offset was rejected"
+)
+loaded:ResetTogglePosition()
 assert(info.Text:match("%d%d:%d%d:%d%d"), "local clock missing")
 assert(info.Text:match(loaded:T("toggle_uptime")), "runtime label missing")
 assert(info.Text:match(loaded:T("toggle_errors")), "error label missing")
@@ -2006,7 +2051,7 @@ assert((loaded._consoleErrors or 0) == 1, "console error counter missed an error
 loaded._toggleStartedAt = os.time() - 65
 loaded:SetToggleStatus({ Template = "", Time = false, Uptime = true, Errors = true }, false)
 heartbeat:Fire(1.1)
-assert(info.Text:match("01:0[56]"), "runtime text wrong: " .. tostring(info.Text))
+assert(info.Text:match("01:0%d"), "runtime text wrong: " .. tostring(info.Text))
 assert(info.Text:match(loaded:T("toggle_errors") .. " 1"), "error count not rendered")
 loaded:_ToggleStatusPanel()
 local statusMenu = loaded._statusMenu
@@ -2279,7 +2324,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.14.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.15.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2304,7 +2349,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.14%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.15%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

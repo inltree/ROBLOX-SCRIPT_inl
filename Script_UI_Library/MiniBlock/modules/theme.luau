@@ -163,6 +163,10 @@ return function(MiniBlock)
         ["top-right"] = true,
         ["bottom-left"] = true,
         ["bottom-right"] = true,
+        ["center"] = true,
+        ["top-center"] = true,
+        ["bottom-center"] = true,
+        ["custom"] = true,
     }
 
     local function validNumber(value, minimum, maximum, integer)
@@ -456,16 +460,7 @@ return function(MiniBlock)
         end
         if
             type(values.NotificationPosition) == "string"
-            and ({
-                ["top-left"] = true,
-                ["top-right"] = true,
-                ["bottom-left"] = true,
-                ["bottom-right"] = true,
-                ["center"] = true,
-                ["top-center"] = true,
-                ["bottom-center"] = true,
-                ["custom"] = true,
-            })[values.NotificationPosition]
+            and positions[values.NotificationPosition]
         then
             self.Config.NotificationPosition = values.NotificationPosition
         end

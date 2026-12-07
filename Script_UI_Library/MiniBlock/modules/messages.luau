@@ -172,7 +172,7 @@ return function(MiniBlock)
         },
         ["MiniBlock-E1004"] = {
             en = "Module initialization failed.",
-            ["zh-cn"] = "初始化失败",
+            ["zh-cn"] = "初始失败",
         },
         ["MiniBlock-E1005"] = {
             en = "Module must return an initialization function.",
@@ -341,6 +341,13 @@ return function(MiniBlock)
             return nil
         end
         self._reporting = true
+        local ok, record = pcall(function()
+            return MiniBlock:_BuildErrorReport(code, context, detail, options)
+        end)
+        self._reporting = false
+        return ok and record or nil
+    end
+    function MiniBlock:_BuildErrorReport(code, context, detail, options)
         options = type(options) == "table" and options or {}
         code = errors[code] and code or "MiniBlock-E9999"
         local raw = type(detail) == "table" and detail.message or detail
@@ -381,7 +388,7 @@ return function(MiniBlock)
             and now - (lastCopies[signature] or -math.huge) >= 2
         then
             record.copied = self:CopyError(record)
-            lastCopies = { [signature] = now }
+            lastCopies[signature] = now
         end
         if
             not duplicate
@@ -392,7 +399,6 @@ return function(MiniBlock)
         then
             pcall(self.Notify, self, code, self:T(code), false, { Key = code, MessageKey = code })
         end
-        self._reporting = false
         return record
     end
     function MiniBlock:Run(context, callback, ...)

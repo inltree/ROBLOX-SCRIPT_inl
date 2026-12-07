@@ -21,7 +21,12 @@ end
 
 local writeFile = writefile
 local makeFolder = makefolder
-local httpGet = game and game.HttpGet
+local httpGet
+pcall(function()
+    if game and type(game.HttpGet) == "function" then
+        httpGet = game.HttpGet
+    end
+end)
 if type(writeFile) ~= "function" or type(makeFolder) ~= "function" then
     fail("writefile/makefolder is unavailable.")
     return false

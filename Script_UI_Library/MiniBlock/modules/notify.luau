@@ -328,6 +328,9 @@ return function(MiniBlock)
                 Utilities.IconPrefix(options.Icon, tostring(title or translate("notice", "Notice")))
             )
             record.body.Text = Utilities.RichText(tostring(message or ""):gsub("[\r\n]+", " "))
+            if record.icon then
+                Utilities.SetIconImage(record.icon, options.Icon)
+            end
             -- A renewed keyed notice is newest for both capacity and stack ordering.
             for index, candidate in ipairs(records) do
                 if candidate == record then

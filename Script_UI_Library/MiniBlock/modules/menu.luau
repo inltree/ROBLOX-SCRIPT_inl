@@ -41,6 +41,8 @@ return function(MiniBlock)
     local TOGGLE_MARGIN = 6
     local TOGGLE_PAD = 6
     local TOGGLE_TOP = 8
+    local COLOR_BODY_HEIGHT = 108
+    local COLOR_LIST_TOP = 116
 
     local function measureText(text, size, font)
         if text == nil or text == "" then
@@ -178,32 +180,55 @@ return function(MiniBlock)
         return string.format("%dd", math.floor(tonumber(player.AccountAge) or 0))
     end
 
+    local STATUS_FIELDS = {
+        { key = "Time", config = "ToggleShowTime", value = "time", default = true, raw = true },
+        { key = "Uptime", config = "ToggleShowUptime", value = "uptime", default = true },
+        { key = "Errors", config = "ToggleShowErrors", value = "errors", default = true },
+        { key = "Job", config = "ToggleShowJob", value = "job" },
+        { key = "Place", config = "ToggleShowPlace", value = "place" },
+        { key = "Players", config = "ToggleShowPlayers", value = "players" },
+        { key = "Player", config = "ToggleShowPlayer", value = "player" },
+        { key = "Ping", config = "ToggleShowPing", value = "ping" },
+        { key = "Health", config = "ToggleShowHealth", value = "health" },
+        { key = "Position", config = "ToggleShowPosition", value = "position" },
+        { key = "Account", config = "ToggleShowAccount", value = "account" },
+        { key = "UserId", config = "ToggleShowUserId", value = "userid" },
+        { key = "Member", config = "ToggleShowMember", value = "member" },
+        { key = "MapName", config = "ToggleShowMapName", value = "mapname" },
+        { key = "MaxPlayers", config = "ToggleShowMaxPlayers", value = "maxplayers" },
+        { key = "Joined", config = "ToggleShowJoined", value = "joined" },
+        { key = "Left", config = "ToggleShowLeft", value = "left" },
+        { key = "Friends", config = "ToggleShowFriends", value = "friends" },
+        { key = "FPS", config = "ToggleShowFPS", value = "fps" },
+        { key = "Memory", config = "ToggleShowMemory", value = "memory" },
+    }
+    local function findStatusField(key)
+        for _, entry in ipairs(STATUS_FIELDS) do
+            if entry.key == key then
+                return entry
+            end
+        end
+        return nil
+    end
+    local function statusFieldValue(entry, values)
+        local value = entry and values[entry.value]
+        if value == nil or tostring(value) == "" then
+            return nil
+        end
+        return value
+    end
+
     local function toggleStatusConfig()
         local config = MiniBlock.Config
-        return {
-            Time = config.ToggleShowTime ~= false,
-            Uptime = config.ToggleShowUptime ~= false,
-            Errors = config.ToggleShowErrors ~= false,
-            Job = config.ToggleShowJob == true,
-            Place = config.ToggleShowPlace == true,
-            Players = config.ToggleShowPlayers == true,
-            Player = config.ToggleShowPlayer == true,
-            Ping = config.ToggleShowPing == true,
-            Health = config.ToggleShowHealth == true,
-            Position = config.ToggleShowPosition == true,
-            Account = config.ToggleShowAccount == true,
-            UserId = config.ToggleShowUserId == true,
-            Member = config.ToggleShowMember == true,
-            MapName = config.ToggleShowMapName == true,
-            MaxPlayers = config.ToggleShowMaxPlayers == true,
-            Joined = config.ToggleShowJoined == true,
-            Left = config.ToggleShowLeft == true,
-            Friends = config.ToggleShowFriends == true,
-            FPS = config.ToggleShowFPS == true,
-            Memory = config.ToggleShowMemory == true,
+        local result = {
             Template = type(config.ToggleTemplate) == "string" and config.ToggleTemplate or "",
             Extra = type(config.ToggleExtra) == "string" and config.ToggleExtra or "",
         }
+        for _, entry in ipairs(STATUS_FIELDS) do
+            result[entry.key] = entry.default and config[entry.config] ~= false
+                or config[entry.config] == true
+        end
+        return result
     end
 
     local function renderTemplate(template, values)
@@ -347,47 +372,24 @@ return function(MiniBlock)
         }
     end
 
-    local TOGGLE_FIELDS = {
-        { key = "Time", config = "ToggleShowTime" },
-        { key = "Uptime", config = "ToggleShowUptime" },
-        { key = "Errors", config = "ToggleShowErrors" },
-        { key = "Job", config = "ToggleShowJob" },
-        { key = "Place", config = "ToggleShowPlace" },
-        { key = "Players", config = "ToggleShowPlayers" },
-        { key = "Player", config = "ToggleShowPlayer" },
-        { key = "Ping", config = "ToggleShowPing" },
-        { key = "Health", config = "ToggleShowHealth" },
-        { key = "Position", config = "ToggleShowPosition" },
-        { key = "Account", config = "ToggleShowAccount" },
-        { key = "UserId", config = "ToggleShowUserId" },
-        { key = "Member", config = "ToggleShowMember" },
-        { key = "MapName", config = "ToggleShowMapName" },
-        { key = "MaxPlayers", config = "ToggleShowMaxPlayers" },
-        { key = "Joined", config = "ToggleShowJoined" },
-        { key = "Left", config = "ToggleShowLeft" },
-        { key = "Friends", config = "ToggleShowFriends" },
-        { key = "FPS", config = "ToggleShowFPS" },
-        { key = "Memory", config = "ToggleShowMemory" },
-    }
-    local TOGGLE_BY_KEY = {}
-    for _, entry in ipairs(TOGGLE_FIELDS) do
-        TOGGLE_BY_KEY[entry.key] = entry
-    end
-
     local function ensureToggleOrder(owner)
         local order = type(owner.Config.ToggleFieldOrder) == "table"
                 and owner.Config.ToggleFieldOrder
             or {}
         local cleaned, seen = {}, {}
+        local function enabled(entry)
+            return entry.default and owner.Config[entry.config] ~= false
+                or owner.Config[entry.config] == true
+        end
         for _, key in ipairs(order) do
-            local entry = TOGGLE_BY_KEY[key]
-            if entry and owner.Config[entry.config] and not seen[key] then
+            local entry = findStatusField(key)
+            if entry and enabled(entry) and not seen[key] then
                 cleaned[#cleaned + 1] = key
                 seen[key] = true
             end
         end
-        for _, entry in ipairs(TOGGLE_FIELDS) do
-            if owner.Config[entry.config] and not seen[entry.key] then
+        for _, entry in ipairs(STATUS_FIELDS) do
+            if enabled(entry) and not seen[entry.key] then
                 cleaned[#cleaned + 1] = entry.key
                 seen[entry.key] = true
             end
@@ -410,34 +412,15 @@ return function(MiniBlock)
     end
 
     local function appendToggleValue(parts, key, values, config)
-        local entry = TOGGLE_BY_KEY[key]
+        local entry = findStatusField(key)
         if not entry or not config[entry.key] then
             return
         end
-        local value = key == "Time" and values.time
-            or key == "Uptime" and values.uptime
-            or key == "Errors" and values.errors
-            or key == "Job" and values.job
-            or key == "Place" and values.place
-            or key == "Players" and values.players
-            or key == "Player" and values.player
-            or key == "Ping" and values.ping
-            or key == "Health" and values.health
-            or key == "Position" and values.position
-            or key == "Account" and values.account
-            or key == "UserId" and values.userid
-            or key == "Member" and values.member
-            or key == "MapName" and values.mapname
-            or key == "MaxPlayers" and values.maxplayers
-            or key == "Joined" and values.joined
-            or key == "Left" and values.left
-            or key == "Friends" and values.friends
-            or key == "FPS" and values.fps
-            or key == "Memory" and values.memory
-        if value == nil or tostring(value) == "" then
+        local value = statusFieldValue(entry, values)
+        if value == nil then
             return
         end
-        if key == "Time" then
+        if entry.raw then
             parts[#parts + 1] = tostring(value)
         else
             parts[#parts + 1] = MiniBlock:T("toggle_" .. key:lower()) .. " " .. tostring(value)
@@ -523,8 +506,8 @@ return function(MiniBlock)
     end
 
     function MiniBlock:SetAllStatusFields(enabled, persist)
-        local values = { Template = "" }
-        for _, entry in ipairs(TOGGLE_FIELDS) do
+        local values = {}
+        for _, entry in ipairs(STATUS_FIELDS) do
             values[entry.key] = enabled == true
         end
         local ok, err = self:SetToggleStatus(values, false)
@@ -555,28 +538,10 @@ return function(MiniBlock)
         if type(values) ~= "table" then
             return false, self:T("MiniBlock-E3005")
         end
-        local mapping = {
-            Time = "ToggleShowTime",
-            Uptime = "ToggleShowUptime",
-            Errors = "ToggleShowErrors",
-            Job = "ToggleShowJob",
-            Place = "ToggleShowPlace",
-            Players = "ToggleShowPlayers",
-            Player = "ToggleShowPlayer",
-            Ping = "ToggleShowPing",
-            Health = "ToggleShowHealth",
-            Position = "ToggleShowPosition",
-            Account = "ToggleShowAccount",
-            UserId = "ToggleShowUserId",
-            Member = "ToggleShowMember",
-            MapName = "ToggleShowMapName",
-            MaxPlayers = "ToggleShowMaxPlayers",
-            Joined = "ToggleShowJoined",
-            Left = "ToggleShowLeft",
-            Friends = "ToggleShowFriends",
-            FPS = "ToggleShowFPS",
-            Memory = "ToggleShowMemory",
-        }
+        local mapping = {}
+        for _, entry in ipairs(STATUS_FIELDS) do
+            mapping[entry.key] = entry.config
+        end
         local previous = {}
         for key, field in pairs(mapping) do
             previous[key] = self.Config[field] == true
@@ -630,8 +595,8 @@ return function(MiniBlock)
     function MiniBlock:SetTogglePosition(x, y, persist)
         x, y = tonumber(x), tonumber(y)
         if
-            not x
-            or not y
+            x == nil
+            or y == nil
             or x ~= x
             or y ~= y
             or math.abs(x) == math.huge
@@ -706,7 +671,7 @@ return function(MiniBlock)
         Utilities.theme(bar, "bg")
         local button = Utilities.create("TextButton", {
             Name = "VisibilityButton",
-            Size = UDim2.fromOffset(width, TOGGLE_HEIGHT),
+            Size = UDim2.fromOffset(math.max(1, width - TOGGLE_PAD * 2), TOGGLE_HEIGHT),
             Position = UDim2.fromOffset(TOGGLE_PAD, 0),
             BackgroundColor3 = MiniBlock.Theme.accent,
             BackgroundTransparency = 1,
@@ -1779,8 +1744,8 @@ return function(MiniBlock)
     function MiniBlock:SetShortcutPosition(x, y, persist)
         x, y = tonumber(x), tonumber(y)
         if
-            not x
-            or not y
+            x == nil
+            or y == nil
             or x ~= x
             or y ~= y
             or math.abs(x) == math.huge
@@ -1824,8 +1789,8 @@ return function(MiniBlock)
         if type(saved) == "table" then
             local x, y = tonumber(saved.x), tonumber(saved.y)
             if
-                x
-                and y
+                x ~= nil
+                and y ~= nil
                 and x == x
                 and y == y
                 and math.abs(x) < math.huge
@@ -1834,6 +1799,7 @@ return function(MiniBlock)
                 panel.Position = UDim2.fromOffset(x, y)
             end
         end
+        Utilities.clampToViewport(panel, 6)
         local header = Utilities.create("TextLabel", {
             Name = "ShortcutHeader",
             BackgroundTransparency = 1,
@@ -2006,7 +1972,7 @@ return function(MiniBlock)
         if kind == "toggle" or kind == "checkbox" then
             updateToggle(control, not control.value, true)
         elseif kind == "button" then
-            if control.option.Details and type(control.option.Callback) ~= "function" then
+            if hasDetailsOption(control.option) and type(control.option.Callback) ~= "function" then
                 if MiniBlock._OpenDetail then
                     MiniBlock._OpenDetail(control.option, control.detailButton)
                 end
@@ -2055,7 +2021,6 @@ return function(MiniBlock)
             control.option.Icon,
             not (control.option.Type == "toggle" or control.option.Type == "checkbox")
         )
-        control.shortcutSimple = control.shortcutFace.simple
         MiniBlock._shortcutControls[#MiniBlock._shortcutControls + 1] = control
         Utilities.press(button, scope, function()
             shortcutClick(control)
@@ -2104,6 +2069,12 @@ return function(MiniBlock)
         )
     end
 
+    local function hasDetailsOption(candidate)
+        return type(candidate) == "table"
+            and type(candidate.Details) == "table"
+            and #candidate.Details > 0
+    end
+
     local function buildOption(menu, option, index, parent)
         local scope = Utilities.Scope()
         menu.scope:AddCleanup(function()
@@ -2111,9 +2082,9 @@ return function(MiniBlock)
         end)
         local name = safeTitle(option.Name or ("Option" .. index))
         local optionType = option.Type or "button"
-        local viewport, _, _, _, itemHeight = dimensions()
+        local _, _, _, _, itemHeight = dimensions()
         local y = (index - 1) * (itemHeight + 4)
-        local hasDetails = type(option.Details) == "table" and #option.Details > 0
+        local hasDetails = hasDetailsOption(option)
         local rowClass = optionType == "input" and "TextBox" or "TextButton"
         local rowProperties = {
             Name = "Option_" .. index,
@@ -2263,6 +2234,19 @@ return function(MiniBlock)
             return type(source) == "table" and source or {}
         end
         control.choices = readChoices()
+        control.allowNone = option.AllowNone ~= false
+        local function choiceLabel(value)
+            if type(value) == "table" then
+                return tostring(value.Title or value.Name or value[1] or "")
+            end
+            return tostring(value)
+        end
+        local function choiceKey(value)
+            if type(value) == "table" then
+                return tostring(value.Title or value.Name or value[1] or tostring(value))
+            end
+            return value
+        end
         control.multi = optionType == "dropdown"
             and (option.Multi == true or option.Multiple == true)
         if control.multi then
@@ -2278,10 +2262,10 @@ return function(MiniBlock)
         end
         local function choiceSelected(value)
             if not control.multi then
-                return value == control.value
+                return choiceKey(value) == choiceKey(control.value)
             end
             for _, selected in ipairs(control.value or {}) do
-                if selected == value then
+                if choiceKey(selected) == choiceKey(value) then
                     return true
                 end
             end
@@ -2296,10 +2280,19 @@ return function(MiniBlock)
                 local caption
                 if control.multi then
                     local count = #(control.value or {})
-                    caption = count == 0 and "—"
-                        or MiniBlock:T("selected_count") .. " " .. tostring(count)
+                    if count == 0 then
+                        caption = "—"
+                    elseif count <= 2 then
+                        local labels = {}
+                        for _, value in ipairs(control.value) do
+                            labels[#labels + 1] = choiceLabel(value)
+                        end
+                        caption = table.concat(labels, ", ")
+                    else
+                        caption = MiniBlock:T("selected_count") .. " " .. tostring(count)
+                    end
                 else
-                    caption = tostring(control.value == nil and "—" or control.value)
+                    caption = control.value == nil and "—" or choiceLabel(control.value)
                 end
                 row.Text = Utilities.RichText(
                     title .. " · " .. caption .. (control.open and " ▴" or " ▾")
@@ -2349,24 +2342,21 @@ return function(MiniBlock)
                     local selected, seen = {}, {}
                     if type(value) == "table" then
                         for _, item in ipairs(value) do
-                            if item ~= nil and not seen[item] then
+                            local key = choiceKey(item)
+                            if item ~= nil and not seen[key] then
                                 selected[#selected + 1] = item
-                                seen[item] = true
+                                seen[key] = true
                             end
                         end
                     elseif value ~= nil then
                         selected[1] = value
                     end
+                    if #selected == 0 and not control.allowNone and #(control.value or {}) > 0 then
+                        return false
+                    end
                     control.value = selected
                 else
                     control.value = value
-                    control.choiceIndex = nil
-                    for pos, candidate in ipairs(control.choices) do
-                        if candidate == value then
-                            control.choiceIndex = pos
-                            break
-                        end
-                    end
                 end
                 paintValue()
                 if fireCallback then
@@ -2390,11 +2380,14 @@ return function(MiniBlock)
             end
             local nextValues, removed = {}, false
             for _, selected in ipairs(self.value or {}) do
-                if selected == value then
+                if choiceKey(selected) == choiceKey(value) then
                     removed = true
                 else
                     nextValues[#nextValues + 1] = selected
                 end
+            end
+            if removed and not self.allowNone and #nextValues == 0 then
+                return false
             end
             if not removed then
                 nextValues[#nextValues + 1] = value
@@ -2521,7 +2514,7 @@ return function(MiniBlock)
         if optionType == "dropdown" then
             local function containsChoice(value)
                 for _, candidate in ipairs(control.choices) do
-                    if candidate == value then
+                    if choiceKey(candidate) == choiceKey(value) then
                         return true
                     end
                 end
@@ -2562,7 +2555,7 @@ return function(MiniBlock)
                 if type(source) ~= "function" then
                     return false
                 end
-                local ok, options = pcall(source)
+                local ok, options = pcall(source, control)
                 if not ok or type(options) ~= "table" then
                     return false
                 end
@@ -2720,10 +2713,10 @@ return function(MiniBlock)
                 self.pickerHeader = header
                 self.pickerListTop = 0
                 if optionType == "color" then
-                    self.pickerListTop = 116
+                    self.pickerListTop = COLOR_LIST_TOP
                     local body = Utilities.create("Frame", {
                         Name = "ColorPickerBody",
-                        Size = UDim2.new(1, -8, 0, 108),
+                        Size = UDim2.new(1, -8, 0, COLOR_BODY_HEIGHT),
                         Position = UDim2.fromOffset(4, 4),
                         BackgroundTransparency = 1,
                         Parent = content,
@@ -2838,7 +2831,7 @@ return function(MiniBlock)
                             marker = marker,
                             value = valueLabel,
                         }
-                        local activeInput, startX
+                        local activeInput
                         local function apply(input)
                             if not track.Parent then
                                 return
@@ -2932,6 +2925,19 @@ return function(MiniBlock)
                                 Parent = entry,
                             })
                             Utilities.round(item.swatch, 3)
+                        else
+                            item.check = Utilities.create("ImageLabel", {
+                                Name = "Check",
+                                Size = UDim2.fromOffset(12, 12),
+                                AnchorPoint = Vector2.new(1, 0.5),
+                                Position = UDim2.new(1, -8, 0.5, 0),
+                                BackgroundTransparency = 1,
+                                Image = "rbxassetid://93898873302694",
+                                ImageColor3 = MiniBlock.Theme.accent,
+                                Visible = false,
+                                ZIndex = 2,
+                                Parent = entry,
+                            })
                         end
                         self.pickerItems[#self.pickerItems + 1] = item
                         Utilities.round(entry, "control")
@@ -3007,7 +3013,8 @@ return function(MiniBlock)
                         item.check.ImageColor3 = theme.accent
                     end
                     item.row.Text = Utilities.RichText(
-                        optionType == "color" and colorCaption(item.value) or tostring(item.value)
+                        optionType == "color" and colorCaption(item.value)
+                            or choiceLabel(item.value)
                     )
                 end
                 local contentHeight =
@@ -3017,6 +3024,7 @@ return function(MiniBlock)
                 control.picker.Size =
                     UDim2.fromOffset(control.picker.Size.X.Offset, 28 + visibleContent + 6)
                 control.pickerContent.Size = UDim2.new(1, -8, 0, visibleContent)
+                Utilities.clampToViewport(control.picker)
             end
             scope:AddCleanup(function()
                 if control.pickerScope then
@@ -3039,7 +3047,11 @@ return function(MiniBlock)
                 if booleanControl then
                     updateToggle(control, not control.value, true)
                 elseif optionType == "button" then
-                    if hasDetails and type(option.Callback) ~= "function" then
+                    if
+                        hasDetails
+                        and type(option.Callback) ~= "function"
+                        and MiniBlock._OpenDetail
+                    then
                         MiniBlock._OpenDetail(option, control.detailButton)
                     else
                         task.spawn(function()
@@ -3118,18 +3130,6 @@ return function(MiniBlock)
                 and width - padding * 2 - detailWidth - gap
                     < math.max(112, MiniBlock.Config.TextSize * 8)
         end
-        local function pickerHeight(control)
-            if not control or not control.open or not control.picker then
-                return 0
-            end
-            local count = #(control.pickerItems or {})
-            local choiceHeight =
-                math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
-            return math.min(
-                8 + count * (choiceHeight + 2),
-                math.max(choiceHeight + 8, math.min(maxHeight * 0.5, 8 + 5 * (choiceHeight + 2)))
-            )
-        end
         local contentHeight = padding * 2
         for _, item in ipairs(menu.optionRefs) do
             local control = menu.controls[item.name]
@@ -3142,9 +3142,6 @@ return function(MiniBlock)
             end
             if needsStack(control) then
                 contentHeight = contentHeight + detailHeight + gap
-            end
-            if control and control.open then
-                contentHeight = contentHeight + pickerHeight(control) + gap
             end
         end
         if menu.optionCount > 0 then
@@ -3250,13 +3247,6 @@ return function(MiniBlock)
                     or UDim2.new(1, -padding - detailWidth, 0, y)
             end
             cursor = y + rowHeight + gap + (stacked and detailHeight + gap or 0)
-            if control and control.open and control.picker then
-                local height = pickerHeight(control)
-                control.picker.Size = UDim2.new(1, -padding * 2, 0, height)
-                control.picker.Position = UDim2.fromOffset(padding, cursor)
-                control.paintChoices()
-                cursor = cursor + height + gap
-            end
         end
         Utilities.clampToViewport(menu.frame)
     end
@@ -3337,7 +3327,7 @@ return function(MiniBlock)
         local saved = positions[menuId]
         local x = type(saved) == "table" and tonumber(saved.x) or nil
         local y = type(saved) == "table" and tonumber(saved.y) or nil
-        if not x or not y then
+        if x == nil or y == nil or x ~= x or y ~= y then
             x, y = adaptiveMenuPosition(width, rowHeight)
         end
         x = x or (12 + ((menuCounter - 1) % 3) * 14)
@@ -3463,17 +3453,15 @@ return function(MiniBlock)
             if self.destroyed then
                 return
             end
+            local previous = self.frame.Size
             self.expanded = not self.expanded
             -- Collapsing only folds the parent content. Child windows opened
             -- from its buttons stay where the user placed them.
             self.content.Visible = self.expanded
             layoutMenu(self)
-            Utilities.tween(
-                self.scope,
-                self.frame,
-                MiniBlock.Theme.glideIn,
-                { Size = self.frame.Size }
-            )
+            local target = self.frame.Size
+            self.frame.Size = previous
+            Utilities.tween(self.scope, self.frame, MiniBlock.Theme.glideIn, { Size = target })
         end
         function menu:Show(value)
             if self.destroyed then
@@ -3511,9 +3499,7 @@ return function(MiniBlock)
         end
         function menu:Set(name, value)
             local control = self.controls[name]
-            if control then
-                control:Set(value)
-            end
+            return control and control:Set(value) or false
         end
         function menu:SetOptions(name, options)
             local control = self.controls[name]
@@ -3670,10 +3656,23 @@ return function(MiniBlock)
         for _, input in ipairs(inputSpecs) do
             inputHeight = inputHeight + (input.Multiline and 74 or 48)
         end
-        local messageHeight = messageText ~= "" and 42 or 0
+        local messageHeight = 0
+        if messageText ~= "" then
+            local messageWidth = measureText(
+                Utilities.PlainText(messageText),
+                self.Config.TextSize,
+                self.Theme.fontSoft
+            )
+            local wrapWidth = math.max(1, width - 28)
+            local messageLines = math.max(1, math.ceil(messageWidth / wrapWidth))
+            messageHeight = math.clamp(messageLines * (self.Config.TextSize + 4) + 8, 42, 96)
+        end
         local bodyContent = messageHeight + inputHeight + (hasCode and codeHeight + 8 or 0)
-        local panelHeight =
-            math.clamp(tonumber(spec.Height) or (54 + bodyContent + 50), 180, canvas.Y - 24)
+        local panelHeight = math.clamp(
+            tonumber(spec.Height) or (54 + bodyContent + 50),
+            180,
+            math.max(180, canvas.Y - 24)
+        )
         local overlay = Utilities.create("Frame", {
             Name = "DialogOverlay",
             Size = UDim2.new(1, 0, 1, 0),
@@ -3784,7 +3783,7 @@ return function(MiniBlock)
             })
             y = y + messageHeight
         end
-        local inputs = {}
+        local inputs, inputLabels = {}, {}
         for index, input in ipairs(inputSpecs) do
             local name = tostring(input.Name or ("Input" .. index))
             local label = Utilities.create("TextLabel", {
@@ -3832,6 +3831,7 @@ return function(MiniBlock)
             Utilities.round(box, "control")
             Utilities.surface(box, "control")
             inputs[name] = box
+            inputLabels[name] = label
             y = y + (input.Multiline and 74 or 48) + 8
         end
         if hasCode then
@@ -3854,7 +3854,7 @@ return function(MiniBlock)
             codeLines = codeLines + math.floor(#codeText / 42)
             local codeScroll = Utilities.create("ScrollingFrame", {
                 Name = "CodeScroll",
-                Size = UDim2.new(1, -8, 1, -10),
+                Size = UDim2.new(1, -36, 1, -10),
                 Position = UDim2.fromOffset(4, 5),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
@@ -4105,10 +4105,18 @@ return function(MiniBlock)
         end
         self._confirmDialog = handle
         function handle:Confirm()
-            return self:Activate("ConfirmAccept") or (self:Close() or true)
+            local ok = self:Activate("ConfirmAccept")
+            if not ok then
+                self:Close()
+            end
+            return ok
         end
         function handle:Cancel()
-            return self:Activate("ConfirmCancel") or (self:Close() or true)
+            local ok = self:Activate("ConfirmCancel")
+            if not ok then
+                self:Close()
+            end
+            return ok
         end
         return handle
     end

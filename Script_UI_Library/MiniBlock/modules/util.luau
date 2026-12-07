@@ -127,14 +127,17 @@ return function(MiniBlock)
         iconPackRequests[name] = true
         local ok, source = pcall(get, url)
         if not ok or type(source) ~= "string" or source == "" then
+            iconPackRequests[name] = nil
             return nil
         end
         local okCompile, chunk = pcall(loadstring, source, "@Icons/" .. name)
         if not okCompile or type(chunk) ~= "function" then
+            iconPackRequests[name] = nil
             return nil
         end
         local okRun, pack = pcall(chunk)
         if not okRun or type(pack) ~= "table" then
+            iconPackRequests[name] = nil
             return nil
         end
         iconPacks[name] = pack
@@ -228,6 +231,24 @@ return function(MiniBlock)
         end
         Utilities.theme(image, "icon")
         return image
+    end
+
+    function Utilities.SetIconImage(image, spec)
+        if not image then
+            return false
+        end
+        local icon = Utilities.ResolveIcon(spec)
+        if not icon or not icon.image then
+            return false
+        end
+        image.Image = icon.image
+        if icon.rectSize then
+            image.ImageRectSize = icon.rectSize
+        end
+        if icon.rectPosition then
+            image.ImageRectOffset = icon.rectPosition
+        end
+        return true
     end
 
     function Utilities.RegisterIcon(name, glyph)
@@ -562,7 +583,7 @@ return function(MiniBlock)
     function Utilities.RichText(text, options)
         text = tostring(text or "")
         if MiniBlock.Config and MiniBlock.Config.RichText == false then
-            return text
+            return text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
         end
         options = type(options) == "table" and options or {}
         local accent = colorHex(options.Accent)
@@ -762,11 +783,6 @@ return function(MiniBlock)
         return button
     end
 
-    function Utilities.gradientStrip(_parent)
-        -- 极简样式不创建渐变装饰。
-        return nil
-    end
-
     function Utilities.scale()
         return MiniBlock._globalScale and math.max(0.01, MiniBlock._globalScale.Scale) or 1
     end
@@ -854,7 +870,7 @@ return function(MiniBlock)
             end
             local active = gesture
             local stale = active
-                and ((os.time() - (active.started or 0)) >= 2 or not pointerDown(active))
+                and ((os.clock() - (active.started or 0)) >= 2 or not pointerDown(active))
             if
                 active
                 and not stale
@@ -871,7 +887,7 @@ return function(MiniBlock)
                 input = input,
                 position = input.Position,
                 origin = button.AbsolutePosition,
-                started = os.time(),
+                started = os.clock(),
                 moved = false,
                 held = false,
                 fired = false,
@@ -1151,14 +1167,6 @@ return function(MiniBlock)
     function Utilities.viewport()
         local camera = workspace.CurrentCamera
         return camera and camera.ViewportSize or Vector2.new(800, 600)
-    end
-
-    function Utilities.blend(first, second, alpha)
-        return Color3.new(
-            first.R + (second.R - first.R) * alpha,
-            first.G + (second.G - first.G) * alpha,
-            first.B + (second.B - first.B) * alpha
-        )
     end
 
     MiniBlock.Utilities = Utilities

@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：12.3.14.1
+版本：12.3.15.1
 
-版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.14.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 14 次、修订 1。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.15.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 15 次、修订 1。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.14.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.15.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
 
 ## 特性
 
@@ -79,7 +79,7 @@ MiniBlock/
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 12.3.14.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.15.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 依次是版本、入口、已加载/总模块、本地/网络数量、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Local`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：
@@ -166,7 +166,8 @@ MiniBlock:DestroyMenu("player-panel")
 | divider | 只读分隔线 |
 
 ```lua
-{ Name = "标签", Type = "dropdown", Multi = true, Options = { "甲", "乙", "丙" }, Default = { "甲" } }
+{ Name = "标签", Type = "dropdown", Multi = true, AllowNone = false, Options = { "甲", "乙", "丙" }, Default = { "甲" } }
+-- 选项也支持 { Title = "名称", Value = 1 } 表格；标题显示 Title。
 -- 选择“丙”后 Menu:Get("标签") -> { "甲", "丙" }
 Menu:SetOptions("标签", { "甲", "乙", "丁" }) -- 打开状态下也会原地刷新
 Menu:RefreshOptions("标签")
@@ -545,7 +546,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.14.1
+Version: 12.3.15.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception
