@@ -224,6 +224,85 @@ return function(MiniBlock)
         }
     end
 
+    local TOGGLE_FIELDS = {
+        { key = "Time", config = "ToggleShowTime" },
+        { key = "Uptime", config = "ToggleShowUptime" },
+        { key = "Errors", config = "ToggleShowErrors" },
+        { key = "Job", config = "ToggleShowJob" },
+        { key = "Place", config = "ToggleShowPlace" },
+        { key = "Players", config = "ToggleShowPlayers" },
+        { key = "Player", config = "ToggleShowPlayer" },
+        { key = "Ping", config = "ToggleShowPing" },
+        { key = "Health", config = "ToggleShowHealth" },
+        { key = "Position", config = "ToggleShowPosition" },
+        { key = "Account", config = "ToggleShowAccount" },
+    }
+    local TOGGLE_BY_KEY = {}
+    for _, entry in ipairs(TOGGLE_FIELDS) do
+        TOGGLE_BY_KEY[entry.key] = entry
+    end
+
+    local function ensureToggleOrder(owner)
+        local order = type(owner.Config.ToggleFieldOrder) == "table"
+                and owner.Config.ToggleFieldOrder
+            or {}
+        local cleaned, seen = {}, {}
+        for _, key in ipairs(order) do
+            local entry = TOGGLE_BY_KEY[key]
+            if entry and owner.Config[entry.config] and not seen[key] then
+                cleaned[#cleaned + 1] = key
+                seen[key] = true
+            end
+        end
+        for _, entry in ipairs(TOGGLE_FIELDS) do
+            if owner.Config[entry.config] and not seen[entry.key] then
+                cleaned[#cleaned + 1] = entry.key
+                seen[entry.key] = true
+            end
+        end
+        owner.Config.ToggleFieldOrder = cleaned
+        return cleaned
+    end
+
+    local function moveToggleOrder(owner, key, enabled)
+        local order = {}
+        for _, value in ipairs(ensureToggleOrder(owner)) do
+            if value ~= key then
+                order[#order + 1] = value
+            end
+        end
+        if enabled then
+            order[#order + 1] = key
+        end
+        owner.Config.ToggleFieldOrder = order
+    end
+
+    local function appendToggleValue(parts, key, values, config)
+        local entry = TOGGLE_BY_KEY[key]
+        if not entry or not config[entry.key] then
+            return
+        end
+        local value = key == "Time" and values.time
+            or key == "Uptime" and values.uptime
+            or key == "Errors" and values.errors
+            or key == "Job" and values.job
+            or key == "Place" and values.place
+            or key == "Players" and values.players
+            or key == "Player" and values.player
+            or key == "Ping" and values.ping
+            or key == "Health" and values.health
+            or key == "Position" and values.position
+            or key == "Account" and values.account
+        if value == nil or tostring(value) == "" then
+            return
+        end
+        if key == "Time" then
+            parts[#parts + 1] = tostring(value)
+        else
+            parts[#parts + 1] = MiniBlock:T("toggle_" .. key:lower()) .. " " .. tostring(value)
+        end
+    end
+
     local function statusText()
         local config, values = toggleStatusConfig(), statusValues()
         local parts = {}
@@ -233,38 +312,8 @@ return function(MiniBlock)
                 parts[#parts + 1] = rendered
             end
         else
-            if config.Time then
-                parts[#parts + 1] = values.time
-            end
-            if config.Uptime then
-                parts[#parts + 1] = MiniBlock:T("toggle_uptime") .. " " .. values.uptime
-            end
-            if config.Errors then
-                parts[#parts + 1] = MiniBlock:T("toggle_errors") .. " " .. values.errors
-            end
-            if config.Job and values.job ~= "" then
-                parts[#parts + 1] = MiniBlock:T("toggle_job") .. " " .. values.job
-            end
-            if config.Place and values.place ~= "" and values.place ~= "0" then
-                parts[#parts + 1] = MiniBlock:T("toggle_place") .. " " .. values.place
-            end
-            if config.Players then
-                parts[#parts + 1] = MiniBlock:T("toggle_players") .. " " .. values.players
-            end
-            if config.Player then
-                parts[#parts + 1] = MiniBlock:T("toggle_player") .. " " .. values.player
-            end
-            if config.Ping then
-                parts[#parts + 1] = MiniBlock:T("toggle_ping") .. " " .. values.ping
-            end
-            if config.Health then
-                parts[#parts + 1] = MiniBlock:T("toggle_health") .. " " .. values.health
-            end
-            if config.Position then
-                parts[#parts + 1] = MiniBlock:T("toggle_position") .. " " .. values.position
-            end
-            if config.Account then
-                parts[#parts + 1] = MiniBlock:T("toggle_account") .. " " .. values.account
+            for _, key in ipairs(ensureToggleOrder(MiniBlock)) do
+                appendToggleValue(parts, key, values, config)
             end
             for _, field in ipairs(MiniBlock._toggleFields or {}) do
                 local value = field.Value
@@ -349,9 +398,17 @@ return function(MiniBlock)
             Position = "ToggleShowPosition",
             Account = "ToggleShowAccount",
         }
+        local previous = {}
         for key, field in pairs(mapping) do
+            previous[key] = self.Config[field] == true
             if values[key] ~= nil then
                 self.Config[field] = values[key] == true
+            end
+        end
+        for key, field in pairs(mapping) do
+            local enabled = self.Config[field] == true
+            if previous[key] ~= enabled then
+                moveToggleOrder(self, key, enabled)
             end
         end
         if values.Template ~= nil then
@@ -3216,6 +3273,13 @@ return function(MiniBlock)
         if self._confirmDialog then
             self._confirmDialog:Close()
         end
+        if self._canvas then
+            for _, child in ipairs(self._canvas:GetChildren()) do
+                if child.Name == "DialogOverlay" then
+                    child:Destroy()
+                end
+            end
+        end
         local canvas = Utilities.canvasSize()
         local width = math.clamp(
             tonumber(spec.Width) or 360,
@@ -3295,13 +3359,20 @@ return function(MiniBlock)
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
-            ZIndex = 904,
+            Active = true,
+            ZIndex = 1000,
             Parent = panel,
         })
-        local closeIcon = Utilities.CreateIcon(closeButton, "lucide:x", 14)
+        local closeIcon = Utilities.CreateIcon(closeButton, "lucide:x", 16)
         if closeIcon then
             closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
             closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+            closeIcon.ZIndex = 1001
+            Utilities.press(closeIcon, dialogScope, function()
+                if closeDialog then
+                    closeDialog()
+                end
+            end)
         end
         Utilities.press(closeButton, dialogScope, function()
             if closeDialog then
@@ -3314,9 +3385,10 @@ return function(MiniBlock)
             Position = UDim2.fromOffset(10, 48),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            ScrollBarThickness = 6,
+            ScrollBarThickness = 8,
             ScrollBarImageColor3 = self.Theme.accent,
             ScrollingEnabled = true,
+            Active = true,
             CanvasSize = UDim2.new(),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             ClipsDescendants = true,
@@ -3392,7 +3464,7 @@ return function(MiniBlock)
             Utilities.round(box, "control")
             Utilities.surface(box, "control")
             inputs[name] = box
-            y = y + (input.Multiline and 74 or 48)
+            y = y + (input.Multiline and 74 or 48) + 8
         end
         if hasCode then
             local codeBox = Utilities.create("Frame", {
@@ -3406,21 +3478,40 @@ return function(MiniBlock)
             })
             Utilities.round(codeBox, "control")
             Utilities.surface(codeBox, "control")
+            local codeTextSize = math.max(10, self.Config.TextSize - 1)
+            local codeLines = 1
+            for _ in codeText:gmatch("\n") do
+                codeLines = codeLines + 1
+            end
+            codeLines = codeLines + math.floor(#codeText / 42)
+            local codeScroll = Utilities.create("ScrollingFrame", {
+                Name = "CodeScroll",
+                Size = UDim2.new(1, -8, 1, -10),
+                Position = UDim2.fromOffset(4, 5),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 4,
+                ScrollBarImageColor3 = self.Theme.accent,
+                CanvasSize = UDim2.fromOffset(0, codeLines * (codeTextSize + 4) + 8),
+                ScrollingDirection = Enum.ScrollingDirection.Y,
+                ClipsDescendants = true,
+                ZIndex = 904,
+                Parent = codeBox,
+            })
             local codeLabel = Utilities.create("TextLabel", {
                 Name = "CodeText",
-                Size = UDim2.new(1, -24, 1, -10),
-                Position = UDim2.fromOffset(7, 5),
+                Size = UDim2.new(1, -8, 0, codeLines * (codeTextSize + 4) + 8),
+                Position = UDim2.fromOffset(2, 0),
                 BackgroundTransparency = 1,
                 Font = Enum.Font.Code,
-                TextSize = math.max(10, self.Config.TextSize - 1),
+                TextSize = codeTextSize,
                 TextColor3 = self.Theme.text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextYAlignment = Enum.TextYAlignment.Top,
                 TextWrapped = true,
-                TextTruncate = Enum.TextTruncate.AtEnd,
                 Text = codeText,
-                ZIndex = 904,
-                Parent = codeBox,
+                ZIndex = 905,
+                Parent = codeScroll,
             })
             if codeSpec and codeSpec.Copyable == false then
                 codeLabel.Size = UDim2.new(1, -14, 1, -10)
@@ -3431,10 +3522,12 @@ return function(MiniBlock)
                 end
                 local copyButton = Utilities.create("TextButton", {
                     Name = "CopyCode",
-                    Size = UDim2.new(1, 0, 1, 0),
+                    Size = UDim2.fromOffset(28, 28),
+                    Position = UDim2.new(1, -32, 0, 2),
                     BackgroundTransparency = 1,
                     Text = "",
-                    ZIndex = 905,
+                    Active = true,
+                    ZIndex = 906,
                     Parent = codeBox,
                 })
                 local copyScope = dialogScope
@@ -3448,18 +3541,8 @@ return function(MiniBlock)
                         Icon = "lucide:copy",
                     })
                 end)
-                Utilities.press(codeBox, copyScope, function()
-                    local copy = setclipboard or toclipboard
-                    if type(copy) == "function" then
-                        pcall(copy, codeText)
-                    end
-                    self:Notify(self:T("copy"), self:T("copied"), true, {
-                        Key = "dialog-code-copied",
-                        Icon = "lucide:copy",
-                    })
-                end)
             end
-            y = y + codeHeight + 8
+            y = y + codeHeight + 12
         end
         body.CanvasSize = UDim2.fromOffset(0, math.max(y, bodyHeight))
         local buttons = type(spec.Buttons) == "table" and spec.Buttons or {}
@@ -3519,7 +3602,7 @@ return function(MiniBlock)
                 TextSize = self.Config.TextSize,
                 TextColor3 = self.Theme.text,
                 Text = "",
-                ZIndex = 903,
+                ZIndex = 1000,
                 Parent = panel,
             })
             Utilities.surface(button, "control")
@@ -3527,6 +3610,7 @@ return function(MiniBlock)
             if buttonIcon then
                 buttonIcon.AnchorPoint = Vector2.new(0, 0.5)
                 buttonIcon.Position = UDim2.new(0, 8, 0.5, 0)
+                buttonIcon.ZIndex = 1001
             end
             local label = Utilities.create("TextLabel", {
                 Name = "ButtonLabel",

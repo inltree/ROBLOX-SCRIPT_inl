@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：12.3.11.1
+版本：12.3.11.2
 
-版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.11.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 11 次、修订 1。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.11.2` 表示历史第 12 次更新、当天第 3 次、小版本累计第 11 次、修订 2。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.11.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.11.2 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
 
 ## 特性
 
@@ -79,7 +79,7 @@ MiniBlock/
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 12.3.11.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.11.2 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 依次是版本、入口、已加载/总模块、本地/网络数量、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Local`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：
@@ -245,7 +245,7 @@ print(MiniBlock:ColorText("绿色", "#55DD88"))
 
 ## 顶部状态栏
 
-顶部胶囊默认在顶部居中，左侧是隐藏/恢复按钮，右侧是状态区，二者共用同一背景和描边；可拖动并保存位置。状态区每秒钟刷新一次。
+顶部胶囊默认在顶部居中，左侧是隐藏/恢复按钮，右侧是状态区，二者共用同一背景和描边；可拖动并保存位置。状态区每秒钟刷新一次。字段按首次启用顺序显示；关闭后移除，重新开启会排到末尾。模板、自定义字段和追加文字仍按固定顺序排在普通字段之后。
 
 ```lua
 MiniBlock:SetToggleStatus({
@@ -518,7 +518,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.11.1
+Version: 12.3.11.2
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

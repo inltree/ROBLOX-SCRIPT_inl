@@ -1620,7 +1620,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.11.1" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.11.2" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1851,6 +1851,43 @@ assert(bar and bar.Parent and info and info.Parent, "status bar missing")
 assert(info.Text:match("%d%d:%d%d:%d%d"), "local clock missing")
 assert(info.Text:match(loaded:T("toggle_uptime")), "runtime label missing")
 assert(info.Text:match(loaded:T("toggle_errors")), "error label missing")
+do
+    loaded:SetToggleStatus({
+        Template = "",
+        Time = false,
+        Uptime = false,
+        Errors = false,
+        Job = false,
+        Place = false,
+        Players = false,
+        Player = false,
+        Ping = false,
+        Health = false,
+        Position = false,
+        Account = false,
+    }, false)
+    loaded:SetToggleStatus({ Account = true }, false)
+    loaded:SetToggleStatus({ Ping = true }, false)
+    assert(
+        info.Text:find(loaded:T("toggle_account"), 1, true)
+            < info.Text:find(loaded:T("toggle_ping"), 1, true),
+        "capsule fields do not follow activation order"
+    )
+    loaded:SetToggleStatus({
+        Template = "",
+        Time = true,
+        Uptime = true,
+        Errors = true,
+        Job = false,
+        Place = false,
+        Players = false,
+        Player = false,
+        Ping = false,
+        Health = false,
+        Position = false,
+        Account = false,
+    }, false)
+end
 game.JobId, game.PlaceId = "job-42", 987
 loaded:SetToggleStatus({ Job = true, Place = true, Extra = "custom" }, false)
 assert(
@@ -2157,7 +2194,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.11.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.11.2" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2182,7 +2219,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.11%.1")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.11%.2")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

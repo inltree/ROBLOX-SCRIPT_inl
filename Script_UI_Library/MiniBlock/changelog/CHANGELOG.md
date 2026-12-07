@@ -4,7 +4,16 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.11.1] - 2026-12-07
+## [12.3.11.2] - 2026-12-07
+
+### Fixed
+
+- Code blocks copy only from the small copy icon; clicking the dialog or code body no longer copies automatically.
+- Code blocks got an internal vertical scrollbar and inputs/code blocks have spacing; dialog close/buttons sit above the body layer and stale overlays are removed on open.
+- Capsule status fields now follow activation order instead of a fixed sequence.
+
+
+## [12.3.11.2] - 2026-12-07
 
 ### Added
 
