@@ -38,5 +38,51 @@
         "Camp": "Camp Supplies",
         "NoClipZones": "NoClip Zones",
         "PartyInvasion": "Party Invasion"
+    },
+    "puzzleObjects": {
+        "RevertPower|PowerBox": {
+            "zh-cn": "电源箱",
+            "en": "Power Box"
+        },
+        "Keycard|PowerBox": {
+            "zh-cn": "钥匙电源",
+            "en": "Keycard Power"
+        },
+        "Keycard|KeycardScanner": {
+            "zh-cn": "钥匙读卡",
+            "en": "Keycard Scanner"
+        },
+        "Crates|Item": {
+            "zh-cn": "板条箱",
+            "en": "Crate"
+        },
+        "Crate_Hub|Item": {
+            "zh-cn": "搬运板条箱",
+            "en": "Crate Hub Box"
+        },
+        "CratePlacement|BoxPart": {
+            "zh-cn": "待放板条箱",
+            "en": "Crate Box"
+        },
+        "NoClipZones|Item": {
+            "zh-cn": "无碰撞器",
+            "en": "NoClip Device"
+        },
+        "Camp|ItemF": {
+            "zh-cn": "精致提箱",
+            "en": "Fancy Case"
+        },
+        "Camp|ItemL": {
+            "zh-cn": "营地提灯",
+            "en": "Camp Lantern"
+        },
+        "bloodLever|Lever": {
+            "zh-cn": "血阀拉杆",
+            "en": "Blood Lever"
+        },
+        "LostPlayer|Item": {
+            "zh-cn": "失踪玩家",
+            "en": "Lost Player"
+        }
     }
 }

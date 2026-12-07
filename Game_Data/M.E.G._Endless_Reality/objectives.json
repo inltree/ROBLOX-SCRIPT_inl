@@ -5,11 +5,13 @@
         "Keycard": "钥匙卡",
         "KeycardScanner": "读卡器",
         "Item": "任务物品",
-        "Item2": "任务物品",
-        "ItemL": "提灯",
-        "ItemF": "精致箱",
+        "Item2": "任务物品二",
+        "ItemL": "营地提灯",
+        "ItemF": "精致提箱",
         "PuzzleActivation1": "机关",
-        "Radio_FUN": "收音机"
+        "Radio_FUN": "收音机",
+        "BoxPart": "待放板条箱",
+        "Lever": "血阀拉杆"
     },
     "objectiveMappingsEn": {
         "PowerBox": "Power Box",
@@ -17,10 +19,12 @@
         "Keycard": "Keycard",
         "KeycardScanner": "Keycard Scanner",
         "Item": "Objective Item",
-        "Item2": "Objective Item",
-        "ItemL": "Lantern",
+        "Item2": "Objective Item 2",
+        "ItemL": "Camp Lantern",
         "ItemF": "Fancy Case",
         "PuzzleActivation1": "Puzzle Switch",
-        "Radio_FUN": "Radio"
+        "Radio_FUN": "Radio",
+        "BoxPart": "Crate Box",
+        "Lever": "Blood Lever"
     }
 }

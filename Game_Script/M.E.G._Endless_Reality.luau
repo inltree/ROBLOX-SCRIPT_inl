@@ -113,6 +113,7 @@ local DataCache = {
     objectiveMappingsEn = {},
     puzzleMappings = {},
     puzzleMappingsEn = {},
+    puzzleObjects = {},
 }
 local DisplayRecords = {}
 local DisplayThread = nil
@@ -471,6 +472,7 @@ local function applyData(entities, items, objectives, puzzles)
     if puzzles then
         DataCache.puzzleMappings = puzzles.puzzleMappings or {}
         DataCache.puzzleMappingsEn = puzzles.puzzleMappingsEn or {}
+        DataCache.puzzleObjects = puzzles.puzzleObjects or {}
     end
 end
 
@@ -500,18 +502,38 @@ local function taskTargetName(target)
     local chinese = MiniBlock and MiniBlock.Config and MiniBlock.Config.Language == "zh-cn"
     local puzzleMap = chinese and DataCache.puzzleMappings or DataCache.puzzleMappingsEn
     local node = source
+    local themeKey = nil
     for _ = 1, 6 do
         if not node or node == Workspace then
             break
         end
-        local theme = resolveName(puzzleMap, node.Name)
-        if theme then
-            return theme
+        if resolveName(puzzleMap, node.Name) then
+            themeKey = node.Name
+            break
         end
         node = node.Parent
     end
     local name = source.Name
     local base = name:gsub("%d+$", "")
+    if themeKey then
+        local entry = DataCache.puzzleObjects[themeKey .. "|" .. name]
+            or DataCache.puzzleObjects[themeKey .. "|" .. base]
+        if not entry then
+            for key, value in pairs(DataCache.puzzleObjects) do
+                local theme, object = key:match("^(.-)|(.+)$")
+                if theme and object
+                    and normalizedName(theme) == normalizedName(themeKey)
+                    and normalizedName(object) == normalizedName(name)
+                then
+                    entry = value
+                    break
+                end
+            end
+        end
+        if entry then
+            return chinese and entry["zh-cn"] or entry.en
+        end
+    end
     local maps = chinese
             and { DataCache.objectiveMappings, DataCache.itemMappings, DataCache.entityMappings }
         or { DataCache.objectiveMappingsEn, DataCache.itemMappingsEn, DataCache.entityMappingsEn }

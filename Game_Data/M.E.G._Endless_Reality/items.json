@@ -2,19 +2,23 @@
     "itemMappings": {
         "PowerBox": "电源箱",
         "Piece": "派对客宣传",
-        "Item": "目标",
-        "Item2": "目标2",
-        "ItemL": "目标L",
-        "ItemF": "目标F",
-        "CheaterMedkit": "作弊医疗箱[物品]"
+        "Item": "任务物品",
+        "Item2": "任务物品二",
+        "ItemL": "营地提灯",
+        "ItemF": "精致提箱",
+        "CheaterMedkit": "作弊医疗箱[物品]",
+        "BoxPart": "待放板条箱",
+        "Lever": "血阀拉杆"
     },
     "itemMappingsEn": {
         "PowerBox": "Power Box",
         "Piece": "Partygoer Poster",
-        "Item": "Objective",
-        "Item2": "Objective 2",
-        "ItemL": "Objective L",
-        "ItemF": "Objective F",
-        "CheaterMedkit": "Cheater Medkit [Item]"
+        "Item": "Objective Item",
+        "Item2": "Objective Item 2",
+        "ItemL": "Camp Lantern",
+        "ItemF": "Fancy Case",
+        "CheaterMedkit": "Cheater Medkit [Item]",
+        "BoxPart": "Crate Box",
+        "Lever": "Blood Lever"
     }
 }
