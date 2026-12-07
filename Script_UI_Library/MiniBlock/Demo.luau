@@ -1,4 +1,4 @@
---[[ Demo.lua · MiniBlock 20261207-12.3.1 · complete interactive control and appearance gallery ]]
+--[[ Demo.lua · MiniBlock 20261207-12.3.2 · complete interactive control and appearance gallery ]]
 
 local function loadMiniBlock()
     local candidates = {
@@ -243,7 +243,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261207-12.3.1",
+                "MiniBlock 20261207-12.3.2",
                 MiniBlock:T("gallery_instructions"),
                 true,
                 { Key = "instructions", Duration = 12 }
@@ -402,7 +402,7 @@ local showcase = MiniBlock:Menu("Showcase", {
         Type = "button",
         Callback = function()
             MiniBlock:Notify(
-                "MiniBlock 20261207-12.3.1",
+                "MiniBlock 20261207-12.3.2",
                 MiniBlock:T("ready"),
                 true,
                 { Key = "preview" }
@@ -769,7 +769,7 @@ MiniBlock:Menu("Utilities", {
 }, { TitleKey = "utilities", Icon = "lucide:wrench" })
 
 MiniBlock:Notify(
-    "MiniBlock 20261207-12.3.1",
+    "MiniBlock 20261207-12.3.2",
     MiniBlock:T("gallery_instructions"),
     true,
     { Key = "startup", Duration = 8 }

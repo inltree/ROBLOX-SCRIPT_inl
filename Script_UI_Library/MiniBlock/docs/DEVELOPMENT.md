@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 20261207-12.3.1
+Version: 20261207-12.3.2
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.2` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-12.3.1 refines the demo, adds text icons and reorganizes the documentation.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID and fall back to text glyphs. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 20261207-12.3.2 refines the demo, adds text icons and reorganizes the documentation.
 
 ## Features
 
@@ -32,7 +32,7 @@ Local:
 local MiniBlock = loadstring(readfile("MiniBlock/loader/MiniBlock.lua"))()
 ```
 
-The loader sets a one-shot `MiniBlockPreferWeb` flag for web loads and then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-12.3.1/` when `writefile` exists.
+The loader sets a one-shot `MiniBlockPreferWeb` flag for web loads and then reads only `Script_UI_Library/MiniBlock/modules/*.luau` from raw GitHub, never local modules; a successful module is cached under `MiniBlock/cache/20261207-12.3.2/` when `writefile` exists.
 
 Load the loader directly; it resolves modules from `MiniBlock/modules/`, `modules/`, legacy device folders, then the web fallback. Destroy a running instance after editing source:
 
@@ -81,7 +81,7 @@ The loader is the only entry point; the old root `MiniBlock.lua` shim has been r
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 20261207-12.3.1 | entry local | modules 8/8 | local 8 | web 0 | cache 0 | base MiniBlock/modules/ | cache MiniBlock/cache/20261207-12.3.1/ | 32 ms
+[MiniBlock] 20261207-12.3.2 | entry local | modules 8/8 | local 8 | web 0 | cache 0 | base MiniBlock/modules/ | cache MiniBlock/cache/20261207-12.3.2/ | 32 ms
 ```
 
 The fields are version, entry (local/web), loaded/total modules, local modules, web modules, cached modules, the resolved module base, the cache directory and elapsed time. `MiniBlock.LoadStats` also exposes `Entry`, `Base`, `CacheDir` and `ModuleSources[name] = { path, kind }` for per-module details:
@@ -421,9 +421,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 20261207-12.3.1
+Version: 20261207-12.3.2
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.1` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.2` = 2026-12-06, 10th update overall, 5th update that day, minor revision 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

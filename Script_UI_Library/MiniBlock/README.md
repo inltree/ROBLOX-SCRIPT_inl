@@ -1,8 +1,8 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **20261207-12.3.1**.
+Modular floating UI library for Roblox Luau. Current version: **20261207-12.3.2**.
 
-Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.1` = 2026-12-07, 12th update overall, 3rd update that day, minor revision 1.
+Versioning: `YYYYMMDD-total.today.minor`. Example: `20261207-12.3.2` = 2026-12-07, 12th update overall, 3rd update that day, minor revision 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color, slider, label, divider and keybind controls

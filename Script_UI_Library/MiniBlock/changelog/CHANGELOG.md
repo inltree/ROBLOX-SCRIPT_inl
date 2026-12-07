@@ -4,7 +4,14 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [20261207-12.3.1] - 2026-12-07
+## [20261207-12.3.2] - 2026-12-07
+
+### Fixed
+
+- Dropdown windows no longer read the nonexistent `Frame.VisibleChanged` member; they use `GetPropertyChangedSignal("Visible")`, fixing `MiniBlock-E2002` when opening a dropdown.
+
+
+## [20261207-12.3.2] - 2026-12-07
 
 ### Added
 

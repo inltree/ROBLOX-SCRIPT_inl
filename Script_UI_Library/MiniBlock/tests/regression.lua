@@ -1545,7 +1545,7 @@ end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
     loaded
-        and loaded.Version == "20261207-12.3.1"
+        and loaded.Version == "20261207-12.3.2"
         and loaded.ReportError
         and loaded.SetNotificationLayout
 )
@@ -1989,7 +1989,7 @@ end
 _G.MiniBlockPreferWeb = true
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "20261207-12.3.1" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "20261207-12.3.2" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2016,7 +2016,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 20261207%-12%.3%.1")
+        and captured[1]:match("^%[MiniBlock%] 20261207%-12%.3%.2")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry local")
         and captured[1]:match("base MiniBlock/modules/")

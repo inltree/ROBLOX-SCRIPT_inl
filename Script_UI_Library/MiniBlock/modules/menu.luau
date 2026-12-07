@@ -2427,14 +2427,11 @@ return function(MiniBlock)
                         end)
                     end
                 end
-                self.pickerScope:Connect(
-                    menu.frame.VisibleChanged or menu.frame:GetPropertyChangedSignal("Visible"),
-                    function()
-                        if not menu.frame.Visible then
-                            self:SetOpen(false)
-                        end
+                self.pickerScope:Connect(menu.frame:GetPropertyChangedSignal("Visible"), function()
+                    if not menu.frame.Visible then
+                        self:SetOpen(false)
                     end
-                )
+                end)
                 self.pickerScope:Connect(panel.Destroying, function()
                     if self.picker == panel then
                         local pickerScope = self.pickerScope
