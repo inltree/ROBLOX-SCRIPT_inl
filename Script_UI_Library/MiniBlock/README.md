@@ -1,13 +1,13 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **12.3.11.2**.
+Modular floating UI library for Roblox Luau. Current version: **12.3.12.1**.
 
-Versioning: `total.today.minor.patch`. Example: `12.3.11.2` = 12th update overall, 3rd that day, 11th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.12.1` = 12th update overall, 3rd that day, 12th cumulative minor release, patch 1.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
 - Toggle, checkbox, button, input, dropdown, color, slider, label, divider and keybind controls
 - Adjustable scale, radii, sizes, spacing, opacity, outline and theme colors
-- Status capsule: time, runtime, errors, player, ping, health, position, server info and custom text
+- Status capsule with Basic / Player / Map & server / System submenus: time, runtime, errors, player, User ID, membership, map name, place/job, players, joined/left totals, contacts, ping, health, position, FPS and memory
 - Visual color picker, draggable dropdown windows and long-press shortcuts for action rows
 - Markdown-like text: `**bold**`, `*italic*`, `~~strike~~`, `__underline__`, `[color=#RRGGBB]...[/color]` and headings
 - WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets; no built-in emoji fallback

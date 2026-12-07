@@ -1,10 +1,10 @@
 # MiniBlock 开发文档
 
-版本：12.3.11.2
+版本：12.3.12.1
 
-版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.11.2` 表示历史第 12 次更新、当天第 3 次、小版本累计第 11 次、修订 2。
+版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.12.1` 表示历史第 12 次更新、当天第 3 次、小版本累计第 12 次、修订 1。
 
-MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.11.2 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
+MiniBlock 是面向 Roblox Luau 执行器的模块化浮窗 UI 库。图标使用 WindUI 同款的 Footagesus/Icons 资源；常用图标内置资源 ID，已移除内置表情字形。3.10 版修复了部分执行器上按钮“点了没反应”的事件顺序问题；3.10.1 把顶部开关改成固定居中的单一胶囊；12.3.12.1 加入可定制弹窗、纯图片图标、独立下拉/取色窗口和布局修复。
 
 ## 特性
 
@@ -79,7 +79,7 @@ MiniBlock/
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 12.3.11.2 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.12.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 依次是版本、入口、已加载/总模块、本地/网络数量、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Local`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：
@@ -260,6 +260,15 @@ MiniBlock:SetToggleStatus({
     Health = false,    -- 生命
     Position = false,  -- 坐标
     Account = false,   -- 账号年龄
+    MapName = false,   -- 地图名称
+    UserId = false,    -- 用户编号
+    Member = false,    -- 会员状态
+    MaxPlayers = false, -- 最大玩家
+    Joined = false,    -- 累计加入
+    Left = false,      -- 累计退出
+    Friends = false,   -- 同服好友
+    FPS = false,       -- 帧率数值
+    Memory = false,    -- 内存占用
     Extra = "",        -- 追加文字
     -- Fields = { {Name = "帧率", Get = function() return 60 end} },
 }, false)
@@ -275,9 +284,9 @@ MiniBlock:RefreshToggleStatus()
 MiniBlock:ToggleStatusPanel()
 ```
 
-占位符：`{time}`、`{uptime}`、`{errors}`、`{job}`、`{place}`、`{players}`、`{player}`、`{ping}`、`{health}`、`{position}`、`{account}`、`{version}`、`{extra}`。模板非空时优先使用模板，`Fields` 不参与；模板为空时 `Fields` 按“名称 值”追加。`Fields.Get` 抛错时跳过该条。
+占位符：`{time}`、`{uptime}`、`{errors}`、`{job}`、`{place}`、`{mapname}`、`{players}`、`{maxplayers}`、`{joined}`、`{left}`、`{friends}`、`{player}`、`{userid}`、`{member}`、`{ping}`、`{health}`、`{position}`、`{account}`、`{fps}`、`{memory}`、`{version}`、`{extra}`。模板非空时优先使用模板，`Fields` 不参与；模板为空时 `Fields` 按“名称 值”追加。`Fields.Get` 抛错时跳过该条。
 
-点击状态区打开完整设置子窗口：语言、主题、保存/重载/恢复默认配置、全部状态字段开关、复制玩家信息、重置默认位置、清零报错计数和关闭。玩家信息包含名称、User ID、账号年龄、会员状态、延迟、生命、坐标、地图/服务器与运行时间。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
+点击状态区打开设置窗口，状态开关按四类子窗口分组，并跟随点击位置弹出：**基础显示**（时间/运行/错误）、**玩家信息**（玩家/编号/年龄/会员/生命/坐标）、**地图服务**（地图名称/编号/工作/当前与最大玩家/累计加入退出/同服好友）、**系统信息**（延迟/帧率/内存）。语言、主题、保存/重载/恢复、复制玩家信息、重置位置、清零报错和关闭仍在主列表。玩家信息复制包含名称、编号、年龄、会员、地图、人数、加入退出、好友、延迟、生命、坐标、帧率、内存与运行时间。状态字段全关时胶囊内保留一个很小的设置入口。从 3.10.0 升级时旧拖动偏移会一次性归零。
 
 ## 定制与品牌
 
@@ -445,6 +454,11 @@ MiniBlock:SaveSettings()
 | ToggleShowTime / ToggleShowUptime / ToggleShowErrors | 顶部状态字段 |
 | ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | 服务器标识字段 |
 | ToggleShowPlayer / ToggleShowPing / ToggleShowHealth | 玩家 / 延迟 / 生命 |
+| ToggleShowPosition / ToggleShowAccount / ToggleShowUserId / ToggleShowMember | 坐标 / 年龄 / 编号 / 会员 |
+| ToggleShowMapName / ToggleShowMaxPlayers | 地图名称 / 最大玩家 |
+| ToggleShowJoined / ToggleShowLeft / ToggleShowFriends | 累计加入 / 累计退出 / 同服好友 |
+| ToggleShowFPS / ToggleShowMemory | 帧率 / 内存 |
+| ToggleFieldOrder | 胶囊字段启用顺序 |
 | ToggleShowPosition / ToggleShowAccount | 坐标 / 账号年龄 |
 | ToggleTemplate / ToggleExtra | 模板 / 自定义文字 |
 | ToggleOffsetX / ToggleOffsetY | 顶部胶囊偏移 |
@@ -518,7 +532,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.11.2
+Version: 12.3.12.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

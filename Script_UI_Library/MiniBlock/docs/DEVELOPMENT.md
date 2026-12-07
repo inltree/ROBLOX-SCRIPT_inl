@@ -1,10 +1,10 @@
 # MiniBlock Developer Guide
 
-Version: 12.3.11.2
+Version: 12.3.12.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.11.2` = 12th update overall, 3rd that day, 11th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.12.1` = 12th update overall, 3rd that day, 12th cumulative minor release, patch 1.
 
-MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.11.2 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
+MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use the same Footagesus/Icons assets as WindUI; common icons are bundled by asset ID. Built-in emoji glyphs were removed; only explicit custom glyphs remain. The 3.10 line fixed dropped button clicks on executors that emit `Activated` before the global `InputEnded`; 3.10.1 made the top toggle a fixed capsule; 12.3.12.1 adds customizable dialogs, image-only built-in icons, detached dropdown/color windows and layout fixes.
 
 ## Features
 
@@ -79,7 +79,7 @@ The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 12.3.11.2 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.12.1 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 The fields are version, entry, loaded/total modules, local/web counts, the resolved base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Local`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:
@@ -260,6 +260,15 @@ MiniBlock:SetToggleStatus({
     Health = false,    -- health
     Position = false,  -- coordinates
     Account = false,   -- account age
+    MapName = false,   -- marketplace place name
+    UserId = false,    -- local player User ID
+    Member = false,    -- Premium / None
+    MaxPlayers = false,
+    Joined = false,    -- players joined this session
+    Left = false,      -- players left this session
+    Friends = false,   -- server contacts
+    FPS = false,
+    Memory = false,
     Extra = "",
 }, false)
 
@@ -274,9 +283,9 @@ MiniBlock:RefreshToggleStatus()
 MiniBlock:ToggleStatusPanel()
 ```
 
-Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{players}`, `{player}`, `{ping}`, `{health}`, `{position}`, `{account}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
+Tokens: `{time}`, `{uptime}`, `{errors}`, `{job}`, `{place}`, `{mapname}`, `{players}`, `{maxplayers}`, `{joined}`, `{left}`, `{friends}`, `{player}`, `{userid}`, `{member}`, `{ping}`, `{health}`, `{position}`, `{account}`, `{fps}`, `{memory}`, `{version}`, `{extra}`. A non-empty template takes precedence over field switches; otherwise `Fields` are appended as `Name value`. A failing `Fields.Get` is skipped.
 
-Clicking the status area opens a full settings submenu: language, theme, save/reload/reset config, every status field, copy player info, reset position, clear errors and close. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
+Clicking the status area opens a settings submenu. Status switches are grouped into four child submenus opened at the tap position: **Basic fields** (time/runtime/errors), **Player fields** (player, User ID, account, membership, health, position), **Map & server** (map name, place/job, current/max players, joined/left totals, server contacts) and **System fields** (ping, FPS, memory). Language, theme, save/reload/reset, copy player info, reset position, clear errors and close stay in the main list. Copied player info includes name, User ID, account age, membership, ping, health, position, place/server and runtime. When every field is off, a tiny entry remains inside the capsule. Offsets from 3.10.0 are reset once on upgrade to 3.10.1.
 
 ## Customization and branding
 
@@ -439,7 +448,11 @@ Defaults: width 196, row height 34, window radius 10, control radius 6, padding 
 | ToggleShowTime / ToggleShowUptime / ToggleShowErrors | status fields |
 | ToggleShowJob / ToggleShowPlace / ToggleShowPlayers | server identifier fields |
 | ToggleShowPlayer / ToggleShowPing / ToggleShowHealth | player / ping / health |
-| ToggleShowPosition / ToggleShowAccount | position / account age |
+| ToggleShowPosition / ToggleShowAccount / ToggleShowUserId / ToggleShowMember | position / account / user ID / membership |
+| ToggleShowMapName / ToggleShowMaxPlayers | map name / maximum players |
+| ToggleShowJoined / ToggleShowLeft / ToggleShowFriends | joined / left totals / server contacts |
+| ToggleShowFPS / ToggleShowMemory | FPS / memory |
+| ToggleFieldOrder | activation order of capsule fields |
 | ToggleTemplate / ToggleExtra | template / custom text |
 | ToggleOffsetX / ToggleOffsetY | capsule offset |
 | BrandName / CapsuleFormat / SettingsTitle | brand, capsule format, settings title |
@@ -496,9 +509,9 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.11.2
+Version: 12.3.12.1
 
-Versioning: `total.today.minor.patch`. Example: `12.3.11.2` = 12th update overall, 3rd that day, 11th cumulative minor release, patch 2.
+Versioning: `total.today.minor.patch`. Example: `12.3.12.1` = 12th update overall, 3rd that day, 12th cumulative minor release, patch 1.
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

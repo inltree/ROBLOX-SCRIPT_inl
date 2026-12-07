@@ -192,6 +192,15 @@ return function(MiniBlock)
             Health = config.ToggleShowHealth == true,
             Position = config.ToggleShowPosition == true,
             Account = config.ToggleShowAccount == true,
+            UserId = config.ToggleShowUserId == true,
+            Member = config.ToggleShowMember == true,
+            MapName = config.ToggleShowMapName == true,
+            MaxPlayers = config.ToggleShowMaxPlayers == true,
+            Joined = config.ToggleShowJoined == true,
+            Left = config.ToggleShowLeft == true,
+            Friends = config.ToggleShowFriends == true,
+            FPS = config.ToggleShowFPS == true,
+            Memory = config.ToggleShowMemory == true,
             Template = type(config.ToggleTemplate) == "string" and config.ToggleTemplate or "",
             Extra = type(config.ToggleExtra) == "string" and config.ToggleExtra or "",
         }
@@ -204,6 +213,111 @@ return function(MiniBlock)
         end)
         text = text:gsub("%s+", " ")
         return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+    end
+
+    local placeNameCache
+    local function placeNameValue()
+        if placeNameCache ~= nil then
+            return placeNameCache
+        end
+        local ok, marketplace = pcall(game.GetService, game, "MarketplaceService")
+        if ok and marketplace then
+            local fetched, info = pcall(function()
+                return marketplace:GetProductInfo(game.PlaceId)
+            end)
+            if fetched and type(info) == "table" and info.Name then
+                placeNameCache = tostring(info.Name)
+                return placeNameCache
+            end
+        end
+        placeNameCache = tostring(game.Name or "-")
+        return placeNameCache
+    end
+    local function userIdValue()
+        local player = localPlayer()
+        return player and tostring(player.UserId) or "-"
+    end
+    local function memberValue()
+        local player = localPlayer()
+        return player and player.MembershipType == Enum.MembershipType.Premium and "Premium"
+            or "None"
+    end
+    local function maxPlayersValue()
+        local ok, players = pcall(game.GetService, game, "Players")
+        if ok and players and players.MaxPlayers then
+            return tostring(players.MaxPlayers)
+        end
+        return "-"
+    end
+    local function friendsValue()
+        local player = localPlayer()
+        if not player then
+            return "0"
+        end
+        local ok, list = pcall(function()
+            return PlayersService:GetPlayers()
+        end)
+        if not ok or type(list) ~= "table" then
+            return "0"
+        end
+        local count = 0
+        for _, other in ipairs(list) do
+            if other ~= player then
+                local friendOk, isFriend = pcall(function()
+                    return player:IsFriendsWith(other.UserId)
+                end)
+                if friendOk and isFriend then
+                    count = count + 1
+                end
+            end
+        end
+        friendsCache = tostring(count)
+        friendsCacheAt = now
+        return friendsCache
+    end
+    local function fpsValue()
+        local ok, value = pcall(function()
+            return workspace:GetRealPhysicsFPS()
+        end)
+        return ok and string.format("%.0f", tonumber(value) or 0) or "-"
+    end
+    local function memoryValue()
+        local ok, stats = pcall(game.GetService, game, "Stats")
+        if not ok or not stats then
+            return "-"
+        end
+        local fetched, value = pcall(function()
+            return stats:GetTotalMemoryUsageMb()
+        end)
+        return fetched and string.format("%.0f MB", tonumber(value) or 0) or "-"
+    end
+
+    local function bindPlayerCounters(owner, scope)
+        local ok, players = pcall(game.GetService, game, "Players")
+        if not ok or not players then
+            return
+        end
+        local listed, list = pcall(function()
+            return players:GetPlayers()
+        end)
+        owner._playerJoined = listed and type(list) == "table" and #list or 0
+        owner._playerLeft = 0
+        if players.PlayerAdded then
+            scope:Connect(players.PlayerAdded, function()
+                owner._playerJoined = (owner._playerJoined or 0) + 1
+                if owner.RefreshToggleStatus then
+                    owner:RefreshToggleStatus()
+                end
+            end)
+        end
+        if players.PlayerRemoving then
+            scope:Connect(players.PlayerRemoving, function()
+                owner._playerLeft = (owner._playerLeft or 0) + 1
+                if owner.RefreshToggleStatus then
+                    owner:RefreshToggleStatus()
+                end
+            end)
+        end
     end
 
     local function statusValues()
@@ -219,6 +333,15 @@ return function(MiniBlock)
             health = healthValue(),
             position = positionValue(),
             account = accountValue(),
+            userid = userIdValue(),
+            member = memberValue(),
+            mapname = placeNameValue(),
+            maxplayers = maxPlayersValue(),
+            joined = tostring(MiniBlock._playerJoined or 0),
+            left = tostring(MiniBlock._playerLeft or 0),
+            friends = friendsValue(),
+            fps = fpsValue(),
+            memory = memoryValue(),
             version = tostring(MiniBlock.Version or ""),
             extra = toggleStatusConfig().Extra,
         }
@@ -236,6 +359,15 @@ return function(MiniBlock)
         { key = "Health", config = "ToggleShowHealth" },
         { key = "Position", config = "ToggleShowPosition" },
         { key = "Account", config = "ToggleShowAccount" },
+        { key = "UserId", config = "ToggleShowUserId" },
+        { key = "Member", config = "ToggleShowMember" },
+        { key = "MapName", config = "ToggleShowMapName" },
+        { key = "MaxPlayers", config = "ToggleShowMaxPlayers" },
+        { key = "Joined", config = "ToggleShowJoined" },
+        { key = "Left", config = "ToggleShowLeft" },
+        { key = "Friends", config = "ToggleShowFriends" },
+        { key = "FPS", config = "ToggleShowFPS" },
+        { key = "Memory", config = "ToggleShowMemory" },
     }
     local TOGGLE_BY_KEY = {}
     for _, entry in ipairs(TOGGLE_FIELDS) do
@@ -293,6 +425,15 @@ return function(MiniBlock)
             or key == "Health" and values.health
             or key == "Position" and values.position
             or key == "Account" and values.account
+            or key == "UserId" and values.userid
+            or key == "Member" and values.member
+            or key == "MapName" and values.mapname
+            or key == "MaxPlayers" and values.maxplayers
+            or key == "Joined" and values.joined
+            or key == "Left" and values.left
+            or key == "Friends" and values.friends
+            or key == "FPS" and values.fps
+            or key == "Memory" and values.memory
         if value == nil or tostring(value) == "" then
             return
         end
@@ -397,6 +538,15 @@ return function(MiniBlock)
             Health = "ToggleShowHealth",
             Position = "ToggleShowPosition",
             Account = "ToggleShowAccount",
+            UserId = "ToggleShowUserId",
+            Member = "ToggleShowMember",
+            MapName = "ToggleShowMapName",
+            MaxPlayers = "ToggleShowMaxPlayers",
+            Joined = "ToggleShowJoined",
+            Left = "ToggleShowLeft",
+            Friends = "ToggleShowFriends",
+            FPS = "ToggleShowFPS",
+            Memory = "ToggleShowMemory",
         }
         local previous = {}
         for key, field in pairs(mapping) do
@@ -625,12 +775,19 @@ return function(MiniBlock)
                 "User ID: " .. tostring(player and player.UserId or "-"),
                 "Account age: " .. account,
                 "Membership: " .. membership,
+                "Map: " .. values.mapname,
                 "Ping: " .. values.ping,
                 "Health: " .. values.health,
                 "Position: " .. values.position,
                 "Players: " .. values.players,
+                "Max players: " .. values.maxplayers,
+                "Joined: " .. values.joined,
+                "Left: " .. values.left,
+                "Server contacts: " .. values.friends,
                 "Place ID: " .. values.place,
                 "Job ID: " .. values.job,
+                "FPS: " .. values.fps,
+                "Memory: " .. values.memory,
                 "Runtime: " .. values.uptime,
             }, "\n")
             local copy = setclipboard or toclipboard
@@ -684,17 +841,58 @@ return function(MiniBlock)
                     self:SaveSettings()
                 end,
             },
-            statusToggle("Local time", "toggle_time", "Time"),
-            statusToggle("Runtime", "toggle_uptime", "Uptime"),
-            statusToggle("Console errors", "toggle_errors", "Errors"),
-            statusToggle("Players", "toggle_players", "Players"),
-            statusToggle("Job ID", "toggle_job", "Job"),
-            statusToggle("Place ID", "toggle_place", "Place"),
-            statusToggle("Player", "toggle_player", "Player"),
-            statusToggle("Ping", "toggle_ping", "Ping"),
-            statusToggle("Health", "toggle_health", "Health"),
-            statusToggle("Position", "toggle_position", "Position"),
-            statusToggle("Account age", "toggle_account", "Account"),
+            {
+                Name = "Basic fields",
+                NameKey = "status_basic",
+                Type = "submenu",
+                Icon = "lucide:clock",
+                Options = {
+                    statusToggle("Local time", "toggle_time", "Time"),
+                    statusToggle("Runtime", "toggle_uptime", "Uptime"),
+                    statusToggle("Console errors", "toggle_errors", "Errors"),
+                },
+            },
+            {
+                Name = "Player fields",
+                NameKey = "status_player",
+                Type = "submenu",
+                Icon = "lucide:user",
+                Options = {
+                    statusToggle("Player", "toggle_player", "Player"),
+                    statusToggle("User ID", "toggle_user_id", "UserId"),
+                    statusToggle("Account age", "toggle_account", "Account"),
+                    statusToggle("Membership", "toggle_member", "Member"),
+                    statusToggle("Health", "toggle_health", "Health"),
+                    statusToggle("Position", "toggle_position", "Position"),
+                },
+            },
+            {
+                Name = "Map & server",
+                NameKey = "status_map",
+                Type = "submenu",
+                Icon = "lucide:map",
+                Options = {
+                    statusToggle("Map name", "toggle_map_name", "MapName"),
+                    statusToggle("Place ID", "toggle_place", "Place"),
+                    statusToggle("Job ID", "toggle_job", "Job"),
+                    statusToggle("Players", "toggle_players", "Players"),
+                    statusToggle("Max players", "toggle_max_players", "MaxPlayers"),
+                    statusToggle("Joined", "toggle_joined", "Joined"),
+                    statusToggle("Left", "toggle_left", "Left"),
+                    statusToggle("Server contacts", "toggle_friends", "Friends"),
+                },
+            },
+            {
+                Name = "System fields",
+                NameKey = "status_system",
+                Type = "submenu",
+                Icon = "lucide:activity",
+                Options = {
+                    statusToggle("Ping", "toggle_ping", "Ping"),
+                    statusToggle("FPS", "toggle_fps", "FPS"),
+                    statusToggle("Memory", "toggle_memory", "Memory"),
+                },
+            },
             {
                 Name = "Save settings",
                 NameKey = "save",
@@ -1022,6 +1220,7 @@ return function(MiniBlock)
         menuCounter = 0
         local scope = Utilities.Scope()
         self._rootScope = scope
+        bindPlayerCounters(self, scope)
         scope:Connect(gui.Destroying, function()
             if not self._destroying then
                 self:Destroy()

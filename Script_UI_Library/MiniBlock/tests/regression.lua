@@ -1620,7 +1620,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.11.2" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.12.1" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -1696,10 +1696,13 @@ do
         body:FindFirstChild("DialogInput_1") and body:FindFirstChild("DialogCode"),
         "dialog content missing"
     )
-    assert(
-        body:FindFirstChild("DialogCode"):FindFirstChild("CopyCode"),
-        "dialog copy control missing"
-    )
+    __mbCopyControl = body:FindFirstChild("DialogCode"):FindFirstChild("CopyCode")
+    assert(__mbCopyControl, "dialog copy control missing")
+    local copiesBefore = copies
+    press(body:FindFirstChild("DialogCode"), false)
+    assert(copies == copiesBefore, "clicking the code body copied automatically")
+    press(__mbCopyControl, false)
+    assert(copies == copiesBefore + 1, "copy icon did not copy")
     custom:Activate("DialogSave")
     assert(received == "changed" and not loaded._dialog, "custom dialog callback failed")
     local closeTest = loaded:Dialog({
@@ -1937,7 +1940,10 @@ assert(
     statusMenu and statusMenu.frame and statusMenu.frame.Parent and statusMenu.frame.Visible,
     "status settings menu missing"
 )
-local timeControl = statusMenu.controls["Local time"]
+press(statusMenu.controls["Basic fields"].row, false)
+__mbBasicFields = statusMenu.children["Basic fields"]
+assert(__mbBasicFields, "basic field submenu missing")
+local timeControl = __mbBasicFields.controls["Local time"]
 assert(timeControl and timeControl:Get() == false, "status menu time state wrong")
 press(timeControl.row, false)
 assert(
@@ -1950,10 +1956,15 @@ assert(
         and statusMenu.controls["Save settings"]
         and statusMenu.controls["Reload settings"]
         and statusMenu.controls["Reset defaults"]
-        and statusMenu.controls["Copy player info"],
+        and statusMenu.controls["Copy player info"]
+        and statusMenu.controls["Map & server"]
+        and statusMenu.controls["System fields"],
     "built-in settings are missing from the capsule menu"
 )
-local playerControl = statusMenu.controls["Player"]
+press(statusMenu.controls["Player fields"].row, false)
+__mbPlayerFields = statusMenu.children["Player fields"]
+assert(__mbPlayerFields and __mbPlayerFields.controls["User ID"], "player field submenu missing")
+local playerControl = __mbPlayerFields.controls["Player"]
 press(playerControl.row, false)
 assert(loaded.Config.ToggleShowPlayer == true, "player status toggle failed")
 press(playerControl.row, false)
@@ -2194,7 +2205,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.11.2" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.12.1" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2219,7 +2230,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.11%.2")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.12%.1")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

@@ -4,7 +4,20 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [12.3.11.2] - 2026-12-07
+## [12.3.12.1] - 2026-12-07
+
+### Added
+
+- Capsule status categories opened as child submenus at the tap point: Basic fields, Player fields, Map & server and System fields.
+- Player/session fields inspired by `Script_Tools/Player_Info.luau`: map name, User ID, membership, maximum players, joined/left totals, server contacts, FPS and memory. Join/leave counters start from the current player count.
+
+### Changed
+
+- Status fields still follow activation order across all four categories; adding a field from a category appends it to the capsule.
+- New Chinese labels use four-character wording (`基础显示`, `玩家信息`, `地图服务`, `系统信息`, `同服好友`).
+
+
+## [12.3.12.1] - 2026-12-07
 
 ### Fixed
 
@@ -13,7 +26,7 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Capsule status fields now follow activation order instead of a fixed sequence.
 
 
-## [12.3.11.2] - 2026-12-07
+## [12.3.12.1] - 2026-12-07
 
 ### Added
 

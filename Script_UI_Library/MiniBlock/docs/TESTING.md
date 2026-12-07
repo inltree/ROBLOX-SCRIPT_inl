@@ -1,4 +1,4 @@
-# MiniBlock 12.3.11.2 Testing Checklist
+# MiniBlock 12.3.12.1 Testing Checklist
 
 ## Load report
 
@@ -72,7 +72,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 - [ ] The capsule starts centered; holding the button or status area drags it, a tap does not move it, and the position persists.
 - [ ] Local time, runtime and error count update every second.
 - [ ] Console errors increase the count; the capsule settings submenu can clear it.
-- [ ] Clicking the status area opens the full settings submenu with language, theme, save/reload/reset, all status fields, copy player info, reset position and close.
+- [ ] Clicking the status area opens the settings submenu with language, theme, save/reload/reset, four category submenus, copy player info, reset position and close.
 - [ ] Player, ping, health, position and account-age toggles update the capsule; copying player info reaches the clipboard.
 - [ ] Settings → Status bar toggles Job ID, Place ID and players, and accepts template/custom text.
 - [ ] A template such as `{time} · E{errors} · {job}` overrides field switches; clearing it restores fields.
