@@ -2,7 +2,7 @@
 
 Модульная библиотека плавающего UI для Roblox Luau. Текущая версия: **12.3.18.0**.
 
-[English](README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
+[English](../../README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 
 ## Возможности
 
@@ -24,6 +24,6 @@ MiniBlock:UseConfig("MyGame_" .. game.PlaceId, { Load = true, Save = true })
 
 Сохраняйте исходные кредиты и информацию о лицензии.
 
-- [Development](docs/DEVELOPMENT.md)
-- [Changelog](changelog/CHANGELOG.md)
+- [Development](../DEVELOPMENT.md)
+- [Changelog](../../changelog/CHANGELOG.md)
 - [简体中文](README.zh-cn.md)

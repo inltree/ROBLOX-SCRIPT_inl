@@ -2,7 +2,7 @@
 
 Roblox Luau용 모듈식 플로팅 UI 라이브러리입니다. 현재 버전 **12.3.18.0**.
 
-[English](README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
+[English](../../README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 
 ## 기능
 
@@ -24,6 +24,6 @@ MiniBlock:UseConfig("MyGame_" .. game.PlaceId, { Load = true, Save = true })
 
 원저작자 표시와 라이선스 정보를 유지하세요.
 
-- [Development](docs/DEVELOPMENT.md)
-- [Changelog](changelog/CHANGELOG.md)
+- [Development](../DEVELOPMENT.md)
+- [Changelog](../../changelog/CHANGELOG.md)
 - [简体中文](README.zh-cn.md)

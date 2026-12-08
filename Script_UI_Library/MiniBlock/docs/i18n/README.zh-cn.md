@@ -2,7 +2,7 @@
 
 模块化 Roblox Luau 浮窗 UI 库，当前版本 **12.3.18.0**。
 
-[English](README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
+[English](../../README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 
 版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.18.0` 表示历史第 12 次更新、当天第 3 次、小版本累计第 17 次、修订 2。
 
@@ -143,9 +143,9 @@ MiniBlock/
 
 ## 文档
 
-- 中文：[开发文档](docs/DEVELOPMENT_ZH-CN.md)
-- English: [Development](docs/DEVELOPMENT.md)
+- 中文：[开发文档](../DEVELOPMENT_ZH-CN.md)
+- English: [Development](../DEVELOPMENT.md)
 - 中文：[更新日志](changelog/CHANGELOG_ZH-CN.md)
-- English: [README](README.md) · [Changelog](changelog/CHANGELOG.md)
+- English: [README](README.md) · [Changelog](../../changelog/CHANGELOG.md)
 
 GitHub 部署路径：`Script_UI_Library/MiniBlock/`。loader 先检查执行器相对目录 `MiniBlock/modules/`、`modules/`；只有 9 个模块全部存在才用本地，否则整体走网络。不使用任何设备绝对路径。
