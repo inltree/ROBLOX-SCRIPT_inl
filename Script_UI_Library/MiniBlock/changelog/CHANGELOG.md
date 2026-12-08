@@ -4,6 +4,21 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [12.3.18.0] - 2026-12-08
+
+### Added
+
+- Checkboxes on single- and multi-select dropdown rows so selected values are obvious.
+
+### Fixed
+
+- Dropdown, color and submenu windows now use the tap point plus creator row to preview their final size, opening below/above/beside without covering the original button or shortcut panel.
+- Child windows finish layout before positioning; oversized content scrolls instead of being clamped only while dragging.
+- The color picker reserves separate space for the preview, RGB sliders and color list, removing overlap.
+- Theme/appearance refreshes now update open submenus, dropdowns and color pickers, not only the parent menu.
+- The capsule panel opens on long press, positions adaptively from the tap, and groups content into Appearance, Status fields and Actions.
+
+
 ## [12.3.17.2] - 2026-12-07
 
 ### Fixed

@@ -43,6 +43,7 @@ return function(MiniBlock)
     local TOGGLE_TOP = 8
     local COLOR_BODY_HEIGHT = 108
     local COLOR_LIST_TOP = 116
+    local floatingPosition
 
     local function measureText(text, size, font)
         if text == nil or text == "" then
@@ -1093,7 +1094,7 @@ return function(MiniBlock)
         if customTitle == "" then
             menuConfig.TitleKey = "capsule_settings"
         end
-        local menu = self:Menu(menuTitle, {
+        local statusOptions = {
             {
                 Name = "Language",
                 NameKey = "language",
@@ -1317,6 +1318,44 @@ return function(MiniBlock)
                     self:CloseStatusPanel()
                 end,
             },
+        }
+        local appearance, fields, actions = {}, {}, {}
+        for _, option in ipairs(statusOptions) do
+            local name = option.Name
+            if name == "Language"
+                or name == "Theme"
+                or name == "Text color"
+                or name == "Value color"
+            then
+                appearance[#appearance + 1] = option
+            elseif option.Type == "submenu" then
+                fields[#fields + 1] = option
+            else
+                actions[#actions + 1] = option
+            end
+        end
+        local menu = self:Menu(menuTitle, {
+            {
+                Name = "外观设置",
+                NameKey = "appearance_settings",
+                Type = "submenu",
+                Icon = "lucide:palette",
+                Options = appearance,
+            },
+            {
+                Name = "状态字段",
+                NameKey = "status_fields",
+                Type = "submenu",
+                Icon = "lucide:sliders-horizontal",
+                Options = fields,
+            },
+            {
+                Name = "操作管理",
+                NameKey = "action_settings",
+                Type = "submenu",
+                Icon = "lucide:wrench",
+                Options = actions,
+            },
         }, menuConfig)
 
         if not menu then
@@ -1327,8 +1366,16 @@ return function(MiniBlock)
         if not menu.expanded then
             menu:Toggle()
         end
-        local point = Utilities.toCanvas(self._toggleBar.AbsolutePosition)
-        menu:SetPosition(point.X, point.Y + self._toggleBar.AbsoluteSize.Y + 6)
+        if menu.Layout then
+            menu:Layout()
+        end
+        local x, y = floatingPosition(
+            self._toggleBar,
+            Utilities.lastPressPosition,
+            menu.frame.Size.X.Offset,
+            menu.frame.Size.Y.Offset
+        )
+        menu:SetPosition(x, y)
     end
 
     function MiniBlock:CloseStatusPanel()
@@ -1359,8 +1406,10 @@ return function(MiniBlock)
         Utilities.feedback(button, scope)
         Utilities.press(button, scope, function()
             owner:ToggleVisible()
+        end, function()
+            owner:_ToggleStatusPanel()
         end)
-        Utilities.press(status, scope, function()
+        Utilities.press(status, scope, function() end, function()
             owner:_ToggleStatusPanel()
         end)
         local dragPointer, dragStartPosition, dragStartPoint, dragMoved
@@ -2263,66 +2312,119 @@ return function(MiniBlock)
         keybind = true,
     }
 
-    local function floatingPosition(creator, point, width, height)
+    function floatingPosition(creator, point, width, height, obstacle)
         local canvas = Utilities.canvasSize()
+        local scale = Utilities.scale()
         local topLeft = creator and Utilities.toCanvas(creator.AbsolutePosition)
             or Vector2.new(0, 0)
-        local rowWidth = creator and creator.AbsoluteSize.X or 0
-        local rowHeight = creator and creator.AbsoluteSize.Y or 0
+        local rowWidth = creator and creator.AbsoluteSize.X / scale or 0
+        local rowHeight = creator and creator.AbsoluteSize.Y / scale or 0
         local target = point and Utilities.toCanvas(point) or nil
-        local gap = 8
-        local below = topLeft.Y + rowHeight + gap
-        local above = topLeft.Y - height - gap
-        local y
-        if below + height <= canvas.Y - 6 then
-            y = below
-        elseif above >= 6 then
-            y = above
-        else
-            y = target and target.Y + 14 or below
+        local gap = 10
+        local anchor = target or Vector2.new(topLeft.X + rowWidth / 2, topLeft.Y + rowHeight / 2)
+        local function clampX(value)
+            return math.clamp(value, 6, math.max(6, canvas.X - width - 6))
         end
-        local x
-        if target then
-            x = target.X + 14
-            if x + width > canvas.X - 6 then
-                x = target.X - width - 14
+        local function clampY(value)
+            return math.clamp(value, 6, math.max(6, canvas.Y - height - 6))
+        end
+        local function overlap(ax, ay, aw, ah, bx, by, bw, bh)
+            local w = math.min(ax + aw, bx + bw) - math.max(ax, bx)
+            local h = math.min(ay + ah, by + bh) - math.max(ay, by)
+            return w > 0 and h > 0 and w * h or 0
+        end
+
+        local candidates = {}
+        local function add(x, y, priority)
+            local cx, cy = clampX(x), clampY(y)
+            local creatorOverlap = creator
+                    and overlap(cx, cy, width, height, topLeft.X, topLeft.Y, rowWidth, rowHeight)
+                or 0
+            local obstacleOverlap = 0
+            if obstacle then
+                obstacleOverlap =
+                    overlap(cx, cy, width, height, obstacle.X, obstacle.Y, obstacle.Width, obstacle.Height)
             end
-        else
-            x = topLeft.X
+            local moved = (cx ~= x or cy ~= y) and 1 or 0
+            local distance = (cx - anchor.X) ^ 2 + (cy - anchor.Y) ^ 2
+            candidates[#candidates + 1] = {
+                x = cx,
+                y = cy,
+                score = creatorOverlap * 1000000
+                    + obstacleOverlap * 100000
+                    + moved * 600
+                    + priority * 40
+                    + distance / 10000,
+            }
         end
-        x = math.clamp(x, 6, math.max(6, canvas.X - width - 6))
-        y = math.clamp(y, 6, math.max(6, canvas.Y - height - 6))
+
+        -- Prefer the side of the pressed row first, but slide horizontally
+        -- toward the finger. This keeps the original button visible while
+        -- still making the popup follow the tap.
         if creator then
-            local rowTop, rowBottom = topLeft.Y, topLeft.Y + rowHeight
-            if y < rowBottom and y + height > rowTop then
-                local right = topLeft.X + rowWidth + gap
-                local left = topLeft.X - width - gap
-                local sideY =
-                    math.clamp(target and target.Y or rowTop, 6, math.max(6, canvas.Y - height - 6))
-                if right + width <= canvas.X - 6 then
-                    x, y = right, sideY
-                elseif left >= 6 then
-                    x, y = left, sideY
-                end
-            end
+            local rowX = target and target.X or topLeft.X
+            add(rowX, topLeft.Y + rowHeight + gap, 0)
+            add(rowX, topLeft.Y - height - gap, 1)
+            add(topLeft.X + rowWidth + gap, topLeft.Y, 2)
+            add(topLeft.X - width - gap, topLeft.Y, 3)
         end
-        return x, y
+        -- Point-led offsets cover a creator that is pinned in the shortcut
+        -- panel or otherwise too close to a screen edge.
+        if target then
+            add(target.X + 14, target.Y + 14, 4)
+            add(target.X - width - 14, target.Y + 14, 5)
+            add(target.X + 14, target.Y - height - 14, 6)
+            add(target.X - width - 14, target.Y - height - 14, 7)
+            add(target.X - width / 2, target.Y + 14, 8)
+            add(target.X - width / 2, target.Y - height - 14, 9)
+        end
+        if #candidates == 0 then
+            add(anchor.X, anchor.Y, 0)
+        end
+        table.sort(candidates, function(a, b)
+            return a.score < b.score
+        end)
+        return candidates[1].x, candidates[1].y
+    end
+
+    local function creatorObstacle(creator)
+        local panel = MiniBlock._shortcutPanel
+        if not creator or not panel or not panel.Parent then
+            return nil
+        end
+        if not creator:IsDescendantOf(panel) then
+            return nil
+        end
+        local scale = Utilities.scale()
+        local position = Utilities.toCanvas(panel.AbsolutePosition)
+        return {
+            X = position.X,
+            Y = position.Y,
+            Width = panel.AbsoluteSize.X / scale,
+            Height = panel.AbsoluteSize.Y / scale,
+        }
     end
 
     local function activateSubmenu(control)
         local menu, name = control.menu, control.name
+        local anchor = control.shortcut or control.row
+        local obstacle = creatorObstacle(anchor)
         local child = menu.children[name]
         if child and not child.destroyed then
             -- The parent row is a show/hide switch for the child window,
             -- not just an expand/collapse control for its header.
             if child.frame.Visible == false then
                 child:Show(true)
+                if child.Layout then
+                    child:Layout()
+                end
                 if child.SetPosition then
                     local x, y = floatingPosition(
-                        control.row,
+                        anchor,
                         control.lastPointer,
                         child.frame.Size.X.Offset,
-                        child.frame.Size.Y.Offset
+                        child.frame.Size.Y.Offset,
+                        obstacle
                     )
                     child:SetPosition(x, y)
                 end
@@ -2343,12 +2445,16 @@ return function(MiniBlock)
             if child then
                 menu.children[name] = child
                 child:Toggle()
+                if child.Layout then
+                    child:Layout()
+                end
                 if child.SetPosition then
                     local x, y = floatingPosition(
-                        control.row,
+                        anchor,
                         control.lastPointer,
                         child.frame.Size.X.Offset,
-                        child.frame.Size.Y.Offset
+                        child.frame.Size.Y.Offset,
+                        obstacle
                     )
                     child:SetPosition(x, y)
                 end
@@ -2378,7 +2484,7 @@ return function(MiniBlock)
             end
         elseif kind == "dropdown" or kind == "color" then
             control.openAnchor = control.shortcut or control.row
-            control:SetOpen(not control.open)
+            control:SetOpen(not control.open, control.lastPointer)
         elseif kind == "submenu" then
             activateSubmenu(control)
         elseif kind == "keybind" then
@@ -2418,6 +2524,12 @@ return function(MiniBlock)
             not (control.option.Type == "toggle" or control.option.Type == "checkbox")
         )
         MiniBlock._shortcutControls[#MiniBlock._shortcutControls + 1] = control
+        scope:Connect(button.InputBegan, function(input)
+            local kind = input.UserInputType
+            if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+                control.lastPointer = input.Position
+            end
+        end)
         Utilities.press(button, scope, function()
             shortcutClick(control)
         end, function()
@@ -3015,14 +3127,17 @@ return function(MiniBlock)
                     math.max(MiniBlock.Config.ItemHeight, MiniBlock.Config.TextSize + 12)
                 local width = math.clamp(row.AbsoluteSize.X, 160, 280)
                 local visibleRows = math.min(#choices, 6)
-                local contentHeight = math.max(itemHeight + 8, visibleRows * (itemHeight + 2) + 8)
+                local listTop = optionType == "color" and COLOR_LIST_TOP or 0
+                local contentHeight =
+                    math.max(itemHeight + 8, listTop + visibleRows * (itemHeight + 2) + 8)
                 local headerHeight = 28
                 local panelHeight = headerHeight + contentHeight + 6
                 local creator = self.openAnchor
                 if not creator or not creator.Parent then
                     creator = row
                 end
-                local x, y = floatingPosition(creator, openPoint, width, panelHeight)
+                local obstacle = creatorObstacle(creator)
+                local x, y = floatingPosition(creator, openPoint, width, panelHeight, obstacle)
                 local panel = Utilities.create("Frame", {
                     Name = "ChoicesWindow_" .. index,
                     Size = UDim2.fromOffset(width, panelHeight),
@@ -3287,7 +3402,7 @@ return function(MiniBlock)
                         })
                         Utilities.create("UIPadding", {
                             PaddingLeft = UDim.new(0, 8),
-                            PaddingRight = UDim.new(0, optionType == "color" and 30 or 6),
+                            PaddingRight = UDim.new(0, optionType == "color" and 30 or 28),
                             Parent = entry,
                         })
                         local item = { row = entry, value = chosen }
@@ -3303,17 +3418,29 @@ return function(MiniBlock)
                             })
                             Utilities.round(item.swatch, 3)
                         else
-                            item.check = Utilities.create("ImageLabel", {
-                                Name = "Check",
-                                Size = UDim2.fromOffset(12, 12),
+                            item.checkBox = Utilities.create("Frame", {
+                                Name = "Checkbox",
+                                Size = UDim2.fromOffset(14, 14),
                                 AnchorPoint = Vector2.new(1, 0.5),
                                 Position = UDim2.new(1, -8, 0.5, 0),
-                                BackgroundTransparency = 1,
-                                Image = "rbxassetid://93898873302694",
-                                ImageColor3 = MiniBlock.Theme.accent,
-                                Visible = false,
+                                BackgroundColor3 = MiniBlock.Theme.bgSoft,
+                                BorderSizePixel = 0,
                                 ZIndex = 2,
                                 Parent = entry,
+                            })
+                            Utilities.round(item.checkBox, 3)
+                            Utilities.outline(item.checkBox, MiniBlock.Theme.stroke)
+                            item.check = Utilities.create("ImageLabel", {
+                                Name = "Check",
+                                Size = UDim2.fromOffset(10, 10),
+                                AnchorPoint = Vector2.new(0.5, 0.5),
+                                Position = UDim2.new(0.5, 0, 0.5, 0),
+                                BackgroundTransparency = 1,
+                                Image = "rbxassetid://93898873302694",
+                                ImageColor3 = MiniBlock.Theme.text,
+                                Visible = false,
+                                ZIndex = 3,
+                                Parent = item.checkBox,
                             })
                         end
                         self.pickerItems[#self.pickerItems + 1] = item
@@ -3386,8 +3513,13 @@ return function(MiniBlock)
                         theme.fontSoft,
                         MiniBlock.Config.TextSize
                     if item.check then
+                        item.checkBox.BackgroundColor3 = selected and theme.accent or theme.bgSoft
+                        local checkboxStroke = item.checkBox:FindFirstChildOfClass("UIStroke")
+                        if checkboxStroke then
+                            checkboxStroke.Color = selected and theme.accent or theme.stroke
+                        end
                         item.check.Visible = selected
-                        item.check.ImageColor3 = theme.accent
+                        item.check.ImageColor3 = selected and theme.text or theme.accent
                     end
                     item.row.Text = Utilities.RichText(
                         optionType == "color" and colorCaption(item.value)
@@ -3396,7 +3528,8 @@ return function(MiniBlock)
                 end
                 local contentHeight =
                     math.max(height + 8, listTop + 8 + #control.pickerItems * (height + 2))
-                local visibleContent = math.min(contentHeight, 240)
+                local maxVisible = optionType == "color" and 300 or 240
+                local visibleContent = math.min(contentHeight, maxVisible)
                 control.pickerContent.CanvasSize = UDim2.fromOffset(0, contentHeight)
                 control.picker.Size =
                     UDim2.fromOffset(control.picker.Size.X.Offset, 28 + visibleContent + 6)
@@ -3840,6 +3973,12 @@ return function(MiniBlock)
             local target = self.frame.Size
             self.frame.Size = previous
             Utilities.tween(self.scope, self.frame, MiniBlock.Theme.glideIn, { Size = target })
+        end
+        function menu:Layout()
+            if self.destroyed then
+                return
+            end
+            layoutMenu(self)
         end
         function menu:Show(value)
             if self.destroyed then
@@ -4509,6 +4648,20 @@ return function(MiniBlock)
         end
         for _, menu in pairs(self.menus) do
             layoutMenu(menu)
+        end
+        -- Detached dropdown/color windows are not layout children of a menu;
+        -- repaint their rows and swatches when the theme changes while open.
+        for _, menu in pairs(self.menus) do
+            for _, control in pairs(menu.controls or {}) do
+                if control.picker then
+                    if type(control.paintChoices) == "function" then
+                        pcall(control.paintChoices)
+                    end
+                    if type(control.colorSync) == "function" then
+                        pcall(control.colorSync)
+                    end
+                end
+            end
         end
         refreshShortcuts()
     end

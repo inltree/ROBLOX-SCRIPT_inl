@@ -1225,6 +1225,12 @@ assert(
         and __mbMulti:Get()[2] == "C",
     "multi dropdown selection failed"
 )
+assert(
+    __mbMulti.pickerItems[1].checkBox
+        and __mbMulti.pickerItems[1].check.Visible
+        and not __mbMulti.pickerItems[2].check.Visible,
+    "multi dropdown checkboxes do not show selected state"
+)
 __mbMulti:SetOptions({ "A", "B", "D" })
 assert(
     __mbMulti.open
@@ -1349,6 +1355,10 @@ assert(
         and colorBody:FindFirstChild("GTrack")
         and colorBody:FindFirstChild("BTrack"),
     "visual color picker UI missing"
+)
+assert(
+    colorBody.Position.Y.Offset + colorBody.Size.Y.Offset <= palette.pickerListTop,
+    "color picker body overlaps the color list"
 )
 press(palette.pickerItems[2].row, false)
 local selected = gallery:Get("Palette")
@@ -1744,7 +1754,7 @@ game.HttpGet = function(_, url)
 end
 local loaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    loaded and loaded.Version == "12.3.17.2" and loaded.ReportError and loaded.SetNotificationLayout
+    loaded and loaded.Version == "12.3.18.0" and loaded.ReportError and loaded.SetNotificationLayout
 )
 assert(loadfile("Demo.lua"))()
 assert(
@@ -2402,7 +2412,7 @@ game.HttpGet = function(_, url)
 end
 local webLoaded = assert(loadfile("loader/MiniBlock.lua"))()
 assert(
-    webLoaded and webLoaded.Version == "12.3.17.2" and webFetches >= 8,
+    webLoaded and webLoaded.Version == "12.3.18.0" and webFetches >= 8,
     "web deployment did not fetch every module"
 )
 webLoaded:Destroy()
@@ -2427,7 +2437,7 @@ assert(
 )
 assert(
     captured[1]
-        and captured[1]:match("^%[MiniBlock%] 12%.3%.17%.2")
+        and captured[1]:match("^%[MiniBlock%] 12%.3%.18%.0")
         and captured[1]:match("modules 8/8")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),

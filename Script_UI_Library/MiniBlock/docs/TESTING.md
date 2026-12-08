@@ -1,4 +1,4 @@
-# MiniBlock 12.3.17.2 Testing Checklist
+# MiniBlock 12.3.18.0 Testing Checklist
 
 ## Load report
 
