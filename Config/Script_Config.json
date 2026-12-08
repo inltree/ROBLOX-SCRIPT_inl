@@ -138,9 +138,9 @@
       "scriptName": "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
       "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风",
       "author": "inltree",
-      "version": "20261208-3",
+      "version": "20261208-4",
       "updatedAt": "2026-12-08",
-      "update": "服务端 TowerWarp 原生应用与持续校验；本地/服务端偏差显示，异常时以服务端位置为准",
+      "update": "塔顶改用排行榜最高层+地图行数推断，移除 400 兜底；服务端 TowerWarp 校验",
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau",
       "channels": {
         "stable": {

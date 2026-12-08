@@ -9,7 +9,7 @@
     · 整理状态、工具函数与菜单构建，移除未使用的服务与死代码
 ]]
 
-local VERSION = "2.1.0"
+local VERSION = "2.2.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +24,6 @@ local CONFIG = {
     settleDelay = 1.5, -- 收尾等待
     serverRetries = 6, -- 被服务端纠正后的重来次数
     calmInterval = 0.5, -- 清理雪球与风的间隔
-    fallbackTop = 400, -- 拿不到塔顶时的兜底楼层
     targetStep = 0, -- 目标楼层，0 = 塔顶
     calm = true, -- 屏蔽雪球与风
 }
@@ -41,6 +40,7 @@ local STATE = {
     runId = 0,
     errorLogged = false,
     lastCalm = 0,
+    leaderboards = {},
 }
 
 local originalOnEvent
@@ -213,17 +213,52 @@ end
 local function towerTop(tower)
     local def = tower and tower.def
     if type(def) ~= "table" then
-        return CONFIG.fallbackTop
+        return 0
     end
+
     local top = tonumber(def.topStep)
     if top and top > 0 then
         return top
     end
-    local highest = 0
+
+    local best = 0
     for _, milestone in ipairs(def.milestones or {}) do
-        highest = math.max(highest, tonumber(milestone.step) or 0)
+        best = math.max(best, tonumber(milestone.step) or 0)
     end
-    return highest > 0 and highest or CONFIG.fallbackTop
+
+    -- 行式塔没有 topStep：顶部两行是边界/装饰，可站层约为 #rows-2
+    if type(def.rows) == "table" and #def.rows > 2 then
+        best = math.max(best, #def.rows - 2)
+    end
+
+    best = math.max(best, tonumber(tower.best) or 0)
+    local board = STATE.leaderboards[def.hard and "towerHard" or "tower"] or 0
+    best = math.max(best, tonumber(board) or 0)
+    return best
+end
+
+-- 脚本中途执行时排行榜可能已经加载，直接从 Lobby.boards 补读一次
+local function readLeaderboards(tower)
+    local lobby = tower and tower.lobby
+    local boards = lobby and lobby.boards
+    if type(boards) ~= "table" then
+        return
+    end
+    for _, entry in pairs(boards) do
+        local data = type(entry) == "table" and entry.data
+        if type(data) == "table" and type(data.list) == "table" then
+            local maxStep = 0
+            for _, row in ipairs(data.list) do
+                if type(row) == "table" then
+                    maxStep = math.max(maxStep, tonumber(row.value) or 0)
+                end
+            end
+            local key = data.board or (tower.def and tower.def.hard and "towerHard" or "tower")
+            if maxStep > 0 then
+                STATE.leaderboards[key] = math.max(STATE.leaderboards[key] or 0, maxStep)
+            end
+        end
+    end
 end
 
 --==========================================================================
@@ -482,7 +517,8 @@ local function claimRewards(tower, reached, runId)
     end
 
     -- 补领会往下走，收尾回到本次到达的最高层
-    local destination = math.min(reached, towerTop(tower))
+    local knownTop = towerTop(tower)
+    local destination = knownTop > 0 and math.min(reached, knownTop) or reached
     if STATE.runId == runId and destination > currentStep(STATE.tower) then
         landAt(destination)
     end
@@ -508,14 +544,18 @@ local function climb(limit)
         return
     end
 
-    local runId = STATE.runId + 1
-    STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
-    setCalm(tower, CONFIG.calm)
-
     local top = tonumber(limit) or CONFIG.targetStep or 0
     if top <= 0 then
         top = towerTop(tower)
     end
+    if top <= 0 then
+        notify("无法确定塔顶，请先记录排行榜", false)
+        return
+    end
+
+    local runId = STATE.runId + 1
+    STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
+    setCalm(tower, CONFIG.calm)
     if serverMismatch(tower) then
         log(("开局对齐 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
         warpToServer(tower)
@@ -661,6 +701,10 @@ hookedUpdate = function(self, dt)
         STATE.server = nil
     end
     STATE.tower = self
+    if STATE.boardReadFor ~= self then
+        STATE.boardReadFor = self
+        pcall(readLeaderboards, self)
+    end
     if STATE.infiniteJump then
         applyInfiniteJump(self)
     end
@@ -704,6 +748,29 @@ if type(originalOnEvent) == "function" then
         return originalOnEvent(self, name, payload)
     end
     Tower.onEvent = hookedOnEvent
+end
+
+-- 排行榜数据：用真实最高层辅助判断塔顶
+local originalSetBoardData = Tower.setBoardData
+local hookedSetBoardData
+if type(originalSetBoardData) == "function" then
+    hookedSetBoardData = function(self, data, boardId)
+        if type(data) == "table" and type(data.list) == "table" then
+            local maxStep = 0
+            for _, entry in ipairs(data.list) do
+                if type(entry) == "table" then
+                    maxStep = math.max(maxStep, tonumber(entry.value) or 0)
+                end
+            end
+            if maxStep > 0 then
+                local key = boardId or (self.def and self.def.hard and "towerHard" or "tower")
+                STATE.leaderboards[key] = math.max(STATE.leaderboards[key] or 0, maxStep)
+                log(("排行榜最高 %d（%s）"):format(maxStep, tostring(key)))
+            end
+        end
+        return originalSetBoardData(self, data, boardId)
+    end
+    Tower.setBoardData = hookedSetBoardData
 end
 
 --==========================================================================
@@ -882,6 +949,13 @@ local function buildUi()
                         return tostring(currentStep(STATE.tower) - serverStep())
                     end,
                 },
+                {
+                    Name = "塔顶",
+                    Get = function()
+                        local top = towerTop(STATE.tower)
+                        return top > 0 and tostring(top) or "-"
+                    end,
+                },
                 { Name = "状态", Get = statusText },
             },
         }, false)
@@ -904,6 +978,9 @@ local function cleanup()
     end
     if hookedOnEvent and Tower.onEvent == hookedOnEvent then
         Tower.onEvent = originalOnEvent
+    end
+    if hookedSetBoardData and Tower.setBoardData == hookedSetBoardData then
+        Tower.setBoardData = originalSetBoardData
     end
     setCalm(STATE.tower, false)
 
