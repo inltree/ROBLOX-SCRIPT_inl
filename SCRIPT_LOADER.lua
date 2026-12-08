@@ -26,7 +26,7 @@ do
 end
 
 local LOADER = {
-    VERSION = "20261208-5",
+    VERSION = "20261208-6",
     AUTHOR = "inltree｜Lin",
 }
 
@@ -290,9 +290,15 @@ local function placeLabel(entry)
 end
 
 local function listSupported(maps)
-    log(("支持地图 %d"):format(#maps))
+    local count = 0
     for _, item in ipairs(maps) do
-        if type(item) == "table" then
+        if type(item) == "table" and not entryIsFallback(item) then
+            count = count + 1
+        end
+    end
+    log(("支持地图 %d"):format(count))
+    for _, item in ipairs(maps) do
+        if type(item) == "table" and not entryIsFallback(item) then
             print(("%s  %s  %s"):format(
                 placeLabel(item),
                 tostring(item.version or "-"),
@@ -481,6 +487,12 @@ local function main()
         notify(gameName, "暂无脚本", 5)
         loadDefault()
         return
+    end
+
+    if matchLabel == "通用匹配" then
+        warnLog("地图未登记")
+        listSupported(data.maps)
+        notify(gameName, "通用脚本", 5)
     end
 
     logLine("匹配方式", matchLabel)

@@ -2,9 +2,9 @@
   "schema": 2,
   "updatedAt": "2026-12-08",
   "loader": {
-    "version": "20261208-5",
+    "version": "20261208-6",
     "updatedAt": "2026-12-08",
-    "update": "支持 placeIds 多地图、universeId 同宇宙子地图与通用回退；单一 Config/Script_Config.json，参数指定通道"
+    "update": "未匹配地图先列出支持列表再加载通用脚本；单一 Config/Script_Config.json，参数指定通道"
   },
   "maps": [
     {

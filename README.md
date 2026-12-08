@@ -16,7 +16,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 **脚本简介:** 读取 [Config/Script_Config.json](Config/Script_Config.json)，按 placeIds / universeId 匹配脚本并打印版本与更新；同宇宙子地图自动复用主脚本，匹配不到时回退通用脚本；默认正式版。
 
-**版本:** 20261208-5
+**版本:** 20261208-6
 
 **更新记录:**
 
@@ -28,6 +28,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-08 - 移除自建通道选择框，默认正式版，通道由启动参数指定
 > 2026-12-08 - 合并为单一 Config/Script_Config.json，移除旧 Script_Config.luau 兼容
 > 2026-12-08 - 支持 placeIds 多地图、universeId 同宇宙子地图与通用回退匹配
+> 2026-12-08 - 未匹配地图先列出支持列表，再加载通用脚本
 
 **使用方法:** 执行后自动检测；控制台输出配置、脚本与加载耗时；默认加载正式版，测试/开发版用参数指定
 
