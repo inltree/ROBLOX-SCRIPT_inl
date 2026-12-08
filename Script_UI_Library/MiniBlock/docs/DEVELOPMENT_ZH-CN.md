@@ -482,11 +482,11 @@ MiniBlock:SaveSettings()
 | BrandName / CapsuleFormat / SettingsTitle | 品牌名、胶囊格式、设置标题 |
 | GuiParent | `core` 优先 CoreGui（默认）或 `player` 优先 PlayerGui |
 
-`SetAppearance` 会校验数值范围；非法值整批拒绝，不会部分写入。`LoadSettings` 读取 `MiniBlock/settings.json`（可用 `SetConfigPath` 更换）；`ResetSettings` 恢复默认并保留路径；`SaveSettings` 返回成功与错误。
+`SetAppearance` 会校验数值范围；非法值整批拒绝，不会部分写入。`LoadSettings` 默认读取 `MiniBlock/config/<游戏名>_<PlaceId>.json`（可用 `SetConfigPath` 更换）；`ResetSettings` 恢复默认并保留路径；`SaveSettings` 返回成功与错误。
 
 ### 配置档案
 
-默认所有脚本共用 `MiniBlock/settings.json`。需要按脚本或地图隔离时，在创建菜单前调用：
+默认按游戏名和 PlaceId 隔离配置；需要按脚本或地图进一步隔离时，在创建菜单前调用：
 
 ```lua
 MiniBlock:UseConfig("GrowAGarden", { Fresh = true })
@@ -494,9 +494,13 @@ MiniBlock:UseConfig("GrowAGarden", { Fresh = true })
 MiniBlock:UseConfig("Place_" .. game.PlaceId .. "_MyScript", { Fresh = true })
 MiniBlock:UseConfig("MyScript", { Fresh = false, Load = true, Save = true })
 MiniBlock:SetConfigPath("MiniBlock/config/custom.json", false)
+MiniBlock:SaveProfile("backup") -- 保存当前配置到 MiniBlock/config/backup.json
+MiniBlock:LoadProfile("backup") -- 切换并读取备份
 ```
 
-`UseConfig` 的 `Fresh = true` 先恢复默认值，再读取同名文件；`Load = false` 只切换路径不读取；`Save = true` 立即写入。名字只能是字母、数字、下划线和短横线；也接受带 `/` 的 `.json` 路径。MiniBlock 是单例：同一会话里脚本 A/B 共用实例，切换配置档案会影响双方；不同地图/不同会话使用不同档案即可互不覆盖。
+`SaveProfile` 只写指定档案，不会把当前活动路径永久切走；`LoadProfile` 会切换活动档案。MiniBlock 是单例，多个脚本同时运行时仍共享当前活动配置，建议每个脚本使用自己的 `UseConfig` 名称。
+
+`UseConfig` 的 `Fresh = true` 先恢复默认值，再读取同名文件；`Load = false` 只切换路径不读取；`Save = true` 立即写入。名字只能是字母、数字、下划线和短横线；也接受带 `/` 的 `.json` 路径。`SaveJSON(path, data)` / `LoadJSON(path)` 可直接读写其他 `.json` 数据文件。MiniBlock 是单例：同一会话里脚本 A/B 共用实例，切换配置档案会影响双方；不同地图/不同会话使用不同档案即可互不覆盖。
 
 主题：
 
@@ -601,7 +605,7 @@ MiniBlock 采用单例：脚本 A 加载后，脚本 B 再次加载会拿到同�
 | 快捷 | `SetShortcutsCollapsed`、`SetShortcutPosition`、`ClearShortcuts` |
 | 通知 | `SetNotificationLayout`、`Notify` |
 | 弹窗 | `Confirm`、`Dialog` |
-| 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig` |
+| 配置 | `SaveSettings`、`LoadSettings`、`ResetSettings`、`SetConfigPath`、`UseConfig`、`SaveProfile`、`LoadProfile`、`SaveJSON`、`LoadJSON` |
 | 语言 | `SetLanguage`、`DetectLanguage`、`T`、`BindText` |
 | 控制台 | `OpenConsole` |
 | 富文本 | `RichText`、`ColorText`、`U.RichText`、`U.ColorText`、`U.SetText` |

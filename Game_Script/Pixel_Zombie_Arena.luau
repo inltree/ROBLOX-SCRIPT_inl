@@ -396,7 +396,7 @@ local function buildUi()
 		return
 	end
 	pcall(function()
-		MiniBlock:UseConfig("TowerX_" .. tostring(game.PlaceId), { Fresh = true })
+		MiniBlock:UseConfig("PixelZombie_" .. tostring(game.PlaceId), { Fresh = true })
 	end)
 	local menu = MiniBlock:Menu("塔", {
 		{

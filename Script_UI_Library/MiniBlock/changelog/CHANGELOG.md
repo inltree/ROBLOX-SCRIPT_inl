@@ -18,6 +18,8 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - Theme/appearance refreshes now update open submenus, dropdowns and color pickers, not only the parent menu.
 - The capsule panel opens on long press, positions adaptively from the tap, and groups content into Appearance, Status fields and Actions.
 
+- Default settings now use `MiniBlock/config/<game>_<PlaceId>.json` per game; added `SaveProfile`, `LoadProfile`, `SaveJSON` and `LoadJSON`.
+
 
 ## [12.3.17.2] - 2026-12-07
 

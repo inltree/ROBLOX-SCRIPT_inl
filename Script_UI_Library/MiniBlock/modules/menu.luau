@@ -996,6 +996,22 @@ return function(MiniBlock)
         end
     end
 
+    local function placeStatusPanel(owner, menu)
+        if not owner._toggleBar or not menu or not menu.frame then
+            return
+        end
+        if menu.Layout then
+            menu:Layout()
+        end
+        local x, y = floatingPosition(
+            owner._toggleBar,
+            Utilities.lastPressPosition,
+            menu.frame.Size.X.Offset,
+            menu.frame.Size.Y.Offset
+        )
+        menu:SetPosition(x, y)
+    end
+
     function MiniBlock:_ToggleStatusPanel()
         local existing = self._statusMenu
         if existing and not existing.destroyed and existing.frame and existing.frame.Parent then
@@ -1006,6 +1022,7 @@ return function(MiniBlock)
                 if not existing.expanded then
                     existing:Toggle()
                 end
+                placeStatusPanel(self, existing)
             end
             return
         end
@@ -1366,16 +1383,7 @@ return function(MiniBlock)
         if not menu.expanded then
             menu:Toggle()
         end
-        if menu.Layout then
-            menu:Layout()
-        end
-        local x, y = floatingPosition(
-            self._toggleBar,
-            Utilities.lastPressPosition,
-            menu.frame.Size.X.Offset,
-            menu.frame.Size.Y.Offset
-        )
-        menu:SetPosition(x, y)
+        placeStatusPanel(self, menu)
     end
 
     function MiniBlock:CloseStatusPanel()

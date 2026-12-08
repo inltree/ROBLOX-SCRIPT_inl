@@ -10,9 +10,18 @@ return function(MiniBlock)
         return result
     end
 
+    local function defaultConfigPath()
+        local placeId = tostring(game.PlaceId or "unknown")
+        local gameName = tostring(game.Name or "Game"):gsub("[^%w_%-]", "_"):sub(1, 40)
+        if gameName == "" then
+            gameName = "Game"
+        end
+        return "MiniBlock/config/" .. gameName .. "_" .. placeId .. ".json"
+    end
+
     local defaults = {
         SettingsVersion = 5,
-        ConfigPath = "MiniBlock/settings.json",
+        ConfigPath = defaultConfigPath(),
         MenuPositions = {},
         StatusOffset = {},
         CustomThemes = {},
@@ -586,6 +595,59 @@ return function(MiniBlock)
             self:SaveSettings()
         end
         return true, self.Config.ConfigPath
+    end
+
+    function MiniBlock:SaveProfile(name)
+        local previous = self.Config.ConfigPath
+        local ok, path = self:UseConfig(name, { Load = false, Save = false })
+        if not ok then
+            return false, path
+        end
+        local saved, saveError = self:SaveSettings()
+        self.Config.ConfigPath = previous
+        return saved, saveError
+    end
+
+    function MiniBlock:LoadProfile(name)
+        return self:UseConfig(name, { Load = true, Save = false })
+    end
+
+    function MiniBlock:SaveJSON(path, data)
+        if type(path) ~= "string" or not path:match("%.json$") or path:find("..", 1, true) then
+            return false, "invalid json path"
+        end
+        if type(data) ~= "table" or type(writefile) ~= "function" then
+            return false, "invalid data or writefile"
+        end
+        local encoded
+        local ok, result = pcall(HttpService.JSONEncode, HttpService, data)
+        if ok then
+            encoded = result
+        end
+        if type(encoded) ~= "string" then
+            return false, "encode failed"
+        end
+        local parent = path:match("^(.*)/[^/]+$")
+        if parent then
+            ensureFolder(parent)
+        end
+        local wrote, writeError = pcall(writefile, path, encoded)
+        return wrote == true, writeError
+    end
+
+    function MiniBlock:LoadJSON(path)
+        if type(path) ~= "string" or not path:match("%.json$") or path:find("..", 1, true) then
+            return nil, "invalid json path"
+        end
+        local raw = safeRead(path)
+        if not raw then
+            return nil, "read failed"
+        end
+        local ok, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+        if not ok or type(decoded) ~= "table" then
+            return nil, "decode failed"
+        end
+        return decoded
     end
 
     function MiniBlock:LoadSettings()

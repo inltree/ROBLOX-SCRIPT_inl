@@ -476,7 +476,7 @@ Defaults: width 196, row height 34, window radius 10, control radius 6, padding 
 | BrandName / CapsuleFormat / SettingsTitle | brand, capsule format, settings title |
 | GuiParent | `core` prefers CoreGui (default); `player` prefers PlayerGui |
 
-`SetAppearance` validates the whole numeric batch and rejects invalid values without partial writes. `LoadSettings` reads `MiniBlock/settings.json` (change with `SetConfigPath`); `ResetSettings` restores defaults while keeping the path; `SaveSettings` returns success and an error.
+`SetAppearance` validates the whole numeric batch and rejects invalid values without partial writes. `LoadSettings` reads `MiniBlock/config/<game>_<PlaceId>.json` (change with `SetConfigPath`); `ResetSettings` restores defaults while keeping the path; `SaveSettings` returns success and an error.
 
 ```lua
 MiniBlock:RegisterTheme("Mint", {
@@ -581,7 +581,7 @@ The UI prefers CoreGui by default. Initialization probes whether a ScreenGui can
 | Shortcuts | `SetShortcutsCollapsed`, `SetShortcutPosition`, `ClearShortcuts` |
 | Notifications | `SetNotificationLayout`, `Notify` |
 | Dialogs | `Confirm`, `Dialog` |
-| Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig` |
+| Settings | `SaveSettings`, `LoadSettings`, `ResetSettings`, `SetConfigPath`, `UseConfig`, `SaveProfile`, `LoadProfile`, `SaveJSON`, `LoadJSON` |
 | Language | `SetLanguage`, `DetectLanguage`, `T`, `BindText` |
 | Console | `OpenConsole` |
 | Rich text | `RichText`, `ColorText`, `U.RichText`, `U.ColorText`, `U.SetText` |
