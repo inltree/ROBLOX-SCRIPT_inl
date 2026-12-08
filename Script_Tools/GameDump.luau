@@ -10,7 +10,9 @@ local CollectionService = game:GetService("CollectionService")
 local CONFIG = {
     -- 产物
     title = "GameDump",
-    outputDir = "GameDump",
+    outputDir = "GameDump",        -- 根目录，每次导出在里面再建一层
+    datedFolders = true,           -- true：写到 <根目录>/<地图编号>_<日期_时间>/
+    folderDateFormat = "%Y-%m-%d_%H-%M",  -- 只要日期就改成 "%Y-%m-%d"
     logPrefix = "[Dump] ",
     timestampFormat = "%Y-%m-%d %H:%M:%S",
     mapFileName = "map.json",
@@ -378,6 +380,23 @@ local function propertyNamesOf(instance)
 end
 
 --==========================================================================
+-- 输出目录：GameDump/<地图编号>_<日期_时间>
+--==========================================================================
+local placeId = tostring(game.PlaceId)
+local rootDir = CONFIG.outputDir
+local folderStamp = os.date(CONFIG.folderDateFormat) or os.date("%Y-%m-%d")
+local runFolder = placeId .. "_" .. folderStamp
+
+if CONFIG.datedFolders ~= false then
+    CONFIG.outputDir = rootDir .. "/" .. runFolder
+    -- 先建根目录再建子目录，执行器不支持递归 mkdir 也不会失败
+    pcall(capabilities.makeFolder, rootDir)
+    pcall(capabilities.makeFolder, CONFIG.outputDir)
+else
+    runFolder = rootDir
+end
+
+--==========================================================================
 -- 流式输出
 --==========================================================================
 local mapPath = CONFIG.outputDir .. "/" .. CONFIG.mapFileName
@@ -446,7 +465,6 @@ end
 -- 采集
 --==========================================================================
 local startedAt = os.clock()
-local placeId = tostring(game.PlaceId)
 local jobId = tostring(game.JobId)
 local timestamp = os.date(CONFIG.timestampFormat)
 
@@ -454,7 +472,7 @@ pcall(capabilities.makeFolder, CONFIG.outputDir)
 pcall(capabilities.writeFile, mapPath, "")
 pcall(capabilities.writeFile, treePath, "")
 
-logLine(("place %s | job %s | %s"):format(placeId, jobId, timestamp))
+logLine(("place %s | job %s | %s | dir %s"):format(placeId, jobId, timestamp, runFolder))
 
 appendJson('{"placeId":' .. encodeNumber(game.PlaceId)
     .. ',"jobId":' .. encodeString(jobId) .. ',"nodes":[')
@@ -787,6 +805,7 @@ local rows = {
     "  " .. CONFIG.title .. " · 导出报告",
     DIVIDER,
     "  " .. padRight("place", CONFIG.fieldLabelWidth) .. placeId,
+    "  " .. padRight("目录", CONFIG.fieldLabelWidth) .. runFolder,
     "  " .. padRight("job", CONFIG.fieldLabelWidth) .. jobId,
     "  " .. padRight("节点", CONFIG.fieldLabelWidth) .. formatCount(nodeCount)
         .. (truncated and "  （已截断）" or "  （完整）"),
