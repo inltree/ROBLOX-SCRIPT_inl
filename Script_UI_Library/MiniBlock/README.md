@@ -45,12 +45,6 @@ Demo:
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
-## Automation
-
-```bash
-bash scripts/check.sh
-```
-
 Runs Lua syntax checks, version consistency and the full regression suite in one command.
 
 ## Minimal example
@@ -115,7 +109,6 @@ See the development guide's customization section for the full list.
 ## Documentation
 
 - [Development guide](docs/DEVELOPMENT.md)
-- [Testing checklist](docs/TESTING.md)
 - [Changelog](changelog/CHANGELOG.md)
 - [简体中文](README_ZH-CN.md)
 
@@ -129,8 +122,6 @@ MiniBlock/
 ├── modules/
 ├── docs/
 ├── changelog/
-├── scripts/check.sh       one-command checks
-├── tests/
 ├── README.md             English (default)
 └── README_ZH-CN.md       简体中文
 ```

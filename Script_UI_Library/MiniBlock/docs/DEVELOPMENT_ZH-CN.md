@@ -62,12 +62,9 @@ MiniBlock/
 ├── docs/
 │   ├── DEVELOPMENT.md
 │   ├── DEVELOPMENT_ZH-CN.md
-│   ├── TESTING.md
-│   └── TESTING_ZH-CN.md
 ├── changelog/
 │   ├── CHANGELOG.md
 │   └── CHANGELOG_ZH-CN.md
-├── tests/regression.lua
 ├── README.md             英文（默认）
 └── README_ZH-CN.md       简体中文
 ```

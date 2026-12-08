@@ -45,12 +45,6 @@ local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
-## 自动化检查
-
-```bash
-bash scripts/check.sh
-```
-
 一次执行语法检查、版本一致性检查和完整回归测试。
 
 ## 最小示例
@@ -129,16 +123,14 @@ MiniBlock/
 ├── modules/
 ├── docs/
 ├── changelog/
-├── scripts/check.sh      一键检查
-├── tests/
 ├── README.md             英文（默认）
 └── README_ZH-CN.md       简体中文
 ```
 
 ## 文档
 
-- 中文：[开发文档](docs/DEVELOPMENT_ZH-CN.md) · [验收清单](docs/TESTING_ZH-CN.md)
-- English: [Development](docs/DEVELOPMENT.md) · [Testing](docs/TESTING.md)
+- 中文：[开发文档](docs/DEVELOPMENT_ZH-CN.md)
+- English: [Development](docs/DEVELOPMENT.md)
 - 中文：[更新日志](changelog/CHANGELOG_ZH-CN.md)
 - English: [README](README.md) · [Changelog](changelog/CHANGELOG.md)
 
