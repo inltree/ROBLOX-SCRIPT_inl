@@ -66,7 +66,7 @@ MiniBlock/
 │   ├── CHANGELOG.md
 │   └── CHANGELOG_ZH-CN.md
 ├── README.md              English (default)
-└── README_ZH-CN.md        Simplified Chinese
+└── README.zh-cn.md        Simplified Chinese
 ```
 
 The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` for network mode; `readfile`/`writefile` for local install and settings.

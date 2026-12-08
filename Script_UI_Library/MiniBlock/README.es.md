@@ -2,7 +2,7 @@
 
 Biblioteca modular de interfaz flotante para Roblox Luau. Versión actual: **12.3.18.0**.
 
-[English](README.md) · [简体中文](README_ZH-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
+[English](README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 
 ## Características
 
@@ -26,4 +26,4 @@ Conserva los créditos y la información de licencia originales.
 
 - [Development](docs/DEVELOPMENT.md)
 - [Changelog](changelog/CHANGELOG.md)
-- [简体中文](README_ZH-CN.md)
+- [简体中文](README.zh-cn.md)

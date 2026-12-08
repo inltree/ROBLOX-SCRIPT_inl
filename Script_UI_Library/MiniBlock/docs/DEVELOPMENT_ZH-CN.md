@@ -66,7 +66,7 @@ MiniBlock/
 │   ├── CHANGELOG.md
 │   └── CHANGELOG_ZH-CN.md
 ├── README.md             英文（默认）
-└── README_ZH-CN.md       简体中文
+└── README.zh-cn.md       简体中文
 ```
 
 `loader/MiniBlock.lua` 是唯一入口。执行器需要 `loadstring`；网络模式需要 `game:HttpGet`，本地安装/设置需要 `readfile`、`writefile`。
