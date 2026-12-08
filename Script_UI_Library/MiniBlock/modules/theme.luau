@@ -1,4 +1,4 @@
---[[ theme.lua · YC 风格主题、外观配置与安全持久化 ]]
+--[[ theme.lua · YC-style themes, appearance config and safe persistence ]]
 
 return function(MiniBlock)
     local HttpService = game:GetService("HttpService")
@@ -704,7 +704,7 @@ return function(MiniBlock)
             language = "zh-cn"
         end
         self.Config.Language = language == "zh-cn" and "zh-cn" or "en"
-        if self.Config.LanguageAuto ~= false and self.Config.Language == "en" then
+        if self.Config.LanguageAuto ~= false then
             local detected = self:DetectLanguage()
             if detected then
                 self.Config.Language = detected

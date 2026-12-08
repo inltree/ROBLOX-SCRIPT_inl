@@ -22,6 +22,10 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 - Moved the capsule bar, visibility switch and long-press settings panel into `capsule.lua`; `menu.lua` now keeps only menu/window logic. Language options show 🇬🇧 / 🇨🇳 flags.
 
+- Dropdown/color row arrows now use ASCII, removing the missing-glyph square next to Theme/Language; language options show 🇬🇧 / 🇨🇳 and zh-cn text is Simplified Chinese.
+- With `LanguageAuto=true`, the client LocalizationService/Player locale always selects en or zh-cn instead of being blocked by a saved language.
+- MiniBlock source header comments are English; bilingual en / zh-cn strings remain in messages.
+
 
 ## [12.3.17.2] - 2026-12-07
 

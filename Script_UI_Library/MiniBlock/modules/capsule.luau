@@ -1334,21 +1334,21 @@ return function(MiniBlock)
         end
         local menu = self:Menu(menuTitle, {
             {
-                Name = "外观设置",
+                Name = "Appearance",
                 NameKey = "appearance_settings",
                 Type = "submenu",
                 Icon = "lucide:palette",
                 Options = appearance,
             },
             {
-                Name = "状态字段",
+                Name = "Status fields",
                 NameKey = "status_fields",
                 Type = "submenu",
                 Icon = "lucide:sliders-horizontal",
                 Options = fields,
             },
             {
-                Name = "操作管理",
+                Name = "Actions",
                 NameKey = "action_settings",
                 Type = "submenu",
                 Icon = "lucide:wrench",

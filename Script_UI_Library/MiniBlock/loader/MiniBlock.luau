@@ -1,4 +1,4 @@
---[[ MiniBlock.lua · 入口与模块加载器 ]]
+--[[ MiniBlock.lua · entry point and module loader ]]
 
 local MODULE_ORDER = { "messages", "theme", "util", "text", "status", "notify", "capsule", "detail", "menu" }
 local LOCAL_BASE_CANDIDATES = { "MiniBlock/modules/", "modules/" }

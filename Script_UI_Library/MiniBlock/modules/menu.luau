@@ -1,4 +1,4 @@
---[[ menu.lua · 可定制窗口、全局快捷面板与屏幕自适应 ]]
+--[[ menu.lua · customizable windows, shortcut panel and viewport fitting ]]
 
 return function(MiniBlock)
     local Utilities = MiniBlock.Utilities or MiniBlock.U
@@ -1401,14 +1401,14 @@ return function(MiniBlock)
                     caption = control.value == nil and "—" or choiceLabel(control.value)
                 end
                 row.Text = Utilities.RichText(
-                    title .. " · " .. caption .. (control.open and " ▴" or " ▾")
+                    title .. " · " .. caption .. (control.open and "  ^" or "  v")
                 )
             elseif optionType == "color" then
                 row.Text = Utilities.RichText(
                     title
                         .. " · "
                         .. colorCaption(control.value)
-                        .. (control.open and " ▴" or " ▾")
+                        .. (control.open and "  ^" or "  v")
                 )
                 -- Keep the caption readable; the swatch carries the chosen color.
                 row.BackgroundColor3 = MiniBlock.Theme.bgSoft

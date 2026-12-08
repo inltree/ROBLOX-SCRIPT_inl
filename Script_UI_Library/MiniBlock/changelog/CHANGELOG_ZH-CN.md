@@ -22,6 +22,10 @@
 
 - 胶囊状态栏、可见性开关和长按设置面板拆分到独立 `capsule.lua`，`menu.lua` 只保留菜单/窗口逻辑；语言选项增加 🇬🇧 / 🇨🇳 标识。
 
+- 下拉/颜色行箭头改为 ASCII，避免主题/语言按钮右侧出现方框；语言选项加入 🇬🇧 / 🇨🇳 标识，`zh-cn` 翻译统一简体。
+- `LanguageAuto=true` 时始终按客户端 LocalizationService / Player Locale 自动选择 en 或 zh-cn，不再被已保存语言阻止。
+- MiniBlock 源码模块头注释统一为英文，保留 messages 内的 en / zh-cn 对照翻译。
+
 
 ## [12.3.17.2] - 2026-12-07
 
