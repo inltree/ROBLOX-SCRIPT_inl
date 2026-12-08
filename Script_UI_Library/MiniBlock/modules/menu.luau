@@ -1323,6 +1323,20 @@ return function(MiniBlock)
                 icon.Position = UDim2.new(0, 8 - paddingLeft, 0.5, 0)
             end
         end
+        if optionType == "dropdown" or optionType == "color" then
+            local padding = row:FindFirstChildOfClass("UIPadding")
+            if padding then
+                padding.PaddingRight = UDim.new(0, optionType == "color" and 42 or 26)
+            end
+            local chevron = Utilities.CreateIcon(row, "lucide:chevron-down", 12, MiniBlock.Theme.subtext)
+            if chevron then
+                chevron.Name = "Chevron"
+                chevron.AnchorPoint = Vector2.new(1, 0.5)
+                chevron.Position = UDim2.new(1, -8, 0.5, 0)
+                chevron.ZIndex = 2
+                control.chevron = chevron
+            end
+        end
         if booleanControl then
             control.face = toggleFace(row, scope, false, optionType == "checkbox", option.Icon)
             -- Caption and geometric indicator supply their own insets.
@@ -1378,6 +1392,13 @@ return function(MiniBlock)
             return false
         end
         local function paintValue()
+            if control.chevron then
+                Utilities.SetIconImage(
+                    control.chevron,
+                    control.open and "lucide:chevron-up" or "lucide:chevron-down"
+                )
+                control.chevron.ImageColor3 = MiniBlock.Theme.subtext
+            end
             local title = Utilities.IconPrefix(
                 option.Icon,
                 option.NameKey and MiniBlock:T(option.NameKey) or name
@@ -1400,15 +1421,12 @@ return function(MiniBlock)
                 else
                     caption = control.value == nil and "—" or choiceLabel(control.value)
                 end
-                row.Text = Utilities.RichText(
-                    title .. " · " .. caption .. (control.open and "  ^" or "  v")
-                )
+                local arrow = control.chevron and "" or (control.open and "  ^" or "  v")
+                row.Text = Utilities.RichText(title .. " · " .. caption .. arrow)
             elseif optionType == "color" then
+                local arrow = control.chevron and "" or (control.open and "  ^" or "  v")
                 row.Text = Utilities.RichText(
-                    title
-                        .. " · "
-                        .. colorCaption(control.value)
-                        .. (control.open and "  ^" or "  v")
+                    title .. " · " .. colorCaption(control.value) .. arrow
                 )
                 -- Keep the caption readable; the swatch carries the chosen color.
                 row.BackgroundColor3 = MiniBlock.Theme.bgSoft
@@ -1576,13 +1594,13 @@ return function(MiniBlock)
                 BackgroundColor3 = control.value,
                 Size = UDim2.fromOffset(14, 14),
                 AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -6, 0.5, 0),
+                Position = UDim2.new(1, -26, 0.5, 0),
                 Parent = row,
             })
             Utilities.round(control.swatch, 3)
             local padding = row:FindFirstChildOfClass("UIPadding")
             if padding then
-                padding.PaddingRight = UDim.new(0, 26)
+                padding.PaddingRight = UDim.new(0, 42)
             end
         end
         control.paintValue = paintValue

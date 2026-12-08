@@ -26,6 +26,8 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 - With `LanguageAuto=true`, the client LocalizationService/Player locale always selects en or zh-cn instead of being blocked by a saved language.
 - MiniBlock source header comments are English; bilingual en / zh-cn strings remain in messages.
 
+- Dropdown/color rows now load `lucide:chevron-down` / `chevron-up` image resources; ASCII `^`/`v` is only the offline fallback.
+
 
 ## [12.3.17.2] - 2026-12-07
 

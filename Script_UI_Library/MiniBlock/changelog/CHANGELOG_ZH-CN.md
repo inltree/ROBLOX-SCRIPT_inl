@@ -26,6 +26,8 @@
 - `LanguageAuto=true` 时始终按客户端 LocalizationService / Player Locale 自动选择 en 或 zh-cn，不再被已保存语言阻止。
 - MiniBlock 源码模块头注释统一为英文，保留 messages 内的 en / zh-cn 对照翻译。
 
+- 下拉/颜色行右侧箭头改为 `lucide:chevron-down` / `chevron-up` 图标资源；资源不可用时才回退 ASCII `^`/`v`。
+
 
 ## [12.3.17.2] - 2026-12-07
 
