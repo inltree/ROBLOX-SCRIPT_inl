@@ -2,9 +2,9 @@
   "schema": 2,
   "updatedAt": "2026-12-08",
   "loader": {
-    "version": "20261208-2",
+    "version": "20261208-3",
     "updatedAt": "2026-12-08",
-    "update": "读取 Config/Script_Info.json，预载 MiniBlock 绕过旧缓存；输出详细版本、更新与配置/界面/脚本/选择/加载耗时"
+    "update": "读取 Config/Script_Info.json，预载 MiniBlock 绕过旧缓存；移除自建选择框，默认正式版，通道由参数指定"
   },
   "maps": [
     {
