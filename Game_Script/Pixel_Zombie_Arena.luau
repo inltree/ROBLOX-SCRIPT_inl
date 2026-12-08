@@ -9,7 +9,7 @@
     · 整理状态、工具函数与菜单构建，移除未使用的服务与死代码
 ]]
 
-local VERSION = "2.2.1"
+local VERSION = "2.3.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -216,12 +216,8 @@ local function towerTop(tower)
         return 0
     end
 
-    local top = tonumber(def.topStep)
-    if top and top > 0 then
-        return top
-    end
-
-    local best = 0
+    -- 无尽塔没有真正的顶：topStep 只代表奖励终点，不能当硬上限
+    local best = tonumber(def.topStep) or 0
     for _, milestone in ipairs(def.milestones or {}) do
         best = math.max(best, tonumber(milestone.step) or 0)
     end

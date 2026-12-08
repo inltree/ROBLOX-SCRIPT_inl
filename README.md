@@ -163,6 +163,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-08 - 服务端 TowerWarp 原生应用与持续校验，异常时以服务端位置为准
 > 2026-12-08 - 塔顶改用排行榜最高层与地图行数推断，移除 400 兜底
 > 2026-12-08 - 修正塔顶误读其它排行榜，仅使用 tower/towerHard 数据
+> 2026-12-08 - 按无尽跑酷处理，topStep 不再作为硬上限
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示楼层和状态
 
