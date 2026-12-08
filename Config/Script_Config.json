@@ -132,10 +132,8 @@
     },
     {
       "placeIds": [
-        133429828096108,
-        80631239576133
+        133429828096108
       ],
-      "universeId": 10768585514,
       "scriptName": "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
       "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风",
       "author": "inltree",
@@ -160,6 +158,16 @@
         }
       },
       "ui": "MiniBlock"
+    },
+    {
+      "fallback": true,
+      "scriptName": "通用脚本｜(Player Info)",
+      "description": "未单独配置的地图默认脚本",
+      "author": "inltree",
+      "version": null,
+      "updatedAt": null,
+      "update": "未匹配地图时加载",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_Tools/Player_Info.luau"
     }
   ]
 }
