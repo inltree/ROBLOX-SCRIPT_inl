@@ -28,7 +28,6 @@ do
 end
 
 local LOADER = {
-    NAME = "inltree｜Lin",
     VERSION = "20261208-1",
     AUTHOR = "inltree｜Lin",
 }
@@ -111,6 +110,31 @@ end
 
 local OPTIONS = resolveOptions(CHUNK_OPTIONS)
 
+local function nowSeconds()
+    local ok, value = pcall(function()
+        return tick()
+    end)
+    if ok and type(value) == "number" then
+        return value
+    end
+    return os.clock()
+end
+
+local STARTED_AT = nowSeconds()
+local SELECT_WAIT = 0
+
+local function durationText(seconds)
+    local ms = math.max(0, (tonumber(seconds) or 0) * 1000)
+    if ms < 1000 then
+        return ("%d ms"):format(math.floor(ms + 0.5))
+    end
+    return ("%.2f 秒"):format(ms / 1000)
+end
+
+local function elapsedText(startedAt)
+    return durationText(nowSeconds() - startedAt)
+end
+
 --==========================================================================
 -- 输出
 --==========================================================================
@@ -132,13 +156,8 @@ local function notify(title, text, duration)
     end)
 end
 
-local function logBlock(title, rows)
-    local lines = { string.rep("=", 48), " " .. title }
-    for _, row in ipairs(rows) do
-        lines[#lines + 1] = (" %s: %s"):format(row[1], tostring(row[2]))
-    end
-    lines[#lines + 1] = string.rep("=", 48)
-    print(table.concat(lines, "\n"))
+local function logLine(label, value)
+    print(("[inltree] %s %s"):format(label, tostring(value)))
 end
 
 --==========================================================================
@@ -197,7 +216,6 @@ local function parseVersion(version)
     return {
         date = date,
         total = total,
-        text = ("%04d-%02d-%02d · 累计第 %d 次更新"):format(year, month, day, total),
     }
 end
 
@@ -207,11 +225,11 @@ local function describeVersion(entry)
     end
     local parsed = parseVersion(entry.version)
     if not parsed then
-        warnLog(("脚本版本号格式不规范: %s（应为 YYYYMMDD-N）"):format(tostring(entry.version)))
+        warnLog(("版本格式 %s"):format(tostring(entry.version)))
         return tostring(entry.version), nil
     end
     if type(entry.updatedAt) == "string" and entry.updatedAt:gsub("-", "") ~= parsed.date then
-        warnLog(("版本日期 %s 与 updatedAt %s 不一致"):format(parsed.date, entry.updatedAt))
+        warnLog(("日期不符 %s"):format(parsed.date))
     end
     return tostring(entry.version), parsed
 end
@@ -243,18 +261,16 @@ local function buildChannels(entry)
 end
 
 local function listSupported(maps)
-    print(string.rep("-", 48))
-    print((" 支持地图（%d）"):format(#maps))
+    log(("支持地图 %d"):format(#maps))
     for _, item in ipairs(maps) do
         if type(item) == "table" then
-            print((" %-16s %-12s %s"):format(
+            print(("%s  %s  %s"):format(
                 tostring(item.placeId or "-"),
                 tostring(item.version or "-"),
                 tostring(item.scriptName or "-")
             ))
         end
     end
-    print(string.rep("-", 48))
 end
 
 --==========================================================================
@@ -277,14 +293,13 @@ local function loadScript(url, tag)
 end
 
 local function loadDefault()
-    logBlock("加载默认脚本", {
-        { "名称", "Player Info" },
-        { "地址", URLS.default },
-    })
+    logLine("默认脚本", "Player Info")
+    local startedAt = nowSeconds()
     local ok, err = loadScript(URLS.default, os.time())
+    logLine("默认耗时", elapsedText(startedAt))
     if not ok then
-        warnLog(("默认脚本加载失败: %s"):format(tostring(err)))
-        notify("加载失败", "默认脚本也加载失败，详情查看控制台", 8)
+        warnLog(("默认脚本失败 %s"):format(tostring(err)))
+        notify("加载失败", "默认脚本失败", 8)
     end
 end
 
@@ -310,11 +325,11 @@ local function setupAntiAfk()
         end)
     end
     if handled then
-        log("Anti-AFK 已启用")
+        log("防挂机已启用")
     elseif virtualUser then
-        log("Anti-AFK 使用 Idled 兜底")
+        log("防挂机已兜底")
     else
-        log("Anti-AFK 不可用")
+        log("防挂机不可用")
     end
 end
 
@@ -563,32 +578,29 @@ local function main()
     end
 
     local gameName = getGameName()
-    logBlock(("%s 脚本加载器 %s"):format(LOADER.NAME, LOADER.VERSION), {
-        { "游戏", ("%s (%s)"):format(gameName, tostring(game.PlaceId)) },
-        { "作者", LOADER.AUTHOR },
-        { "配置", "Config/Script_Info.json" },
-    })
-    notify(gameName, "inltree｜正在读取脚本配置...", 3)
+    log(("加载器 %s"):format(LOADER.VERSION))
+    logLine("加载作者", LOADER.AUTHOR)
+    logLine("当前地图", ("%s (%s)"):format(gameName, tostring(game.PlaceId)))
+    notify(gameName, "配置读取", 3)
 
+    local configStartedAt = nowSeconds()
     local raw = fetch(URLS.info, os.time())
     local data = raw and decodeJson(raw) or nil
+    logLine("配置耗时", elapsedText(configStartedAt))
     if type(data) ~= "table" or type(data.maps) ~= "table" then
-        warnLog("读取 Config/Script_Info.json 失败，加载默认脚本")
-        notify("加载器", "配置读取失败，已加载默认脚本", 5)
+        warnLog("配置读取失败")
+        notify("加载器", "配置读取失败", 5)
         loadDefault()
         return
     end
 
     local loaderInfo = type(data.loader) == "table" and data.loader or {}
-    logBlock("配置信息", {
-        { "结构版本", data.schema or "-" },
-        { "配置更新", data.updatedAt or "-" },
-        { "JSON 加载器版本", loaderInfo.version or "-" },
-        { "最近更新", loaderInfo.update or "-" },
-        { "登记地图", tostring(#data.maps) },
-    })
+    logLine("配置版本", ("%s · %s"):format(loaderInfo.version or "-", data.updatedAt or "-"))
+    logLine("结构版本", tostring(data.schema or "-"))
+    logLine("地图数量", tostring(#data.maps))
+    logLine("加载更新", loaderInfo.update or "-")
     if type(loaderInfo.version) == "string" and loaderInfo.version ~= LOADER.VERSION then
-        log(("提示: JSON 记录加载器 %s，当前代码 %s"):format(loaderInfo.version, LOADER.VERSION))
+        warnLog(("版本不同 %s / %s"):format(loaderInfo.version, LOADER.VERSION))
     end
 
     local placeId = tonumber(game.PlaceId)
@@ -601,27 +613,26 @@ local function main()
     end
 
     if not entry then
-        warnLog(("当前地图 %s 未登记"):format(tostring(placeId)))
+        warnLog("地图未登记")
         listSupported(data.maps)
-        notify(gameName, "当前地图未登记，已加载默认脚本", 5)
+        notify(gameName, "暂无脚本", 5)
         loadDefault()
         return
     end
 
     local version, parsed = describeVersion(entry)
-    logBlock("匹配结果", {
-        { "脚本", entry.scriptName or "-" },
-        { "版本", parsed and ("%s（%s）"):format(version, parsed.text) or version },
-        { "最近更新", entry.update or "-" },
-        { "描述", entry.description or "-" },
-        { "作者", entry.author or "-" },
-    })
+    logLine("匹配脚本", entry.scriptName or "-")
+    logLine("脚本描述", entry.description or "-")
+    logLine("脚本作者", entry.author or "-")
+    logLine("脚本版本", parsed and ("%s（累计 %d 次）"):format(version, parsed.total) or version)
+    logLine("更新日期", entry.updatedAt or "-")
+    logLine("最近更新", entry.update or "-")
 
     local channels = buildChannels(entry)
     if #channels == 0 then
-        warnLog("该地图暂无可用脚本地址")
+        warnLog("暂无脚本")
         listSupported(data.maps)
-        notify(gameName, "该地图暂无脚本，已加载默认脚本", 5)
+        notify(gameName, "暂无脚本", 5)
         loadDefault()
         return
     end
@@ -630,7 +641,12 @@ local function main()
     for _, channel in ipairs(channels) do
         labels[#labels + 1] = ("%s %s"):format(channel.label, tostring(channel.version or "-"))
     end
-    log("可用通道: " .. table.concat(labels, " / "))
+    logLine("可用通道", table.concat(labels, " / "))
+    for _, channel in ipairs(channels) do
+        if channel.note then
+            logLine("通道备注", ("%s %s"):format(channel.label, channel.note))
+        end
+    end
 
     local requestedChannel = normalizeChannel(readOption(OPTIONS, "channel", "Channel"))
     local requestedVersion = normalizeVersion(readOption(OPTIONS, "version", "Version"))
@@ -663,7 +679,7 @@ local function main()
     end
 
     if requestedChannel or requestedVersion or requestedDefault or promptValue ~= nil or timeoutValue then
-        log(("携带参数: channel=%s version=%s default=%s prompt=%s timeout=%s"):format(
+        logLine("参数载入", ("channel=%s version=%s default=%s prompt=%s timeout=%s"):format(
             tostring(requestedChannel or "-"),
             tostring(requestedVersion or "-"),
             tostring(requestedDefault or "-"),
@@ -690,7 +706,7 @@ local function main()
         if selected then
             explicit = true
         else
-            warnLog(("指定通道不存在: %s（可用 %s）"):format(requestedChannel, table.concat(labels, " / ")))
+            warnLog(("通道不存在 %s"):format(requestedChannel))
         end
     end
 
@@ -708,11 +724,7 @@ local function main()
         end
         if matched then
             if requestedChannel and selected and matched.key ~= selected.key then
-                warnLog(("通道 %s 的版本是 %s，按指定版本使用 %s"):format(
-                    selected.label,
-                    tostring(selected.version),
-                    matched.label
-                ))
+                warnLog(("改用版本 %s"):format(matched.label))
             end
             selected = matched
             explicit = true
@@ -721,10 +733,7 @@ local function main()
             for _, channel in ipairs(channels) do
                 versions[#versions + 1] = tostring(channel.version or "-")
             end
-            warnLog(("指定版本不存在: %s（可用 %s）"):format(
-                requestedVersion,
-                table.concat(versions, " / ")
-            ))
+            warnLog(("版本不存在 %s"):format(requestedVersion))
         end
     end
 
@@ -732,7 +741,7 @@ local function main()
     if requestedDefault then
         fallback = findChannel(requestedDefault)
         if not fallback then
-            warnLog(("自动选择通道不存在: %s"):format(requestedDefault))
+            warnLog(("默认通道无效 %s"):format(requestedDefault))
         end
     end
 
@@ -747,8 +756,9 @@ local function main()
     end
 
     if shouldPrompt then
-        log(("弹出通道选择，%d 秒后自动选择 %s"):format(popupTimeout, fallback.label))
-        notify(gameName, "请选择要加载的脚本版本", 5)
+        logLine("通道选择", ("%d 秒后自动 %s"):format(popupTimeout, fallback.label))
+        notify(gameName, "选择版本", 5)
+        local promptStartedAt = nowSeconds()
         local pickOk, key = pcall(
             showChannelPicker,
             gameName,
@@ -757,6 +767,7 @@ local function main()
             fallback.key,
             popupTimeout
         )
+        SELECT_WAIT = SELECT_WAIT + (nowSeconds() - promptStartedAt)
         if pickOk and key then
             for _, channel in ipairs(channels) do
                 if channel.key == key then
@@ -765,10 +776,10 @@ local function main()
                 end
             end
         else
-            warnLog("通道选择框创建失败，使用当前版本")
+            warnLog("弹窗创建失败")
         end
     elseif #channels > 1 then
-        log(("跳过弹窗，直接加载 %s %s"):format(selected.label, tostring(selected.version or "-")))
+        logLine("跳过弹窗", ("%s · %s"):format(selected.label, tostring(selected.version or "-")))
     end
 
     local env = getEnv()
@@ -783,35 +794,35 @@ local function main()
         }
     end
 
-    logBlock("开始加载", {
-        { "脚本", entry.scriptName or "-" },
-        { "通道", selected.label },
-        { "版本", tostring(selected.version or "-") },
-        { "地址", selected.url },
-    })
+    logLine("开始加载", ("%s · %s"):format(selected.label, tostring(selected.version or "-")))
+    logLine("加载地址", selected.url)
     if selected.note then
-        log(("通道说明: %s"):format(selected.note))
+        logLine("通道说明", selected.note)
     end
 
+    local scriptStartedAt = nowSeconds()
     local ok, err = loadScript(selected.url, selected.version or os.time())
+    local loadElapsed = nowSeconds() - scriptStartedAt
     if not ok then
-        warnLog(("加载失败: %s"):format(tostring(err)))
-        notify("加载失败", "已切换默认脚本，详情查看控制台", 6)
+        warnLog(("加载失败 %s"):format(tostring(err)))
+        logLine("脚本耗时", durationText(loadElapsed))
+        notify("加载失败", "回退默认", 6)
         loadDefault()
         return
     end
 
-    log(("加载成功: %s %s"):format(tostring(entry.scriptName or "脚本"), tostring(selected.version or "")))
-    notify(gameName, ("%s｜%s %s 加载成功"):format(
-        selected.label,
-        tostring(entry.scriptName or "脚本"),
-        tostring(selected.version or "")
-    ), 4)
+    logLine("加载成功", ("%s · %s"):format(selected.label, tostring(selected.version or "")))
+    logLine("脚本耗时", durationText(loadElapsed))
+    notify(gameName, ("%s · %s"):format(selected.label, tostring(selected.version or "")), 4)
 end
 
 local ok, err = xpcall(main, debug.traceback)
 if not ok then
-    warnLog("加载器异常: " .. tostring(err))
-    notify("加载器异常", "详情查看控制台", 8)
+    warnLog("加载异常 " .. tostring(err))
+    notify("加载异常", "查看控制台", 8)
 end
 setupAntiAfk()
+if SELECT_WAIT > 0 then
+    logLine("选择耗时", durationText(SELECT_WAIT))
+end
+logLine("加载耗时", durationText(nowSeconds() - STARTED_AT - SELECT_WAIT))
