@@ -47,7 +47,7 @@ loadstring(game:HttpGet(url))("stable")                    -- 简写：只传通
 
 **注意事项:** 版本号 `YYYYMMDD-N` 表示“日期 + 累计更新次数”，例如 `20261208-2` 代表 2026-12-08 累计第 2 次更新；JSON 里的 `update` 只保留最近一次
 
-**配置:** `Config/Script_Config.json` 是唯一的脚本登记表，包含 `placeIds`、`universeId`、版本、最近更新、作者与通道地址。匹配优先级：`placeIds` 精确匹配 > `universeId` 同宇宙 > 未写 ID 的通用条目 > 默认脚本
+**配置:** `Config/Script_Config.json` 是唯一的脚本登记表，包含 `placeIds`、`universeId`、版本、最近更新、作者与通道地址。匹配优先级：`placeIds` 精确匹配（专用条目优先）> `universeId` 同宇宙 > 未写 ID 的通用条目 > 默认脚本
 
 ---
 

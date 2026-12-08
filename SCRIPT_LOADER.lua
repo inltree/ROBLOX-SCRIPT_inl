@@ -429,20 +429,31 @@ local function main()
     end
 
     -- game.UniverseId 覆盖同宇宙子地图，等价于 Viewer 遍历 GetGamePlacesAsync
-    local entry, matchLabel
-    if placeId then
+    local function findPlaceEntry(broad)
+        if not placeId then
+            return nil
+        end
         for _, item in ipairs(data.maps) do
             if type(item) == "table" then
-                for _, id in ipairs(entryPlaceIds(item)) do
-                    if id == placeId then
-                        entry, matchLabel = item, "地图匹配"
-                        break
+                local hasUniverse = tonumber(item.universeId) ~= nil
+                if hasUniverse == broad then
+                    for _, id in ipairs(entryPlaceIds(item)) do
+                        if id == placeId then
+                            return item
+                        end
                     end
                 end
             end
-            if entry then
-                break
-            end
+        end
+        return nil
+    end
+
+    local entry, matchLabel
+    if placeId then
+        -- 专用 placeIds 条目优先，含 universeId 的广域条目其次
+        entry = findPlaceEntry(false) or findPlaceEntry(true)
+        if entry then
+            matchLabel = "地图匹配"
         end
     end
 
