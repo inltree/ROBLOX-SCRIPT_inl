@@ -163,6 +163,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 **注意事项:** 传送类操作可能被服务端纠正，脚本收尾会自动对齐；先确认目标楼层再传送
 
+**战斗地图:** PlaceId `134888121143501` 加载 [Pixel_Zombie_Arena_Battle.luau](Game_Script/Pixel_Zombie_Arena_Battle.luau)，提供墙体无碰撞、镜头越过边界跟随；碰撞与位置仍可能被服务端纠正
+
 ---
 
 ### MiniBlock UI 库 (MiniBlock UI Library)

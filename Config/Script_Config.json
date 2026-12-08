@@ -160,6 +160,18 @@
       "ui": "MiniBlock"
     },
     {
+      "placeIds": [
+        134888121143501
+      ],
+      "scriptName": "像素僵尸竞技场｜战斗（无碰撞/镜头）",
+      "description": "战斗地图：墙体无碰撞、镜头越过地图边界跟随",
+      "author": "inltree",
+      "version": "20261208-1",
+      "updatedAt": "2026-12-08",
+      "update": "无碰撞与镜头跟随",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena_Battle.luau"
+    },
+    {
       "fallback": true,
       "scriptName": "通用脚本｜(Player Info)",
       "description": "未单独配置的地图默认脚本",
