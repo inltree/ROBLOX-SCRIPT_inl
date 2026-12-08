@@ -2,9 +2,9 @@
   "schema": 2,
   "updatedAt": "2026-12-08",
   "loader": {
-    "version": "20261208-3",
+    "version": "20261208-4",
     "updatedAt": "2026-12-08",
-    "update": "读取 Config/Script_Info.json，预载 MiniBlock 绕过旧缓存；移除自建选择框，默认正式版，通道由参数指定"
+    "update": "合并为单一 Config/Script_Config.json；加载器移除旧 Lua 配置兼容，默认正式版并预载 MiniBlock"
   },
   "maps": [
     {

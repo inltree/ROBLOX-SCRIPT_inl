@@ -2,7 +2,7 @@
 --[[
     inltree｜Lin 脚本加载器
     版本号规则：YYYYMMDD-N（日期 + 该脚本累计更新次数）
-    读取 Config/Script_Info.json：按 PlaceId 匹配脚本，打印版本与最近更新；
+    读取 Config/Script_Config.json：按 PlaceId 匹配脚本，打印版本与最近更新；
     存在多个通道时弹出正式版 / 测试版 / 开发版选择框。
 
     携带参数（可选）：
@@ -26,12 +26,12 @@ do
 end
 
 local LOADER = {
-    VERSION = "20261208-3",
+    VERSION = "20261208-4",
     AUTHOR = "inltree｜Lin",
 }
 
 local URLS = {
-    info = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Config/Script_Info.json",
+    config = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Config/Script_Config.json",
     default = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_Tools/Player_Info.luau",
     miniblock = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
 }
@@ -368,7 +368,7 @@ local function main()
     notify(gameName, "配置读取", 3)
 
     local configStartedAt = nowSeconds()
-    local raw = fetch(URLS.info, os.time())
+    local raw = fetch(URLS.config, os.time())
     local data = raw and decodeJson(raw) or nil
     logLine("配置耗时", elapsedText(configStartedAt))
     if type(data) ~= "table" or type(data.maps) ~= "table" then
