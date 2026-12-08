@@ -36,12 +36,13 @@
         76455837887178
       ],
       "scriptName": "挖掘它｜(Dig it)",
-      "description": "复活节活动、蛋狩猎、半自动外星人/里德利、危险对象移除和自动朗克斯",
+      "description": "MiniBlock 界面；自动滑块/挖掘/矿堆、岛屿传送、远程商店购买铲子、自动出售与分类远程面板",
       "author": "inltree",
-      "version": "20250614-2",
-      "updatedAt": "2025-06-14",
-      "update": "更改脚本名称，新增自动挖掘堆、自动创建堆和自动滑块功能",
-      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Dig_it.luau"
+      "version": "20261208-3",
+      "updatedAt": "2026-12-08",
+      "update": "改用 MiniBlock，新增岛屿传送、远程商店、自动出售与背包满处理；远程分类并剔除无用项",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Dig_it.luau",
+      "ui": "MiniBlock"
     },
     {
       "placeIds": [

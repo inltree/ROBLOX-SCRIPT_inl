@@ -98,16 +98,17 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Dig_it.luau"))()
 ```
 
-**脚本简介:** 包含复活节活动、蛋狩猎、半自动外星人、半自动里德利、危险对象移除和自动朗克斯功能
+**脚本简介:** MiniBlock 界面；自动滑块/挖掘/矿堆、岛屿传送、远程商店购买铲子、自动出售，远程事件与函数分类并剔除无用项
 
 **更新记录:**
 
 > 2025-05-03 - 添加半自动朗克斯功能  
 > 2025-06-14 - 更改脚本名称，新增自动挖掘堆、自动创建堆和自动滑块功能
+> 2026-12-08 - 改用 MiniBlock，新增岛屿传送/远程商店/自动出售，远程分类并剔除无用项
 
-**使用方法:** 执行即用
+**使用方法:** 执行即用；远程面板可先在“远程参数”填入 JSON 再点对应按钮
 
-**注意事项:** 无
+**注意事项:** 远程调用多为服务端校验，失败会在通知和控制台显示；自动功能建议先在低风险场景测试
 
 ---
 

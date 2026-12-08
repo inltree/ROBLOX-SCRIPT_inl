@@ -1,804 +1,1055 @@
--- 服务声明
+--!nocheck
+--[[
+    Dig it · MiniBlock 重构版
+    · 自动滑块 / 自动挖掘 / 自动创建堆
+    · Ronk、坠落星、外星人、危险物清理
+    · 全部 RemoteEvents / RemoteFunctions 按类别分窗口
+]]
+
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
-local StarterGui = game:GetService("StarterGui")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
 
--- 全局状态变量
-local autoSliderEnabled = false
-local autoDigEnabled = false
-local autoCreatePileEnabled = false
-local lankersHuntEnabled = false
-local fallingStarEnabled = false
-local alienHuntEnabled = false
-local ridleyHuntEnabled = false
+local okVirtual, VirtualInputManager = pcall(function()
+    return game:GetService("VirtualInputManager")
+end)
 
--- 创建UI界面
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "UniversalUI"
-screenGui.ResetOnSpawn = false
-screenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+local function getEnv()
+    if type(getgenv) == "function" then
+        local ok, value = pcall(getgenv)
+        if ok and type(value) == "table" then
+            return value
+        end
+    end
+    return _G
+end
 
--- 获取游戏名称（安全处理异步）
-local gameName = pcall(function()
-    return MarketplaceService:GetProductInfo(game.PlaceId).Name
-end) and MarketplaceService:GetProductInfo(game.PlaceId).Name or "Unknown Game"
+local env = getEnv()
+if env and env.DigItState and type(env.DigItState.cleanup) == "function" then
+    pcall(env.DigItState.cleanup)
+end
 
--- 初始化UI通知
-StarterGui:SetCore("SendNotification", {
-    Title = gameName,
-    Text = "inltree｜"..gameName.." Script Loading...｜加载中...",
-    Duration = 3
-})
+--==========================================================================
+-- MiniBlock
+--==========================================================================
+local MINIBLOCK_URL = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
+local MINIBLOCK_LOCAL = { "MiniBlock/MiniBlock.lua", "MiniBlock/loader/MiniBlock.lua" }
 
-task.wait(0.1)
+local function loadMiniBlock()
+    local env = getEnv()
+    if env and type(env.MiniBlock) == "table" and type(env.MiniBlock.Menu) == "function" then
+        return env.MiniBlock
+    end
 
--- 按钮样式配置
-local buttonStyle = {
-    Size = UDim2.new(0, 120, 0, 30),
-    BackgroundColor3 = Color3.new(0.1, 0.1, 0.1),
-    BackgroundTransparency = 0.5,
-    Font = Enum.Font.SourceSansBold,
-    TextSize = 16
+    local function run(source, label)
+        if type(source) ~= "string" or source == "" or type(loadstring) ~= "function" then
+            return nil
+        end
+        local ok, chunk = pcall(loadstring, source, "@" .. label)
+        if not ok or type(chunk) ~= "function" then
+            return nil
+        end
+        local ran, library = pcall(chunk)
+        if ran and type(library) == "table" and type(library.Menu) == "function" then
+            return library
+        end
+        return nil
+    end
+
+    if type(readfile) == "function" then
+        for _, path in ipairs(MINIBLOCK_LOCAL) do
+            local ok, source = pcall(readfile, path)
+            if ok then
+                local library = run(source, path)
+                if library then
+                    return library
+                end
+            end
+        end
+    end
+
+    if type(game.HttpGet) == "function" then
+        local ok, source = pcall(function()
+            return game:HttpGet(MINIBLOCK_URL .. "?t=" .. tostring(os.time()))
+        end)
+        if ok then
+            return run(source, "MiniBlock.luau")
+        end
+    end
+    return nil
+end
+
+local MiniBlock = loadMiniBlock()
+if not MiniBlock then
+    warn("[DigIt] MiniBlock 加载失败")
+    return
+end
+
+--==========================================================================
+-- 基础
+--==========================================================================
+local okInfo, productInfo = pcall(function()
+    return MarketplaceService:GetProductInfo(game.PlaceId)
+end)
+local gameName = okInfo and productInfo and productInfo.Name or "Dig it"
+
+local function notify(message, good)
+    print(("[DigIt] %s"):format(tostring(message)))
+    if type(MiniBlock.Notify) == "function" then
+        pcall(MiniBlock.Notify, MiniBlock, "挖掘它", tostring(message), good ~= false, {
+            Icon = good == false and "lucide:warning" or "lucide:check",
+        })
+    end
+end
+
+local function findFolder(name)
+    local direct = ReplicatedStorage:FindFirstChild(name)
+    if direct then
+        return direct
+    end
+    local ok, found = pcall(function()
+        return ReplicatedStorage:WaitForChild(name, 8)
+    end)
+    if ok and found then
+        return found
+    end
+    local source = ReplicatedStorage:FindFirstChild("Source")
+    local network = source and source:FindFirstChild("Network")
+    return network and network:FindFirstChild(name) or nil
+end
+
+local remoteEvents = findFolder("RemoteEvents")
+local remoteFunctions = findFolder("RemoteFunctions")
+
+-- 只保留客户端实际调用的远程，去掉服务端下行/UI 专用
+local USEFUL_EVENTS = {
+    ["AbandonQuest"] = true, ["Boat"] = true, ["BuyGacha"] = true, ["BuyTwelveIslandEnchantment"] = true,
+    ["ClaimDailyQuest"] = true, ["ClaimDailyReward"] = true, ["ClaimLoyaltyReward"] = true, ["ClaimRetroactivePetReward"] = true,
+    ["ClaimTutorialEgg"] = true, ["ClaimVoucher"] = true, ["ClaimWeeklyQuest"] = true, ["ClaimWeeklyReward"] = true,
+    ["ClientFinishedLoading"] = true, ["DeleteItem"] = true, ["DepositGoo"] = true, ["DepositIngredients"] = true,
+    ["DepositIntoGacha"] = true, ["DepositRocketPart"] = true, ["Developer"] = true, ["Dialog"] = true,
+    ["DigRonk"] = true, ["Digging"] = true, ["DoShovelActionSpot"] = true, ["EquipEmote"] = true,
+    ["EquipEquipment"] = true, ["EquipPet"] = true, ["EquipTitle"] = true, ["ExportPlayerData"] = true,
+    ["GachaBoxWitnessed"] = true, ["Gandolf"] = true, ["GiveGift"] = true, ["GreekLabyrinth"] = true,
+    ["Inventory"] = true, ["IsInWater"] = true, ["Kraken"] = true, ["Location"] = true,
+    ["LocationAdorneeEntered"] = true, ["Magnetar"] = true, ["MarkChangelogAsSeen"] = true, ["Merchant"] = true,
+    ["Mount"] = true, ["OpenGachaBox"] = true, ["OpenMagnetBox"] = true, ["PlayEmote"] = true,
+    ["Player"] = true, ["PlayerRequest_ActivateQuestTrigger"] = true, ["PlayerRequest_ActivateSuspiciousBox"] = true, ["PlayerRequest_FinishGrapple"] = true,
+    ["PlayerRequest_HitObjectWithSnowball"] = true, ["PlayerRequest_PlayMusicNote"] = true, ["PlayerRequest_TradeMagnetBoxToBalwin"] = true, ["ReportClientTime"] = true,
+    ["RequestDailyReward"] = true, ["Ridley"] = true, ["RocketLaunched"] = true, ["RotateCavern"] = true,
+    ["SeenShovelPurchasableNotification"] = true, ["SetLocatingQuest"] = true, ["SetSkippingTarget"] = true, ["ShovelProgressOpen"] = true,
+    ["StartQuest"] = true, ["StompOn"] = true, ["SwapItems"] = true, ["SyncSettings"] = true,
+    ["TogglePin"] = true, ["ToggleShovelFavorite"] = true, ["Treasure"] = true, ["TriggerDepositSpot"] = true,
+    ["TryToBuyEgg"] = true, ["TryToBuyFromLimitedStockShop"] = true, ["TryToBuyGooGacha"] = true, ["TryToCraft"] = true,
+    ["TryToDepositPetMilestone"] = true, ["TryToLevelUpPet"] = true, ["TryToRollPetAbility"] = true, ["Tutorial"] = true,
+    ["TutorialEscapedDialog"] = true, ["UnequipEquipment"] = true, ["UpdateFriendCount"] = true, ["UpdateSheetValues"] = true,
+    ["UseConsumableBoost"] = true, ["UseEventVoucher"] = true, ["UseLootPit"] = true, ["UsePetTreat"] = true,
+    ["UseTeleportPrompt"] = true, ["UseTeleporterTool"] = true, ["UseWeatherVoucher"] = true, ["UseWhirlpool"] = true,
+    ["WithdrawFromPet"] = true,
 }
 
--- 创建按钮函数
-local function createButton(name, position, color, callback)
-    local button = Instance.new("TextButton")
-    button.Name = name
-    button.Size = buttonStyle.Size
-    button.Position = position
-    button.Text = name
-    button.TextColor3 = color
-    button.BackgroundColor3 = buttonStyle.BackgroundColor3
-    button.BackgroundTransparency = buttonStyle.BackgroundTransparency
-    button.Font = buttonStyle.Font
-    button.TextSize = buttonStyle.TextSize
-    button.Parent = screenGui
-    
-    if callback then
-        button.MouseButton1Click:Connect(callback)
-    end
-    
-    return button
+local USEFUL_FUNCS = {
+    ["Codes"] = true, ["Dialog"] = true, ["Digging"] = true, ["GetCraftingRecipe"] = true,
+    ["GetGachaLootTable"] = true, ["GetLimitedStock"] = true, ["GetWeekRewards"] = true, ["LootPit"] = true,
+    ["Moderation"] = true, ["MolePit"] = true, ["Party"] = true, ["Player"] = true,
+    ["Quest"] = true, ["Relica"] = true, ["RequestAsset"] = true, ["RequestProfileData"] = true,
+    ["RequestServerTime"] = true, ["Ronks"] = true, ["Shop"] = true, ["ShowStarterPack"] = true,
+    ["SolarShovel"] = true, ["Teleporting"] = true, ["TimeRewards"] = true, ["Trading"] = true,
+    ["Treasure"] = true, ["Volkayno"] = true,
+}
+
+local function getRoot()
+    local character = LocalPlayer.Character
+    return character and character:FindFirstChild("HumanoidRootPart")
 end
 
--- ===================== 自动滑块功能 =====================
-local autoSliderRunning = false
-local autoSliderConnection = nil
-
-local function stopAutoSlider()
-    if autoSliderRunning then
-        autoSliderRunning = false
-        if autoSliderConnection then
-            autoSliderConnection:Disconnect()
-            autoSliderConnection = nil
-        end
-    end
-end
-
-local function startAutoSlider()
-    if autoSliderRunning then
-        stopAutoSlider()
-        return
-    end
-    
-    autoSliderRunning = true
-    
-    local function alignCursorToArea(cursor, area)
-        if not cursor or not area then return false end
-        
-        local success, areaCenterX = pcall(function()
-            local areaSize = area.AbsoluteSize
-            local areaPos = area.AbsolutePosition
-            return areaPos.X + (areaSize.X / 2)
-        end)
-        if not success then return false end
-        
-        local success2, cursorCenterX = pcall(function()
-            local cursorSize = cursor.AbsoluteSize
-            local cursorPos = cursor.AbsolutePosition
-            return cursorPos.X + (cursorSize.X / 2)
-        end)
-        if not success2 then return false end
-        
-        local deltaX = areaCenterX - cursorCenterX
-        
-        if math.abs(deltaX) < 1 then
-            return true
-        end
-        
+local function teleportTo(part, offsetY)
+    local root = getRoot()
+    if root and part then
         pcall(function()
-            cursor.Position = UDim2.new(
-                cursor.Position.X.Scale,
-                cursor.Position.X.Offset + deltaX,
-                cursor.Position.Y.Scale,
-                cursor.Position.Y.Offset
-            )
+            root.CFrame = part.CFrame + Vector3.new(0, offsetY or 0, 0)
         end)
-        return true
-    end
-    
-    autoSliderConnection = RunService.Heartbeat:Connect(function()
-        if not autoSliderEnabled then return end
-        
-        local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
-        if not playerGui then return end
-        local main = playerGui:FindFirstChild("Main")
-        if not main then return end
-        
-        local digMinigame = main:FindFirstChild("DigMinigame")
-        if not digMinigame then return end
-        
-        local cursor = digMinigame:FindFirstChild("Cursor")
-        local area = digMinigame:FindFirstChild("Area")
-        if not cursor or not area then return end
-        
-        alignCursorToArea(cursor, area)
-    end)
-end
-
--- ===================== 自动挖掘功能 =====================
-local autoDigRunning = false
-local autoDigThread = nil
-
-local function getNearestPile(character)
-    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-    if not humanoidRootPart then return nil end
-    
-    local treasurePiles = Workspace:FindFirstChild("TreasurePiles")
-    if not treasurePiles then return nil end
-    
-    local nearestPile = nil
-    local minDistance = 15
-    
-    for _, pile in ipairs(treasurePiles:GetChildren()) do
-        local primaryPart = pile:FindFirstChild("DigTarget") or pile:FindFirstChildWhichIsA("BasePart")
-        if primaryPart then
-            local distance = (humanoidRootPart.Position - primaryPart.Position).Magnitude
-            if distance < minDistance then
-                minDistance = distance
-                nearestPile = pile
-            end
-        end
-    end
-    
-    return nearestPile
-end
-
-local function stopAutoDig()
-    if autoDigRunning then
-        autoDigRunning = false
-        if autoDigThread then
-            coroutine.close(autoDigThread)
-            autoDigThread = nil
-        end
     end
 end
 
-local function startAutoDig()
-    if autoDigRunning then
-        stopAutoDig()
-        return
+local function nearestPart(container, predicate)
+    local root = getRoot()
+    if not root or not container then
+        return nil
     end
-    
-    -- 安全获取远程对象
-    local diggingRemote = game:GetService("ReplicatedStorage").RemoteFunctions.Digging
-    if not diggingRemote then
-        warn("自动挖掘: 未找到远程事件 'Digging'，功能已禁用")
-        return
-    end
-    
-    autoDigRunning = true
-    
-    local player = Players.LocalPlayer
-    local character = player.Character or player.CharacterAdded:Wait()
-    
-    autoDigThread = coroutine.create(function()
-        while autoDigRunning and autoDigEnabled do
-            if character and character:FindFirstChild("HumanoidRootPart") then
-                local nearestPile = getNearestPile(character)
-                if nearestPile then
-                    pcall(function()
-                        local args = {
-                            {
-                                Command = "DigPile",
-                                TargetPileIndex = tonumber(nearestPile.Name) or nearestPile.Name
-                            }
-                        }
-                        diggingRemote:InvokeServer(unpack(args))
-                    end)
-                    task.wait(0.1)
-                else
-                    task.wait(0.5)
+    local best, bestDistance = nil, math.huge
+    for _, child in ipairs(container:GetChildren()) do
+        if predicate(child) then
+            local part = child:FindFirstChild("HumanoidRootPart")
+                or child.PrimaryPart
+                or child:FindFirstChild("Body")
+                or child:FindFirstChildWhichIsA("BasePart", true)
+            if part then
+                local distance = (root.Position - part.Position).Magnitude
+                if distance < bestDistance then
+                    best, bestDistance = part, distance
                 end
-            else
-                character = player.Character or player.CharacterAdded:Wait()
-                task.wait(1)
             end
         end
-        autoDigRunning = false
-    end)
-    coroutine.resume(autoDigThread)
+    end
+    return best, bestDistance
 end
 
--- ===================== 自动创建堆功能 =====================
-local autoCreatePileRunning = false
-local autoCreatePileThread = nil
+--==========================================================================
+-- 任务循环
+--==========================================================================
+local FLAGS = {}
+local TASKS = {}
+local DIG_RANGE = 15
 
-local function stopAutoCreatePile()
-    if autoCreatePileRunning then
-        autoCreatePileRunning = false
-        if autoCreatePileThread then
-            coroutine.close(autoCreatePileThread)
-            autoCreatePileThread = nil
+local function stop(key)
+    FLAGS[key] = false
+    local thread = TASKS[key]
+    if thread then
+        pcall(task.cancel, thread)
+    end
+    TASKS[key] = nil
+end
+
+local function start(key, fn, interval)
+    stop(key)
+    FLAGS[key] = true
+    TASKS[key] = task.spawn(function()
+        while FLAGS[key] do
+            local ok, err = pcall(fn)
+            if not ok then
+                warn(("[DigIt] %s: %s"):format(key, tostring(err)))
+                FLAGS[key] = false
+                break
+            end
+            task.wait(interval)
         end
+    end)
+end
+
+local function stopAll()
+    local keys = {}
+    for key in pairs(TASKS) do
+        keys[#keys + 1] = key
+    end
+    for _, key in ipairs(keys) do
+        stop(key)
     end
 end
 
-local function startAutoCreatePile()
-    if autoCreatePileRunning then
-        stopAutoCreatePile()
+--==========================================================================
+-- 自动滑块
+--==========================================================================
+local sliderConnection
+
+local function alignCursor(cursor, area)
+    local areaCenter = area.AbsolutePosition.X + area.AbsoluteSize.X / 2
+    local cursorCenter = cursor.AbsolutePosition.X + cursor.AbsoluteSize.X / 2
+    local delta = areaCenter - cursorCenter
+    if math.abs(delta) < 1 then
         return
     end
-    
-    
-    autoCreatePileRunning = true
-    
-    autoCreatePileThread = coroutine.create(function()
-        while autoCreatePileRunning and autoCreatePileEnabled do
+    cursor.Position = UDim2.new(
+        cursor.Position.X.Scale,
+        cursor.Position.X.Offset + delta,
+        cursor.Position.Y.Scale,
+        cursor.Position.Y.Offset
+    )
+end
+
+local function setSlider(enabled)
+    FLAGS.slider = enabled
+    if sliderConnection then
+        sliderConnection:Disconnect()
+        sliderConnection = nil
+    end
+    if not enabled then
+        return
+    end
+    sliderConnection = RunService.Heartbeat:Connect(function()
+        if not FLAGS.slider then
+            return
+        end
+        local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+        local main = playerGui and playerGui:FindFirstChild("Main")
+        local mini = main and main:FindFirstChild("DigMinigame")
+        local cursor = mini and mini:FindFirstChild("Cursor")
+        local area = mini and mini:FindFirstChild("Area")
+        if cursor and area then
+            pcall(alignCursor, cursor, area)
+        end
+    end)
+end
+
+--==========================================================================
+-- 自动挖掘 / 创建矿堆
+--==========================================================================
+local function nearestPile()
+    local root = getRoot()
+    local folder = Workspace:FindFirstChild("TreasurePiles")
+    if not root or not folder then
+        return nil
+    end
+    local best, bestDistance = nil, DIG_RANGE
+    for _, pile in ipairs(folder:GetChildren()) do
+        if pile:IsA("Model") then
+            local part = pile:FindFirstChild("DigTarget") or pile:FindFirstChild("Body")
+                or pile:FindFirstChildWhichIsA("BasePart", true)
+            if part then
+                local distance = (root.Position - part.Position).Magnitude
+                if distance < bestDistance then
+                    best, bestDistance = pile, distance
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function digTick()
+    local pile = nearestPile()
+    local digging = remoteFunctions and remoteFunctions:FindFirstChild("Digging")
+    if not (pile and digging) then
+        return
+    end
+    local index = tonumber(pile.Name) or pile.Name
+    pcall(function()
+        digging:InvokeServer({ Command = "DigPile", TargetPileIndex = index })
+    end)
+end
+
+local function pileTick()
+    local digging = remoteFunctions and remoteFunctions:FindFirstChild("Digging")
+    if not digging then
+        return
+    end
+    pcall(function()
+        digging:InvokeServer({ Command = "CreatePile" })
+    end)
+end
+
+--==========================================================================
+-- 狩猎
+--==========================================================================
+local function ronkTick()
+    local folder = Workspace:FindFirstChild("_Ronks")
+    local part = nearestPart(folder, function(child)
+        return child:IsA("Model")
+    end)
+    if part then
+        teleportTo(part, 3)
+    end
+end
+
+local function starTick()
+    local particles = Workspace:FindFirstChild("Particles")
+    local star = particles and particles:FindFirstChild("StarLightEffect")
+    if not star then
+        return
+    end
+    local part = star:FindFirstChild("BeamBase") or star:FindFirstChildWhichIsA("BasePart", true)
+    if part then
+        teleportTo(part, 0)
+    end
+end
+
+local lastGooCheck = 0
+
+local function alienTick()
+    local alien = Workspace:FindFirstChild("Alien", true)
+    if alien and alien:IsA("Model") then
+        local part = alien:FindFirstChild("HumanoidRootPart")
+            or alien.PrimaryPart
+            or alien:FindFirstChildWhichIsA("BasePart", true)
+        if part then
+            teleportTo(part, 9)
+        end
+    end
+
+    if os.clock() - lastGooCheck > 5 then
+        lastGooCheck = os.clock()
+        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        local goo = backpack and backpack:FindFirstChild("Alien Goo")
+        local deposit = remoteEvents and remoteEvents:FindFirstChild("DepositGoo")
+        if goo and deposit then
             pcall(function()
-                local args = {
-                    {
-                        Command = "CreatePile"
-                    }
-                }
-                game:GetService("ReplicatedStorage").RemoteFunctions.Digging:InvokeServer(unpack(args))
+                deposit:FireServer()
             end)
-            task.wait(0.2)
-        end
-        autoCreatePileRunning = false
-    end)
-    coroutine.resume(autoCreatePileThread)
-end
-
--- ===================== 半自动朗克斯功能 =====================
-local lankersTeleportRunning = false
-local lankersTeleportThread = nil
-
-local function stopLankersTeleport()
-    if lankersTeleportRunning then
-        lankersTeleportRunning = false
-        if lankersTeleportThread then
-            coroutine.close(lankersTeleportThread)
-            lankersTeleportThread = nil
         end
     end
 end
 
-local function findNearestLankers(character)
-    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-    if not humanoidRootPart then return nil end
-    
-    local nearestLankers = nil
-    local minDistance = math.huge
-    
-    local effectsFolder = workspace:FindFirstChild("_Effects")
-    if effectsFolder then
-        for _, child in ipairs(effectsFolder:GetChildren()) do
-            if child:IsA("Model") then
-                local targetPart = child:FindFirstChild("HumanoidRootPart") or child.PrimaryPart
-                if targetPart then
-                    local distance = (humanoidRootPart.Position - targetPart.Position).Magnitude
-                    if distance < minDistance then
-                        minDistance = distance
-                        nearestLankers = targetPart
-                    end
-                end
-            end
-        end
-    end
-    
-    return nearestLankers
-end
+local lastClean = 0
 
-local function startLankersTeleport()
-    if lankersTeleportRunning then
-        stopLankersTeleport()
+local function cleanDanger()
+    if os.clock() - lastClean < 2 then
         return
     end
-    
-    lankersTeleportRunning = true
-    local player = Players.LocalPlayer
-    
-    lankersTeleportThread = coroutine.create(function()
-        while lankersTeleportRunning and lankersHuntEnabled do
-            local character = player.Character
-            if character then
-                local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-                if humanoidRootPart then
-                    local nearestLankers = findNearestLankers(character)
-                    if nearestLankers then
-                        humanoidRootPart.CFrame = nearestLankers.CFrame + Vector3.new(0, 3, 0)
-                    end
-                end
-            end
-            task.wait(0.3)
-        end
-        lankersTeleportRunning = false
-    end)
-    coroutine.resume(lankersTeleportThread)
-end
+    lastClean = os.clock()
 
--- ===================== 半自动坠落星功能 =====================
-local fallingStarTeleportRunning = false
-local fallingStarTeleportThread = nil
-
-local function stopFallingStarTeleport()
-    if fallingStarTeleportRunning then
-        fallingStarTeleportRunning = false
-        if fallingStarTeleportThread then
-            coroutine.close(fallingStarTeleportThread)
-            fallingStarTeleportThread = nil
-        end
-    end
-end
-
-local function findNearestFallingStar(character)
-    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-    if not humanoidRootPart then return nil end
-    
-    local nearestStar = nil
-    local minDistance = math.huge
-    
-    local treasurePiles = workspace:FindFirstChild("TreasurePiles")
-    if treasurePiles then
-        for _, child in ipairs(treasurePiles:GetChildren()) do
-            if child:IsA("Model") then
-                local starLight = child:FindFirstChild("StarLightEffect")
-                if starLight then
-                    local targetPart = starLight:FindFirstChild("HumanoidRootPart") or starLight.PrimaryPart or starLight:FindFirstChildWhichIsA("BasePart")
-                    if targetPart then
-                        local distance = (humanoidRootPart.Position - targetPart.Position).Magnitude
-                        if distance < minDistance then
-                            minDistance = distance
-                            nearestStar = targetPart
-                        end
-                    end
-                end
-            end
-        end
-    end
-    
-    return nearestStar
-end
-
-local function startFallingStarTeleport()
-    if fallingStarTeleportRunning then
-        stopFallingStarTeleport()
-        return
-    end
-    
-    fallingStarTeleportRunning = true
-    local player = Players.LocalPlayer
-    
-    fallingStarTeleportThread = coroutine.create(function()
-        while fallingStarTeleportRunning and fallingStarEnabled do
-            local character = player.Character
-            if character then
-                local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-                if humanoidRootPart then
-                    local nearestStar = findNearestFallingStar(character)
-                    if nearestStar then
-                        humanoidRootPart.CFrame = nearestStar.CFrame + Vector3.new(0, 0, 0)
-                    end
-                end
-            end
-            task.wait(0.3)
-        end
-        fallingStarTeleportRunning = false
-    end)
-    coroutine.resume(fallingStarTeleportThread)
-end
-
--- ===================== 外星人传送功能 =====================
-local alienTeleportRunning = false
-local alienTeleportThread = nil
-
-local function stopAlienTeleport()
-    if alienTeleportRunning then
-        alienTeleportRunning = false
-        if alienTeleportThread then
-            coroutine.close(alienTeleportThread)
-            alienTeleportThread = nil
-        end
-    end
-end
-
-local function setupBackpackMonitor()
-    local player = Players.LocalPlayer
-    local backpack = player:FindFirstChild("Backpack")
-    if not backpack then return end
-    
-    -- 安全获取 DepositGoo 事件
-    local DepositGooEvent = ReplicatedStorage:FindFirstChild("Source")
-        and ReplicatedStorage.Source:FindFirstChild("Network")
-        and ReplicatedStorage.Source.Network:FindFirstChild("RemoteEvents")
-        and ReplicatedStorage.Source.Network.RemoteEvents:FindFirstChild("DepositGoo")
-    if not DepositGooEvent then
-        warn("外星人狩猎: 未找到远程事件 'DepositGoo'，自动存入功能已禁用")
-        return
-    end
-    
-    while alienTeleportRunning and alienHuntEnabled do
-        local alienGoo = backpack:FindFirstChild("Alien Goo")
-        if alienGoo then
-            task.wait(5)
-            DepositGooEvent:FireServer()
-        end
-        task.wait(0.5)
-    end
-end
-
-local function findNearestAlien(character)
-    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-    if not humanoidRootPart then return nil end
-    
-    local nearestAlien = nil
-    local minDistance = math.huge
-    
-    for _, child in ipairs(workspace:GetChildren()) do
-        if child.Name == "Alien" and child:IsA("Model") then
-            local targetPart = child:FindFirstChild("HumanoidRootPart") or child.PrimaryPart
-            if targetPart then
-                local distance = (humanoidRootPart.Position - targetPart.Position).Magnitude
-                if distance < minDistance then
-                    minDistance = distance
-                    nearestAlien = targetPart
-                end
-            end
-        end
-    end
-    return nearestAlien
-end
-
-local function startAlienTeleport()
-    if alienTeleportRunning then
-        stopAlienTeleport()
-        return
-    end
-    
-    alienTeleportRunning = true
-    local player = Players.LocalPlayer
-    
-    coroutine.wrap(setupBackpackMonitor)()
-    
-    alienTeleportThread = coroutine.create(function()
-        while alienTeleportRunning and alienHuntEnabled do
-            local character = player.Character
-            if character then
-                local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-                if humanoidRootPart then
-                    local nearestAlien = findNearestAlien(character)
-                    if nearestAlien then
-                        humanoidRootPart.CFrame = nearestAlien.CFrame + Vector3.new(0, 9, 0)
-                    end
-                end
-            end
-            task.wait(0.3)
-        end
-        alienTeleportRunning = false
-    end)
-    coroutine.resume(alienTeleportThread)
-end
-
--- ===================== 半自动里德利功能 =====================
-local ridleyTeleportRunning = false
-local ridleyTeleportThread = nil
-
-local function stopRidleyTeleport()
-    if ridleyTeleportRunning then
-        ridleyTeleportRunning = false
-        if ridleyTeleportThread then
-            coroutine.close(ridleyTeleportThread)
-            ridleyTeleportThread = nil
-        end
-    end
-end
-
-local function removeDangerParts()
-    local cave = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Islands") and workspace.Map.Islands:FindFirstChild("Ridley's Cave")
+    local map = Workspace:FindFirstChild("Map")
+    local islands = map and map:FindFirstChild("Islands")
+    local cave = islands and islands:FindFirstChild("Ridley's Cave")
     if cave then
         for _, child in ipairs(cave:GetChildren()) do
-            local hasTouchInterest = false
-            local hasTexture = false
-            
+            local hasTouch, hasTexture = false, false
             for _, descendant in ipairs(child:GetDescendants()) do
                 if descendant.Name == "TouchInterest" then
-                    hasTouchInterest = true
+                    hasTouch = true
                 elseif descendant.Name == "Texture" then
                     hasTexture = true
                 end
-                
-                if hasTouchInterest and hasTexture then
+                if hasTouch and hasTexture then
                     break
                 end
             end
-            
-            if hasTouchInterest and hasTexture then
-                child:Destroy()
+            if hasTouch and hasTexture then
+                pcall(function()
+                    child:Destroy()
+                end)
             end
         end
     end
-    
-    local camera = workspace:FindFirstChild("Camera")
-    if camera then
-        local acidPool = camera:FindFirstChild("AcidPool")
-        if acidPool then
-            acidPool:Destroy()
-        end
+
+    local camera = Workspace:FindFirstChild("Camera")
+    local acid = camera and camera:FindFirstChild("AcidPool")
+    if acid then
+        pcall(function()
+            acid:Destroy()
+        end)
     end
 end
 
-local function findNearestBomb(character)
-    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-    if not humanoidRootPart then return nil end
-    
-    local nearestBomb = nil
-    local minDistance = math.huge
-    
-    local arena = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("DinoArena")
-    if arena then
-        local bombSpawnPoints = arena:FindFirstChild("BombSpawnPoints")
-        if bombSpawnPoints then
-            for _, spawnPoint in ipairs(bombSpawnPoints:GetChildren()) do
-                for _, child in ipairs(spawnPoint:GetChildren()) do
-                    if child:IsA("Model") and child.Name == "Bomb" then
-                        local targetPart = child:FindFirstChild("HumanoidRootPart") or child.PrimaryPart
-                        if targetPart then
-                            local distance = (humanoidRootPart.Position - targetPart.Position).Magnitude
-                            if distance < minDistance then
-                                minDistance = distance
-                                nearestBomb = targetPart
-                            end
-                        end
-                    end
-                end
+--==========================================================================
+-- 岛屿传送
+--==========================================================================
+local function findIslandPart(island)
+    local waypoints = island:FindFirstChild("Waypoints")
+    if waypoints then
+        for _, point in ipairs(waypoints:GetChildren()) do
+            local base = point:FindFirstChild("Base") or point:FindFirstChildWhichIsA("BasePart", true)
+            if base then
+                return base
             end
         end
     end
-    return nearestBomb
+    local named = island:FindFirstChild(island.Name .. "Waypoint")
+    if named then
+        return named:FindFirstChild("Base") or named:FindFirstChildWhichIsA("BasePart", true)
+    end
+    for _, name in ipairs({ "LocationSpawn", "Spawn", "TutorialSpawn" }) do
+        local spawn = island:FindFirstChild(name, true)
+        if spawn then
+            local part = spawn:IsA("BasePart") and spawn or spawn:FindFirstChildWhichIsA("BasePart", true)
+            if part then
+                return part
+            end
+        end
+    end
+    return island:FindFirstChildWhichIsA("BasePart", true)
 end
 
-local function startRidleyTeleport()
-    if ridleyTeleportRunning then
-        stopRidleyTeleport()
+local function teleportIsland(island)
+    local part = findIslandPart(island)
+    if not part then
+        notify(("未找到 %s 传送点"):format(island.Name), false)
         return
     end
-    
-    ridleyTeleportRunning = true
-    local player = Players.LocalPlayer
-    
-    removeDangerParts()
-    
-    ridleyTeleportThread = coroutine.create(function()
-        while ridleyTeleportRunning and ridleyHuntEnabled do
-            removeDangerParts()
-            
-            local character = player.Character
-            if character then
-                local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-                if humanoidRootPart then
-                    local nearestBomb = findNearestBomb(character)
-                    if nearestBomb then
-                        humanoidRootPart.CFrame = nearestBomb.CFrame + Vector3.new(0, 3, 0)
-                    end
-                end
-            end
-            task.wait(0.3)
+    teleportTo(part, 5)
+    notify(("已传送 %s"):format(island.Name))
+end
+
+local function buildIslandOptions()
+    local map = Workspace:FindFirstChild("Map")
+    local islands = map and map:FindFirstChild("Islands")
+    if not islands then
+        return { { Name = "未找到岛屿", Type = "label" } }
+    end
+    local options = {}
+    for _, island in ipairs(islands:GetChildren()) do
+        if island:IsA("Folder") or island:IsA("Model") then
+            options[#options + 1] = {
+                Name = island.Name,
+                Type = "button",
+                Callback = function()
+                    task.spawn(teleportIsland, island)
+                end,
+            }
         end
-        ridleyTeleportRunning = false
+    end
+    table.sort(options, function(a, b)
+        return a.Name < b.Name
     end)
-    coroutine.resume(ridleyTeleportThread)
+    return options
 end
 
--- ===================== 创建功能按钮 =====================
-local hideButton = createButton("隐藏UI", UDim2.new(0, 10, 0, 10), Color3.new(1, 0.5, 0))
-local isHidden = false
+--==========================================================================
+-- 远程商店
+--==========================================================================
+local SHOP_NAME = ""
+local SHOP_TYPE = "Shovel"
 
-createButton("关闭UI", UDim2.new(0, 10, 0, 50), Color3.new(1, 0, 0), function()
-    stopAutoSlider()
-    stopAutoDig()
-    stopAutoCreatePile()
-    stopLankersTeleport()
-    stopFallingStarTeleport()
-    stopAlienTeleport()
-    stopRidleyTeleport()
-    screenGui:Destroy()
-    print("✅ "..gameName.." - 面板: 关闭")
-end)
-
-createButton("控制台", UDim2.new(0, 10, 0, 90), Color3.new(1, 1, 0.5), function()
-    game:GetService("VirtualInputManager"):SendKeyEvent(true, Enum.KeyCode.F9, false, game)
-    print("✅ 控制台: 已开启")
-end)
-
--- 自动滑块按钮
-local autoSliderButton = createButton("自动滑块: 关", UDim2.new(0, 270, 0, 10), Color3.new(0.5, 1, 0.5))
-autoSliderButton.MouseButton1Click:Connect(function()
-    autoSliderEnabled = not autoSliderEnabled
-    autoSliderButton.Text = "自动滑块: "..(autoSliderEnabled and "开" or "关")
-    autoSliderButton.TextColor3 = autoSliderEnabled and Color3.new(0,1,0) or Color3.new(0.5,1,0.5)
-    print("✅ 自动滑块: "..(autoSliderEnabled and "已开启" or "已关闭"))
-    if autoSliderEnabled then 
-        startAutoSlider() 
-    else 
-        stopAutoSlider() 
+local function shopRequest(payload)
+    local shop = remoteFunctions and remoteFunctions:FindFirstChild("Shop")
+    if not shop then
+        notify("缺少 Shop 远程", false)
+        return nil
     end
-end)
-
--- 自动挖掘按钮
-local autoDigButton = createButton("自动挖掘: 关", UDim2.new(0, 270, 0, 50), Color3.new(0.2, 0.8, 0.8))
-autoDigButton.MouseButton1Click:Connect(function()
-    autoDigEnabled = not autoDigEnabled
-    autoDigButton.Text = "自动挖掘: "..(autoDigEnabled and "开" or "关")
-    autoDigButton.TextColor3 = autoDigEnabled and Color3.new(0,1,0) or Color3.new(0.2,0.8,0.8)
-    print("✅ 自动挖掘: "..(autoDigEnabled and "已开启" or "已关闭"))
-    if autoDigEnabled then 
-        startAutoDig() 
-    else 
-        stopAutoDig() 
+    local ok, result = pcall(function()
+        return shop:InvokeServer(payload)
+    end)
+    if not ok then
+        notify("Shop 调用失败", false)
+        warn(result)
+        return nil
     end
-end)
+    return result
+end
 
--- 自动创建堆按钮
-local autoCreatePileButton = createButton("自动创建堆: 关", UDim2.new(0, 270, 0, 90), Color3.new(0.8, 0.2, 0.8))
-autoCreatePileButton.MouseButton1Click:Connect(function()
-    autoCreatePileEnabled = not autoCreatePileEnabled
-    autoCreatePileButton.Text = "自动创建堆: "..(autoCreatePileEnabled and "开" or "关")
-    autoCreatePileButton.TextColor3 = autoCreatePileEnabled and Color3.new(0,1,0) or Color3.new(0.8,0.2,0.8)
-    print("✅ 自动创建堆: "..(autoCreatePileEnabled and "已开启" or "已关闭"))
-    if autoCreatePileEnabled then 
-        startAutoCreatePile() 
-    else 
-        stopAutoCreatePile() 
+local function buyProduct(name, kind)
+    if not name or name == "" then
+        notify("商品名为空", false)
+        return
     end
-end)
-
--- 半自动朗克斯按钮
-local lankersHuntButton = createButton("半自动朗克斯: 关", UDim2.new(0, 140, 0, 10), Color3.new(0.8, 0.5, 1))
-lankersHuntButton.MouseButton1Click:Connect(function()
-    lankersHuntEnabled = not lankersHuntEnabled
-    lankersHuntButton.Text = "半自动朗克斯: "..(lankersHuntEnabled and "开" or "关")
-    lankersHuntButton.TextColor3 = lankersHuntEnabled and Color3.new(0,1,0) or Color3.new(0.8,0.5,1)
-    print("✅ 半自动朗克斯: "..(lankersHuntEnabled and "已开启" or "已关闭"))
-    if lankersHuntEnabled then 
-        startLankersTeleport() 
-    else 
-        stopLankersTeleport() 
+    local result = shopRequest({
+        Command = "Buy",
+        Product = name,
+        Type = kind or "Shovel",
+        Amount = 1,
+    })
+    if not result then
+        return
     end
-end)
+    local status = type(result) == "table" and result.Status
+    notify(("%s %s"):format(name, status and "购买成功" or "购买失败"), status == true)
+end
 
--- 半自动坠落星按钮
-local fallingStarButton = createButton("半自动坠落星: 关", UDim2.new(0, 140, 0, 50), Color3.new(1, 0.84, 0))
-fallingStarButton.MouseButton1Click:Connect(function()
-    fallingStarEnabled = not fallingStarEnabled
-    fallingStarButton.Text = "半自动坠落星: "..(fallingStarEnabled and "开" or "关")
-    fallingStarButton.TextColor3 = fallingStarEnabled and Color3.new(0,1,0) or Color3.new(1,0.84,0)
-    print("✅ 半自动坠落星: "..(fallingStarEnabled and "已开启" or "已关闭"))
-    if fallingStarEnabled then 
-        startFallingStarTeleport() 
-    else 
-        stopFallingStarTeleport() 
+local function ownsProduct(name)
+    if not name or name == "" then
+        notify("商品名为空", false)
+        return
     end
-end)
+    local result = shopRequest({ Command = "OwnsProduct", Product = name })
+    notify(("%s %s"):format(name, result and "已拥有" or "未拥有"), result == true)
+end
 
--- 半自动外星人按钮
-local alienHuntButton = createButton("半自动外星人: 关", UDim2.new(0, 140, 0, 90), Color3.new(1, 0.5, 0))
-alienHuntButton.MouseButton1Click:Connect(function()
-    alienHuntEnabled = not alienHuntEnabled
-    alienHuntButton.Text = "半自动外星人: "..(alienHuntEnabled and "开" or "关")
-    alienHuntButton.TextColor3 = alienHuntEnabled and Color3.new(0,1,0) or Color3.new(1,0.5,0)
-    print("✅ 半自动外星人: "..(alienHuntEnabled and "已开启" or "已关闭"))
-    if alienHuntEnabled then 
-        startAlienTeleport() 
-    else 
-        stopAlienTeleport() 
+local function buildShovelOptions()
+    local settings = ReplicatedStorage:FindFirstChild("Settings")
+    local items = settings and settings:FindFirstChild("Items")
+    local folder = items and items:FindFirstChild("Shovels")
+    if not folder then
+        return { { Name = "未找到铲子列表", Type = "label" } }
     end
-end)
-
--- 半自动里德利按钮
-local ridleyHuntButton = createButton("半自动里德利: 关", UDim2.new(0, 140, 0, 130), Color3.new(0.5, 0.8, 1))
-ridleyHuntButton.MouseButton1Click:Connect(function()
-    ridleyHuntEnabled = not ridleyHuntEnabled
-    ridleyHuntButton.Text = "半自动里德利: "..(ridleyHuntEnabled and "开" or "关")
-    ridleyHuntButton.TextColor3 = ridleyHuntEnabled and Color3.new(0,1,0) or Color3.new(0.5,0.8,1)
-    print("✅ 半自动里德利: "..(ridleyHuntEnabled and "已开启" or "已关闭"))
-    if ridleyHuntEnabled then 
-        startRidleyTeleport() 
-    else 
-        stopRidleyTeleport() 
+    local options = {}
+    for _, child in ipairs(folder:GetChildren()) do
+        if child:IsA("ModuleScript") then
+            options[#options + 1] = {
+                Name = child.Name,
+                Type = "button",
+                Callback = function()
+                    task.spawn(buyProduct, child.Name, "Shovel")
+                end,
+            }
+        end
     end
-end)
+    table.sort(options, function(a, b)
+        return a.Name < b.Name
+    end)
+    return options
+end
 
--- ===================== UI拖动功能 =====================
-local dragging = false 
-local dragInput 
-local dragStart = nil 
-local startPositions = {}
+--==========================================================================
+-- 自动出售设置
+--==========================================================================
+local AUTO_SELL_KEYS = {
+    "AutoSellMythicals",
+    "AutoSellSpecials",
+    "AutoSellLegendaries",
+    "AutoSellContainers",
+    "AutoSellMoles",
+    "AutoSellRonks",
+    "AutoSellArtifacts",
+    "AutoSellExotics",
+}
 
-for _, child in ipairs(screenGui:GetChildren()) do
-    if child:IsA("TextButton") then
-        startPositions[child] = child.Position
+local function setSellSetting(key, state, quiet)
+    local playerEvent = remoteEvents and remoteEvents:FindFirstChild("Player")
+    if not playerEvent then
+        notify("缺少 Player 远程", false)
+        return
+    end
+    local ok, err = pcall(function()
+        playerEvent:FireServer({
+            Command = "SetSetting",
+            Setting = key,
+            State = state,
+        })
+    end)
+    if not ok then
+        notify("设置失败", false)
+        warn(err)
+        return
+    end
+    if not quiet then
+        notify(("%s %s"):format(key, state and "开" or "关"))
     end
 end
 
-local function updatePos(input) 
-    if not dragStart then return end
-    
-    local delta = input.Position - dragStart 
-    
-    for button, startPos in pairs(startPositions) do
-        button.Position = UDim2.new(
-            startPos.X.Scale, 
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end 
+local sellOptions = {}
+for _, key in ipairs(AUTO_SELL_KEYS) do
+    sellOptions[#sellOptions + 1] = {
+        Name = key,
+        Type = "toggle",
+        Default = false,
+        Callback = function(value)
+            setSellSetting(key, value)
+        end,
+    }
+end
 
-hideButton.InputBegan:Connect(function(input) 
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
-        dragging = true 
-        dragStart = input.Position
-        
-        for _, child in ipairs(screenGui:GetChildren()) do
-            if child:IsA("TextButton") then
-                startPositions[child] = child.Position
+local BAG_SELL_KEYS = {
+    "AutoSellContainers",
+    "AutoSellMythicals",
+    "AutoSellSpecials",
+    "AutoSellLegendaries",
+}
+
+sellOptions[#sellOptions + 1] = {
+    Name = "背包满自动卖",
+    Type = "toggle",
+    Default = false,
+    Callback = function(value)
+        FLAGS.bagsellFull = false
+        if not value then
+            stop("bagsell")
+            return
+        end
+        start("bagsell", function()
+            local size = tonumber(LocalPlayer:GetAttribute("InventorySize")) or 0
+            local max = tonumber(LocalPlayer:GetAttribute("MaxInventorySize")) or 0
+            if max > 0 and size >= max then
+                if not FLAGS.bagsellFull then
+                    FLAGS.bagsellFull = true
+                    for _, key in ipairs(BAG_SELL_KEYS) do
+                        setSellSetting(key, true, true)
+                    end
+                    notify("背包已满，已开启自动出售")
+                end
+            else
+                FLAGS.bagsellFull = false
+            end
+        end, 2)
+    end,
+}
+
+--==========================================================================
+-- 远程面板
+--==========================================================================
+local REMOTE_ARGS = ""
+
+local function shortValue(value)
+    if type(value) == "table" then
+        local ok, encoded = pcall(function()
+            return HttpService:JSONEncode(value)
+        end)
+        if ok then
+            return tostring(encoded):sub(1, 80)
+        end
+        return "{table}"
+    end
+    return tostring(value):sub(1, 80)
+end
+
+local function parseRemoteArgs()
+    local text = REMOTE_ARGS:gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then
+        return {}
+    end
+    local ok, data = pcall(function()
+        return HttpService:JSONDecode(text)
+    end)
+    if not ok then
+        notify("参数格式错误", false)
+        return nil
+    end
+    if type(data) ~= "table" then
+        return { data }
+    end
+    if #data == 0 then
+        return { data }
+    end
+    return data
+end
+
+local function callRemote(kind, name, args)
+    local folder = kind == "func" and remoteFunctions or remoteEvents
+    local remote = folder and folder:FindFirstChild(name)
+    if not remote then
+        notify(("缺少远程 %s"):format(name), false)
+        return
+    end
+    local packed = args or {}
+    local ok, result = pcall(function()
+        if kind == "func" then
+            return remote:InvokeServer(table.unpack(packed))
+        end
+        return remote:FireServer(table.unpack(packed))
+    end)
+    if not ok then
+        notify(("%s 失败"):format(name), false)
+        warn(result)
+        return
+    end
+    if kind == "func" then
+        notify(("%s 返回 %s"):format(name, shortValue(result)))
+    else
+        notify(("%s 已发送"):format(name))
+    end
+end
+
+local function manualRemote(kind, name)
+    return {
+        Name = name,
+        Type = "button",
+        Callback = function()
+            task.spawn(function()
+                local args = parseRemoteArgs()
+                if args then
+                    callRemote(kind, name, args)
+                end
+            end)
+        end,
+    }
+end
+
+local CATEGORY_ORDER = { "宠物", "任务", "挖掘", "商店", "装备", "传送", "社交", "事件", "系统", "其他" }
+
+local CATEGORY_RULES = {
+    { name = "宠物", keys = { "pet", "egg", "hatch" } },
+    { name = "任务", keys = { "quest", "reward", "claim", "daily", "weekly", "tutorial", "loyalty", "battlepass", "gus", "time" } },
+    { name = "挖掘", keys = { "dig", "pile", "boulder", "shovel", "treasure", "cavern", "lootpit", "stomp", "sand", "mole", "ronk" } },
+    { name = "商店", keys = { "shop", "buy", "gacha", "magnetbox", "limited", "craft", "voucher", "starterpack", "codes" } },
+    { name = "装备", keys = { "equip", "inventory", "item", "swap", "pin", "title", "emote", "delete", "backpack" } },
+    { name = "传送", keys = { "teleport", "whirlpool", "boat", "mount", "water", "grapple", "rocket", "sit" } },
+    { name = "社交", keys = { "trade", "gift", "dialog", "party", "report", "friend" } },
+    { name = "事件", keys = { "ridley", "kraken", "lightning", "gandolf", "magnetar", "greek", "volcano", "weather", "relica", "volkayno" } },
+    { name = "系统", keys = { "developer", "notification", "sync", "replicate", "export", "import", "sheet", "setting", "moderation", "request", "clientfinished", "transition", "show", "play", "update", "set", "add", "remove", "mark", "seen", "override", "streak" } },
+}
+
+local function categorize(name)
+    local lower = name:lower()
+    for _, rule in ipairs(CATEGORY_RULES) do
+        for _, key in ipairs(rule.keys) do
+            if lower:find(key, 1, true) then
+                return rule.name
             end
         end
-        
-        input.Changed:Connect(function() 
-            if input.UserInputState == Enum.UserInputState.End then 
-                dragging = false 
-            end 
-        end) 
-    end 
-end) 
+    end
+    return "其他"
+end
 
-hideButton.InputChanged:Connect(function(input) 
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then 
-        dragInput = input 
-    end 
-end) 
+local function buildRemoteGroups(kind, folder)
+    if not folder then
+        return { { Name = "未找到远程目录", Type = "label" } }
+    end
 
-game:GetService("UserInputService").InputChanged:Connect(function(input) 
-    if dragging and input == dragInput then 
-        updatePos(input) 
-    end 
-end)
-
--- 隐藏/显示UI逻辑
-hideButton.MouseButton1Click:Connect(function()
-    isHidden = not isHidden
-    for _, child in ipairs(screenGui:GetChildren()) do
-        if child:IsA("TextButton") and child ~= hideButton then
-            child.Visible = not isHidden
+    local allowed = kind == "func" and USEFUL_FUNCS or USEFUL_EVENTS
+    local groups = {}
+    for _, child in ipairs(folder:GetChildren()) do
+        local isRemote
+        if kind == "func" then
+            isRemote = child:IsA("RemoteFunction")
+        else
+            isRemote = child:IsA("RemoteEvent") or child:IsA("UnreliableRemoteEvent")
+        end
+        if isRemote and allowed[child.Name] then
+            local category = categorize(child.Name)
+            groups[category] = groups[category] or {}
+            table.insert(groups[category], child.Name)
         end
     end
-    hideButton.Text = isHidden and "显示UI" or "隐藏UI"
-    print("✅ 隐藏状态:", isHidden and "已关闭" or "已开启")
+
+    for _, names in pairs(groups) do
+        table.sort(names)
+    end
+
+    local prefix = kind == "func" and "函数" or "事件"
+    local options = {}
+    for _, category in ipairs(CATEGORY_ORDER) do
+        local names = groups[category]
+        if names and #names > 0 then
+            local buttons = {}
+            for _, name in ipairs(names) do
+                buttons[#buttons + 1] = manualRemote(kind, name)
+            end
+            options[#options + 1] = {
+                Name = ("%s·%s"):format(prefix, category),
+                Type = "submenu",
+                Options = buttons,
+            }
+        end
+    end
+    return options
+end
+
+--==========================================================================
+-- 常用远程
+--==========================================================================
+local PRESETS = {
+    { label = "创建矿堆", kind = "func", remote = "Digging", args = { { Command = "CreatePile" } } },
+    { label = "结束挖掘", kind = "event", remote = "Digging", args = { { Command = "EndDig" } } },
+    { label = "领取每日", kind = "event", remote = "ClaimDailyReward", args = {} },
+    { label = "开始任务", kind = "event", remote = "StartQuest", args = { "Lootpit Lover" } },
+    { label = "传送 SKit", kind = "event", remote = "Developer", args = { { Command = "TPToSKit" } } },
+    { label = "跳过一天", kind = "event", remote = "Developer", args = { { Command = "SkipDay" } } },
+    { label = "停止事件", kind = "event", remote = "Developer", args = { { Command = "StopAllEvents" } } },
+    { label = "存入 Goo", kind = "event", remote = "DepositGoo", args = {} },
+}
+
+local presetOptions = {}
+for _, preset in ipairs(PRESETS) do
+    presetOptions[#presetOptions + 1] = {
+        Name = preset.label,
+        Type = "button",
+        Callback = function()
+            task.spawn(function()
+                callRemote(preset.kind, preset.remote, preset.args)
+            end)
+        end,
+    }
+end
+
+--==========================================================================
+-- 菜单
+--==========================================================================
+local function featureToggle(name, key, fn, interval)
+    return {
+        Name = name,
+        Type = "toggle",
+        Default = false,
+        Callback = function(value)
+            if value then
+                start(key, fn, interval)
+            else
+                stop(key)
+            end
+            notify(("%s %s"):format(name, value and "开" or "关"))
+        end,
+    }
+end
+
+local remoteCount = (remoteEvents and #remoteEvents:GetChildren() or 0)
+    + (remoteFunctions and #remoteFunctions:GetChildren() or 0)
+
+pcall(function()
+    MiniBlock:UseConfig("DigIt_" .. tostring(game.PlaceId))
 end)
 
--- 加载完成通知
-task.wait(0.5)
-StarterGui:SetCore("SendNotification", {
-    Title = gameName,
-    Text = gameName.."｜挖掘它｜加载完成",
-    Duration = 3
-})
+local menu = MiniBlock:Menu("挖掘它", {
+    {
+        Name = "自动",
+        Type = "submenu",
+        Icon = "lucide:pickaxe",
+        Options = {
+            {
+                Name = "自动滑块",
+                Type = "toggle",
+                Default = false,
+                Callback = function(value)
+                    setSlider(value)
+                    notify("自动滑块 " .. (value and "开" or "关"))
+                end,
+            },
+            featureToggle("自动挖掘", "dig", digTick, 0.2),
+            featureToggle("自动创建堆", "pile", pileTick, 0.25),
+            {
+                Name = "挖掘距离",
+                Type = "input",
+                Placeholder = "15",
+                Default = "15",
+                Callback = function(value)
+                    DIG_RANGE = tonumber(value) or 15
+                    notify(("挖掘距离 %s"):format(tostring(DIG_RANGE)))
+                end,
+            },
+        },
+    },
+    {
+        Name = "狩猎",
+        Type = "submenu",
+        Icon = "lucide:target",
+        Options = {
+            featureToggle("半自动 Ronk", "ronk", ronkTick, 0.3),
+            featureToggle("半自动坠落星", "star", starTick, 0.3),
+            featureToggle("半自动外星人", "alien", alienTick, 0.3),
+            featureToggle("清理危险物", "clean", cleanDanger, 1),
+        },
+    },
+    {
+        Name = "岛屿",
+        Type = "submenu",
+        Icon = "lucide:map",
+        Options = buildIslandOptions(),
+    },
+    {
+        Name = "商店",
+        Type = "submenu",
+        Icon = "lucide:shopping-cart",
+        Options = {
+            {
+                Name = "商品名称",
+                Type = "input",
+                Placeholder = "Ancient Shovel",
+                Default = "",
+                Callback = function(value)
+                    SHOP_NAME = value
+                end,
+            },
+            {
+                Name = "商品类型",
+                Type = "input",
+                Placeholder = "Shovel",
+                Default = "Shovel",
+                Callback = function(value)
+                    SHOP_TYPE = value ~= "" and value or "Shovel"
+                end,
+            },
+            {
+                Name = "查询拥有",
+                Type = "button",
+                Callback = function()
+                    task.spawn(ownsProduct, SHOP_NAME)
+                end,
+            },
+            {
+                Name = "远程购买",
+                Type = "button",
+                Callback = function()
+                    task.spawn(buyProduct, SHOP_NAME, SHOP_TYPE)
+                end,
+            },
+            {
+                Name = "铲子列表",
+                Type = "submenu",
+                Options = buildShovelOptions(),
+            },
+        },
+    },
+    {
+        Name = "自动出售",
+        Type = "submenu",
+        Icon = "lucide:coins",
+        Options = sellOptions,
+    },
+    {
+        Name = "远程参数",
+        Type = "input",
+        Placeholder = 'JSON 数组或对象，如 ["Lootpit Lover"]',
+        Default = "",
+        Callback = function(value)
+            REMOTE_ARGS = value
+        end,
+    },
+    {
+        Name = "常用远程",
+        Type = "submenu",
+        Icon = "lucide:star",
+        Options = presetOptions,
+    },
+    {
+        Name = "远程事件",
+        Type = "submenu",
+        Icon = "lucide:zap",
+        Options = buildRemoteGroups("event", remoteEvents),
+    },
+    {
+        Name = "远程函数",
+        Type = "submenu",
+        Icon = "lucide:terminal",
+        Options = buildRemoteGroups("func", remoteFunctions),
+    },
+    {
+        Name = "工具",
+        Type = "submenu",
+        Icon = "lucide:wrench",
+        Options = {
+            {
+                Name = "打开控制台",
+                Type = "button",
+                Callback = function()
+                    if VirtualInputManager then
+                        pcall(function()
+                            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F9, false, game)
+                        end)
+                    end
+                end,
+            },
+            {
+                Name = "停止全部",
+                Type = "button",
+                Callback = function()
+                    stopAll()
+                    setSlider(false)
+                    notify("已停止全部")
+                end,
+            },
+            {
+                Name = "关闭界面",
+                Type = "button",
+                Callback = function()
+                    stopAll()
+                    setSlider(false)
+                    pcall(function()
+                        menu:Destroy()
+                    end)
+                end,
+            },
+        },
+    },
+}, { Id = "dig-it-main", Icon = "lucide:pickaxe" })
 
-warn("\n"..(("="):rep(40).."\n- 脚本名称: "..gameName.."\n- 描述: 包含自动挖掘、自动创建堆、自动滑块及多种半自动狩猎功能\n- 版本: 1.6.2 (修复无限等待)\n- 作者: inltree｜Lin×DeepSeek\n"..("="):rep(40)))
+if not menu then
+    notify("菜单创建失败", false)
+    return
+end
+menu:Toggle()
+
+pcall(function()
+    MiniBlock:SetToggleStatus({
+        Time = false,
+        Uptime = false,
+        Errors = false,
+        Fields = {
+            { Name = "挖掘", Get = function()
+                return FLAGS.dig and "自动" or "待机"
+            end },
+            { Name = "背包", Get = function()
+                local size = tonumber(LocalPlayer:GetAttribute("InventorySize")) or 0
+                local max = tonumber(LocalPlayer:GetAttribute("MaxInventorySize")) or 0
+                return ("%d/%d"):format(size, max)
+            end },
+            { Name = "远程", Get = function()
+                return tostring(remoteCount)
+            end },
+        },
+    }, false)
+end)
+
+if env then
+    env.DigItState = {
+        cleanup = function()
+            stopAll()
+            setSlider(false)
+            pcall(function()
+                menu:Destroy()
+            end)
+        end,
+    }
+end
+
+notify(("已就绪 · 远程 %d"):format(remoteCount))
+warn(("[DigIt] %s · MiniBlock · 远程 %d"):format(gameName, remoteCount))
