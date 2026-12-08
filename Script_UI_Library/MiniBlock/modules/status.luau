@@ -1,4 +1,4 @@
---[[ status.lua · 主题绑定的滚动状态 状态面板 ]]
+--[[ status.lua · theme-bound scrolling status panel ]]
 
 return function(MiniBlock)
     local Utilities = MiniBlock.Utilities

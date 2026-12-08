@@ -1,4 +1,4 @@
---[[ util.lua · 通用工具、主题绑定与资源生命周期 ]]
+--[[ util.lua · shared utilities, theme bindings and resource lifecycle ]]
 
 return function(MiniBlock)
     local TweenService = game:GetService("TweenService")

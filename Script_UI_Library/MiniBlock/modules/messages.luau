@@ -839,11 +839,6 @@ return function(MiniBlock)
     local function localeCode(locale)
         local value = tostring(locale or ""):lower():gsub("_", "-")
         if value:match("^zh") or value:find("chinese", 1, true) then
-            if value:find("tw", 1, true) or value:find("hk", 1, true)
-                or value:find("mo", 1, true) or value:find("hant", 1, true)
-            then
-                return "zh-tw"
-            end
             return "zh-cn"
         end
         for code in pairs(languageInfo) do
@@ -930,7 +925,7 @@ return function(MiniBlock)
         elseif value == "zh" or value == "zh-hans" then
             value = "zh-cn"
         elseif value == "zh-hant" or value == "zh-hk" or value == "zh-mo" then
-            value = "zh-tw"
+            value = "zh-cn"
         end
         if not languageInfo[value] then
             return false, self:T("MiniBlock-E3005")

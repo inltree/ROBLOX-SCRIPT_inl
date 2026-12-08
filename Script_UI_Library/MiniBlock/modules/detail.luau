@@ -1,4 +1,4 @@
---[[ detail.lua · 由独立“设置/隐藏”按钮控制的详情面板 ]]
+--[[ detail.lua · detail panel controlled by separate settings/hide buttons ]]
 
 return function(MiniBlock)
     local Utilities = MiniBlock.U
