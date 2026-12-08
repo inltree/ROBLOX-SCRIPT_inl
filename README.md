@@ -160,6 +160,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 > 2026-12-06 - 使用 MiniBlock 链接菜单，保留 TowerX 爬塔逻辑
 > 2026-12-08 - 重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题
+> 2026-12-08 - 服务端 TowerWarp 原生应用与持续校验，异常时以服务端位置为准
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示楼层和状态
 

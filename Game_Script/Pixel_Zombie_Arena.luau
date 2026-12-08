@@ -9,7 +9,7 @@
     · 整理状态、工具函数与菜单构建，移除未使用的服务与死代码
 ]]
 
-local VERSION = "2.0.0"
+local VERSION = "2.1.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +42,8 @@ local STATE = {
     errorLogged = false,
     lastCalm = 0,
 }
+
+local originalOnEvent
 
 local CONFIG_NAME = "PixelZombie_" .. tostring(game.PlaceId)
 local MENU_ID = "pixel-zombie-arena-tower"
@@ -293,17 +295,76 @@ local function teleportStep(tower, step)
     return true
 end
 
-local function warpToServer(tower)
+local function applyServerWarp(tower, bumpSeq)
     local point = STATE.server
     if not (point and tower and tower.body) then
         return false
     end
+    if point.tower and point.tower ~= tower then
+        return false
+    end
+
+    -- 优先交给游戏自己的 TowerWarp 处理：同步 body/step/camera/hud
+    if type(originalOnEvent) == "function"
+        and type(point.x) == "number"
+        and type(point.y) == "number" then
+        local ok = pcall(originalOnEvent, tower, "TowerWarp", point)
+        if ok then
+            if bumpSeq then
+                STATE.warpSeq = STATE.warpSeq + 1
+            end
+            return true
+        end
+    end
+
+    -- 游戏处理失败时退回手动写入
     if type(point.x) == "number" and type(point.y) == "number" then
         resetBody(tower.body, point.x, point.y)
+        if type(point.step) == "number" then
+            tower.step = point.step
+        end
+        if bumpSeq then
+            STATE.warpSeq = STATE.warpSeq + 1
+        end
         return true
     end
     local step = tonumber(point.step)
-    return step ~= nil and teleportStep(tower, math.floor(step))
+    if step then
+        local ok = teleportStep(tower, math.floor(step))
+        if ok and bumpSeq then
+            STATE.warpSeq = STATE.warpSeq + 1
+        end
+        return ok
+    end
+    return false
+end
+
+local function serverMismatch(tower)
+    local point = STATE.server
+    if not (point and tower) then
+        return false
+    end
+    if point.tower and point.tower ~= tower then
+        return false
+    end
+    local target = tonumber(point.step)
+    if target and math.abs(currentStep(tower) - math.floor(target)) >= 2 then
+        return true
+    end
+    local body = tower.body
+    if body and type(point.x) == "number" and type(body.x) == "number"
+        and math.abs(body.x - point.x) > 48 then
+        return true
+    end
+    if body and type(point.y) == "number" and type(body.y) == "number"
+        and math.abs(body.y - point.y) > 48 then
+        return true
+    end
+    return false
+end
+
+local function warpToServer(tower)
+    return applyServerWarp(tower, false)
 end
 
 local function landAt(step)
@@ -362,8 +423,21 @@ local function runSegment(from, top, token, runId)
         if not (tower and tower.body) then
             break
         end
+        if serverMismatch(tower) then
+            log(("服务端校验 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
+            applyServerWarp(tower, true)
+            break
+        end
         if landAt(step) then
             landed = landed + 1
+            if STATE.warpSeq ~= token then
+                break
+            end
+            if serverMismatch(tower) then
+                log(("服务端校验 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
+                applyServerWarp(tower, true)
+                break
+            end
             if milestoneBit(tower, step) then
                 local received = waitFor(function()
                     return hasReward(tower, step)
@@ -441,6 +515,11 @@ local function climb(limit)
     local top = tonumber(limit) or CONFIG.targetStep or 0
     if top <= 0 then
         top = towerTop(tower)
+    end
+    if serverMismatch(tower) then
+        log(("开局对齐 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
+        warpToServer(tower)
+        task.wait(CONFIG.landTimeout)
     end
     local from = math.max(0, currentStep(tower))
     local bestBefore, giftsBefore = tonumber(tower.best) or 0, tonumber(tower.gifts) or 0
@@ -578,6 +657,9 @@ end
 local originalUpdate = Tower.update
 local hookedUpdate
 hookedUpdate = function(self, dt)
+    if STATE.tower ~= self and STATE.server and STATE.server.tower ~= self then
+        STATE.server = nil
+    end
     STATE.tower = self
     if STATE.infiniteJump then
         applyInfiniteJump(self)
@@ -601,17 +683,23 @@ hookedUpdate = function(self, dt)
 end
 Tower.update = hookedUpdate
 
-local originalOnEvent = Tower.onEvent
+originalOnEvent = Tower.onEvent
 local hookedOnEvent
 if type(originalOnEvent) == "function" then
     hookedOnEvent = function(self, name, payload)
         if name == "TowerWarp" and type(payload) == "table" then
             STATE.server = {
+                tower = self,
                 step = tonumber(payload.step),
                 x = tonumber(payload.x),
                 y = tonumber(payload.y),
             }
             STATE.warpSeq = STATE.warpSeq + 1
+            log(("服务端数据 step=%s x=%s y=%s"):format(
+                tostring(STATE.server.step),
+                tostring(STATE.server.x),
+                tostring(STATE.server.y)
+            ))
         end
         return originalOnEvent(self, name, payload)
     end
@@ -626,6 +714,9 @@ local function statusText()
         return "暂停"
     end
     if STATE.running then
+        if serverMismatch(STATE.tower) then
+            return "校验"
+        end
         return "运行"
     end
     return STATE.infiniteJump and "跳" or "待机"
@@ -666,6 +757,27 @@ local function climbToTop()
     task.spawn(climb, 0)
 end
 
+local function requestServerCheck(tower)
+    local request = tower and tower.request
+    if not (request and type(request.FireServer) == "function") then
+        return false
+    end
+    local current = currentStep(tower)
+    local checkpoint = 0
+    for _, milestone in ipairs(milestones(tower) or {}) do
+        local step = tonumber(milestone.step)
+        if step and step <= current and step > checkpoint then
+            checkpoint = step
+        end
+    end
+    if checkpoint <= 0 then
+        return false
+    end
+    return pcall(function()
+        request:FireServer("TowerCheckpoint", checkpoint)
+    end)
+end
+
 local function syncToServer()
     local tower = STATE.tower
     if not tower then
@@ -674,8 +786,12 @@ local function syncToServer()
     end
     stopClimb()
     waitIdle(1)
-    local synced = warpToServer(tower)
-    notify(synced and "已同步到服务端位置" or "还没有服务端位置", synced)
+    if STATE.server then
+        notify(warpToServer(tower) and "已同步到服务端位置" or "同步失败", false)
+        return
+    end
+    local requested = requestServerCheck(tower)
+    notify(requested and "已请求服务端校验" or "没有可用检查点", requested)
 end
 
 local function leaveTower()
@@ -742,10 +858,28 @@ local function buildUi()
             Errors = false,
             Fields = {
                 {
-                    Name = "塔",
+                    Name = "本地",
                     Get = function()
                         local tower = STATE.tower
                         return tower and tostring(currentStep(tower)) or "-"
+                    end,
+                },
+                {
+                    Name = "服务端",
+                    Get = function()
+                        if not STATE.server then
+                            return "-"
+                        end
+                        return tostring(STATE.server.step or "-")
+                    end,
+                },
+                {
+                    Name = "偏差",
+                    Get = function()
+                        if not (STATE.server and STATE.tower) then
+                            return "-"
+                        end
+                        return tostring(currentStep(STATE.tower) - serverStep())
                     end,
                 },
                 { Name = "状态", Get = statusText },
