@@ -7,7 +7,9 @@
 
     携带参数（可选）：
     loadstring(...)({ channel = "dev", version = "20261208-2", prompt = false })
-    loadstring(...)("dev")  -- 简写，等价于 { channel = "dev" }
+    loadstring(...)("dev")            -- 简写，等价于 { channel = "dev" }
+    loadstring(...)({ timeout = 10 }) -- 弹窗 10 秒后自动选择正式版
+    loadstring(...)({ timeout = 0 })  -- 不弹窗，直接加载正式版
 ]]
 
 local Players = game:GetService("Players")
@@ -319,7 +321,8 @@ end
 --==========================================================================
 -- 通道选择弹窗
 --==========================================================================
-local function showChannelPicker(gameName, entry, channels, preferredKey)
+local function showChannelPicker(gameName, entry, channels, preferredKey, timeoutSeconds)
+    timeoutSeconds = math.max(1, math.floor(tonumber(timeoutSeconds) or 20))
     local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
     if not playerGui then
         local ok, value = pcall(function()
@@ -527,11 +530,11 @@ local function showChannelPicker(gameName, entry, channels, preferredKey)
             break
         end
     end
-    footer.Text = ("20 秒后自动选择%s"):format(initial.label)
+    footer.Text = ("%d 秒后自动选择%s"):format(timeoutSeconds, initial.label)
 
     local defaultKey = initial.key
     task.spawn(function()
-        for remaining = 20, 1, -1 do
+        for remaining = timeoutSeconds, 1, -1 do
             if selection or not gui.Parent then
                 return
             end
@@ -541,7 +544,7 @@ local function showChannelPicker(gameName, entry, channels, preferredKey)
         choose(defaultKey)
     end)
 
-    local deadline = os.clock() + 30
+    local deadline = os.clock() + timeoutSeconds + 2
     while not selection and os.clock() < deadline do
         task.wait(0.1)
     end
@@ -631,26 +634,62 @@ local function main()
 
     local requestedChannel = normalizeChannel(readOption(OPTIONS, "channel", "Channel"))
     local requestedVersion = normalizeVersion(readOption(OPTIONS, "version", "Version"))
-    local forcePrompt = readOption(OPTIONS, "prompt", "Prompt") == true
-    if requestedChannel or requestedVersion then
-        log(("携带参数: channel=%s version=%s"):format(
+    local requestedDefault = normalizeChannel(readOption(
+        OPTIONS,
+        "default",
+        "Default",
+        "fallback",
+        "Fallback"
+    ))
+    local promptValue = readOption(OPTIONS, "prompt", "Prompt")
+    local forcePrompt = promptValue == true
+    local skipPrompt = promptValue == false
+
+    local timeoutValue = tonumber(readOption(
+        OPTIONS,
+        "timeout",
+        "Timeout",
+        "popupTimeout",
+        "PopupTimeout",
+        "wait",
+        "Wait"
+    ))
+    local popupTimeout = 20
+    if timeoutValue then
+        popupTimeout = math.clamp(math.floor(timeoutValue), 0, 120)
+    end
+    if forcePrompt and popupTimeout <= 0 then
+        popupTimeout = 20
+    end
+
+    if requestedChannel or requestedVersion or requestedDefault or promptValue ~= nil or timeoutValue then
+        log(("携带参数: channel=%s version=%s default=%s prompt=%s timeout=%s"):format(
             tostring(requestedChannel or "-"),
-            tostring(requestedVersion or "-")
+            tostring(requestedVersion or "-"),
+            tostring(requestedDefault or "-"),
+            tostring(promptValue),
+            tostring(popupTimeout)
         ))
     end
 
+    local function findChannel(key)
+        for _, channel in ipairs(channels) do
+            if channel.key == key then
+                return channel
+            end
+        end
+        return nil
+    end
+
+    local stable = findChannel("stable") or channels[1]
     local selected
     local explicit = false
 
     if requestedChannel then
-        for _, channel in ipairs(channels) do
-            if channel.key == requestedChannel then
-                selected = channel
-                explicit = true
-                break
-            end
-        end
-        if not selected then
+        selected = findChannel(requestedChannel)
+        if selected then
+            explicit = true
+        else
             warnLog(("指定通道不存在: %s（可用 %s）"):format(requestedChannel, table.concat(labels, " / ")))
         end
     end
@@ -689,13 +728,35 @@ local function main()
         end
     end
 
-    if not selected then
-        selected = channels[1]
+    local fallback
+    if requestedDefault then
+        fallback = findChannel(requestedDefault)
+        if not fallback then
+            warnLog(("自动选择通道不存在: %s"):format(requestedDefault))
+        end
     end
 
-    if #channels > 1 and (forcePrompt or not explicit) then
+    if not selected then
+        selected = fallback or stable
+    end
+    fallback = fallback or selected or stable
+
+    local shouldPrompt = #channels > 1 and popupTimeout > 0
+    if skipPrompt or (explicit and not forcePrompt) then
+        shouldPrompt = false
+    end
+
+    if shouldPrompt then
+        log(("弹出通道选择，%d 秒后自动选择 %s"):format(popupTimeout, fallback.label))
         notify(gameName, "请选择要加载的脚本版本", 5)
-        local pickOk, key = pcall(showChannelPicker, gameName, entry, channels, selected.key)
+        local pickOk, key = pcall(
+            showChannelPicker,
+            gameName,
+            entry,
+            channels,
+            fallback.key,
+            popupTimeout
+        )
         if pickOk and key then
             for _, channel in ipairs(channels) do
                 if channel.key == key then
@@ -706,6 +767,8 @@ local function main()
         else
             warnLog("通道选择框创建失败，使用当前版本")
         end
+    elseif #channels > 1 then
+        log(("跳过弹窗，直接加载 %s %s"):format(selected.label, tostring(selected.version or "-")))
     end
 
     local env = getEnv()

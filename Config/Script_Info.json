@@ -4,7 +4,7 @@
   "loader": {
     "version": "20261208-1",
     "updatedAt": "2026-12-08",
-    "update": "改为读取 Config/Script_Info.json，控制台打印版本与最近更新，支持正式/测试/开发通道选择和调用时传 channel/version"
+    "update": "改为读取 Config/Script_Info.json，控制台打印版本与最近更新，支持通道选择、指定版本、弹窗超时与直接加载参数"
   },
   "maps": [
     {

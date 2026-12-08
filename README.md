@@ -32,15 +32,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 ```lua
 local url = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/SCRIPT_LOADER.lua"
 
-loadstring(game:HttpGet(url))()                                  -- 自动检测
-loadstring(game:HttpGet(url))({ channel = "dev" })               -- 指定开发版
-loadstring(game:HttpGet(url))({ channel = "test" })              -- 指定测试版
-loadstring(game:HttpGet(url))({ version = "20261208-2" })        -- 指定版本
-loadstring(game:HttpGet(url))({ channel = "dev", prompt = true }) -- 指定后仍弹窗确认
-loadstring(game:HttpGet(url))("stable")                          -- 简写：只传通道
+loadstring(game:HttpGet(url))()                                   -- 自动检测，默认等 20 秒
+loadstring(game:HttpGet(url))({ timeout = 10 })                   -- 弹窗 10 秒，超时正式版
+loadstring(game:HttpGet(url))({ timeout = 0 })                    -- 不弹窗，直接正式版
+loadstring(game:HttpGet(url))({ channel = "dev" })                -- 直接开发版
+loadstring(game:HttpGet(url))({ channel = "test" })               -- 直接测试版
+loadstring(game:HttpGet(url))({ version = "20261208-2" })         -- 指定版本
+loadstring(game:HttpGet(url))({ default = "test", timeout = 10 }) -- 超时自动测试版
+loadstring(game:HttpGet(url))({ channel = "dev", prompt = true })  -- 指定后仍弹窗
+loadstring(game:HttpGet(url))("stable")                           -- 简写：只传通道
 ```
 
-`channel` 支持 `stable` / `test` / `dev`，也支持 `正式版` / `测试版` / `开发版`；`version` 按 `Script_Info.json` 中登记的版本匹配。加载完成后会把实际使用的通道和版本写入 `getgenv().INL_SCRIPT_INFO`。
+`channel` 支持 `stable` / `test` / `dev`，也支持 `正式版` / `测试版` / `开发版`；`version` 按 `Script_Info.json` 中登记的版本匹配；`timeout` 是弹窗等待秒数（`0` 表示不弹窗）；`default` 是超时或跳过弹窗时使用的通道；`prompt = false` 直接跳过弹窗，`prompt = true` 强制弹窗。加载完成后会把实际使用的通道和版本写入 `getgenv().INL_SCRIPT_INFO`。
 
 **注意事项:** 版本号 `YYYYMMDD-N` 表示“日期 + 累计更新次数”，例如 `20261208-2` 代表 2026-12-08 累计第 2 次更新；JSON 里的 `update` 只保留最近一次
 
