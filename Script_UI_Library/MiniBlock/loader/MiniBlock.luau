@@ -122,10 +122,18 @@ local function decodeJson(raw)
     return ok and type(decoded) == "table" and decoded or nil
 end
 
+local function cacheBust(url)
+    if type(url) ~= "string" or url == "" or type(os.time) ~= "function" then
+        return url
+    end
+    local separator = url:find("?", 1, true) and "&" or "?"
+    return url .. separator .. "t=" .. tostring(os.time())
+end
+
 local meta
 local metaUrl = environment.MiniBlockMetaUrl
 if type(metaUrl) == "string" and metaUrl ~= "" and httpGet then
-    local ok, raw = pcall(httpGet, metaUrl)
+    local ok, raw = pcall(httpGet, cacheBust(metaUrl))
     if ok then
         meta = decodeJson(raw)
     end
@@ -147,7 +155,7 @@ if not meta and type(readFile) == "function" then
 end
 if not meta and httpGet then
     local root = tostring(baseDirectory):gsub("modules/$", "")
-    local ok, raw = pcall(httpGet, root .. "meta.json")
+    local ok, raw = pcall(httpGet, cacheBust(root .. "meta.json"))
     if ok then
         meta = decodeJson(raw)
     end

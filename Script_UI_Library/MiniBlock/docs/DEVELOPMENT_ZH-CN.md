@@ -1,6 +1,6 @@
 # MiniBlock 开发文档
 
-版本：12.3.18.0
+版本：12.3.18.1
 
 版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.18.0` 表示历史第 12 次更新、当天第 3 次、小版本累计第 17 次、修订 2。
 
@@ -551,7 +551,7 @@ MiniBlock:SetLanguage("en", false)
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.18.0
+Version: 12.3.18.1
 Time: 2026-12-06T00:00:00Z
 Context: toggle.Sample
 Details: original executor exception

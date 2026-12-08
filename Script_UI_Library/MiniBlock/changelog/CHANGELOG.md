@@ -4,6 +4,12 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [12.3.18.1] - 2026-12-08
+
+### Fixed
+
+- Restore player join/leave counters after the capsule module split: `Init` called an undefined `bindPlayerCounters`, aborting initialization with MiniBlock-E1007 and leaving the UI uncreated.
+
 ## [12.3.18.0] - 2026-12-08
 
 ### Added

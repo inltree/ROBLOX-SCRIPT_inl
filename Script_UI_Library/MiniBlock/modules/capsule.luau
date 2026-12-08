@@ -473,7 +473,7 @@ return function(MiniBlock)
         return fetched and string.format("%.0f MB", tonumber(value) or 0) or "-"
     end
 
-    local function bindPlayerCounters(owner, scope)
+    function MiniBlock:_BindPlayerCounters(scope)
         local ok, players = pcall(game.GetService, game, "Players")
         if not ok or not players then
             return
@@ -481,21 +481,21 @@ return function(MiniBlock)
         local listed, list = pcall(function()
             return players:GetPlayers()
         end)
-        owner._playerJoined = listed and type(list) == "table" and #list or 0
-        owner._playerLeft = 0
+        self._playerJoined = listed and type(list) == "table" and #list or 0
+        self._playerLeft = 0
         if players.PlayerAdded then
             scope:Connect(players.PlayerAdded, function()
-                owner._playerJoined = (owner._playerJoined or 0) + 1
-                if owner.RefreshToggleStatus then
-                    owner:RefreshToggleStatus()
+                self._playerJoined = (self._playerJoined or 0) + 1
+                if type(self.RefreshToggleStatus) == "function" then
+                    self:RefreshToggleStatus()
                 end
             end)
         end
         if players.PlayerRemoving then
             scope:Connect(players.PlayerRemoving, function()
-                owner._playerLeft = (owner._playerLeft or 0) + 1
-                if owner.RefreshToggleStatus then
-                    owner:RefreshToggleStatus()
+                self._playerLeft = (self._playerLeft or 0) + 1
+                if type(self.RefreshToggleStatus) == "function" then
+                    self:RefreshToggleStatus()
                 end
             end)
         end

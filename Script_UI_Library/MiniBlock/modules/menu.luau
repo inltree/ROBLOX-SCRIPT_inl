@@ -207,7 +207,9 @@ return function(MiniBlock)
         menuCounter = 0
         local scope = Utilities.Scope()
         self._rootScope = scope
-        bindPlayerCounters(self, scope)
+        if type(self._BindPlayerCounters) == "function" then
+            self:_BindPlayerCounters(scope)
+        end
         scope:Connect(gui.Destroying, function()
             if not self._destroying then
                 self:Destroy()
