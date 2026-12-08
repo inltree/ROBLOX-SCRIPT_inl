@@ -2,6 +2,8 @@
 
 Modular floating UI library for Roblox Luau. Current version: **12.3.18.0**.
 
+[English](README.md) · [简体中文](README_ZH-CN.md) · [繁體中文](README_ZH-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
+
 Versioning: `total.today.minor.patch`. Example: `12.3.18.0` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 2.
 
 - Menus, submenus, detail windows, pinned shortcuts, notifications, detached dropdown/color windows and a top status capsule
@@ -12,7 +14,7 @@ Versioning: `total.today.minor.patch`. Example: `12.3.18.0` = 12th update overal
 - Markdown-like text: `**bold**`, `*italic*`, `~~strike~~`, `__underline__`, `[color=#RRGGBB]...[/color]` and headings
 - WindUI-compatible icons: `lucide:` / `geist:` / `craft:` names backed by Footagesus/Icons assets; no built-in emoji fallback
 - CoreGui first with PlayerGui fallback; one compact console line after loading
-- Chinese / English UI, diagnostics and persistent settings
+- Nine UI languages: English, Simplified/Traditional Chinese, Japanese, Korean, French, German, Spanish and Russian, plus diagnostics and persistent settings
 - Network loader with optional local install at `MiniBlock/MiniBlock.lua` + `MiniBlock/modules/` (relative paths only)
 
 ## Quick start

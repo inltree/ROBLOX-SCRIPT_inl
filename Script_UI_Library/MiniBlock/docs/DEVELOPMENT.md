@@ -14,7 +14,7 @@ MiniBlock is a modular floating UI library for Roblox Luau executors. Icons use 
 - Nine editable theme colors plus custom themes
 - Top status capsule with local time, runtime, console errors, Job ID, Place ID, players, templates and custom text
 - WindUI-compatible image icons: `lucide:`/`geist:`/`craft:` names, bundled common assets, lazy pack loading; no built-in emoji fallback
-- Chinese / English UI, diagnostics, persistent settings and independent notifications
+- Nine UI languages (English, Simplified/Traditional Chinese, Japanese, Korean, French, German, Spanish, Russian), diagnostics, persistent settings and independent notifications
 - GitHub raw network loading plus optional executor-relative local install (`MiniBlock/`), no absolute paths or cache
 
 ## Quick start

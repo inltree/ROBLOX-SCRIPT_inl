@@ -28,6 +28,8 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 - Dropdown/color rows now load `lucide:chevron-down` / `chevron-up` image resources; ASCII `^`/`v` is only the offline fallback.
 
+- UI and README expanded to nine languages: English, Simplified/Traditional Chinese, Japanese, Korean, French, German, Spanish and Russian, with localized README files.
+
 
 ## [12.3.17.2] - 2026-12-07
 

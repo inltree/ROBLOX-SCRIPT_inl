@@ -2,6 +2,8 @@
 
 模块化 Roblox Luau 浮窗 UI 库，当前版本 **12.3.18.0**。
 
+[English](README.md) · [简体中文](README_ZH-CN.md) · [繁體中文](README_ZH-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
+
 版本号规则：`累计.当日.小版本累计.修订`。例如 `12.3.18.0` 表示历史第 12 次更新、当天第 3 次、小版本累计第 17 次、修订 2。
 
 - 菜单、子菜单、长按详情窗、快捷收藏、通知、独立下拉/取色子窗口和顶部状态栏

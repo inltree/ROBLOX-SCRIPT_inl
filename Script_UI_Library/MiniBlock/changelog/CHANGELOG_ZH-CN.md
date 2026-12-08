@@ -28,6 +28,8 @@
 
 - 下拉/颜色行右侧箭头改为 `lucide:chevron-down` / `chevron-up` 图标资源；资源不可用时才回退 ASCII `^`/`v`。
 
+- UI 与 README 扩展为九种语言：English、简体中文、繁體中文、日本語、한국어、Français、Deutsch、Español、Русский；新增各语言 README。
+
 
 ## [12.3.17.2] - 2026-12-07
 

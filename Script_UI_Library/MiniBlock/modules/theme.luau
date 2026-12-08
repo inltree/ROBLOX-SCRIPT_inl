@@ -702,8 +702,13 @@ return function(MiniBlock)
         local language = tostring(self.Config.Language or "en"):lower():gsub("_", "-")
         if language == "zh" or language == "zh-hans" then
             language = "zh-cn"
+        elseif language == "zh-hant" or language == "zh-hk" or language == "zh-mo" then
+            language = "zh-tw"
         end
-        self.Config.Language = language == "zh-cn" and "zh-cn" or "en"
+        if not (self.Languages and self.Languages[language]) then
+            language = "en"
+        end
+        self.Config.Language = language
         if self.Config.LanguageAuto ~= false then
             local detected = self:DetectLanguage()
             if detected then

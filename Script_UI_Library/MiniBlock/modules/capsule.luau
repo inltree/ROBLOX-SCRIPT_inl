@@ -1092,19 +1092,34 @@ return function(MiniBlock)
         if customTitle == "" then
             menuConfig.TitleKey = "capsule_settings"
         end
+        local languageOptions, languageCodes = {}, {}
+        for _, code in ipairs(self.LanguageOrder or { "en", "zh-cn" }) do
+            local info = self.Languages and self.Languages[code]
+            if info then
+                local label = tostring(info.flag or "") .. " " .. tostring(info.label or code)
+                languageOptions[#languageOptions + 1] = label
+                languageCodes[label] = code
+            end
+        end
+        local function currentLanguageLabel()
+            for label, code in pairs(languageCodes) do
+                if code == self.Config.Language then
+                    return label
+                end
+            end
+            return languageOptions[1]
+        end
         local statusOptions = {
             {
                 Name = "Language",
                 NameKey = "language",
                 Type = "dropdown",
                 Icon = "lucide:globe",
-                Options = { "🇬🇧 English", "🇨🇳 中文" },
-                Default = self.Config.Language == "zh-cn" and "🇨🇳 中文" or "🇬🇧 English",
-                GetValue = function()
-                    return self.Config.Language == "zh-cn" and "🇨🇳 中文" or "🇬🇧 English"
-                end,
+                Options = languageOptions,
+                Default = currentLanguageLabel(),
+                GetValue = currentLanguageLabel,
                 Callback = function(value)
-                    self:SetLanguage(tostring(value):find("中文", 1, true) and "zh-cn" or "en", false)
+                    self:SetLanguage(languageCodes[value] or "en", false)
                     self:SaveSettings()
                 end,
             },
