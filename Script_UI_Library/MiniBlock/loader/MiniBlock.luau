@@ -148,7 +148,7 @@ if not meta and type(readFile) == "function" then
 end
 if not meta and httpGet then
     local root = tostring(baseDirectory):gsub("modules/$", "")
-    local ok, raw = pcall(httpGet, root .. "meta.json")
+    local ok, raw = pcall(httpGet, root .. "meta.json?v=" .. tostring(VERSION))
     if ok then
         meta = decodeJson(raw)
     end
@@ -186,7 +186,7 @@ local function loadModule(moduleName)
         source, sourcePath = localSources[moduleName], localPaths[moduleName]
     else
         for _, extension in ipairs(WEB_EXTENSIONS) do
-            local path = baseDirectory .. moduleName .. extension
+            local path = baseDirectory .. moduleName .. extension .. "?v=" .. tostring(VERSION)
             local ok, response = pcall(httpGet, path)
             if ok and type(response) == "string" and response ~= "" then
                 source, sourcePath = response, path
