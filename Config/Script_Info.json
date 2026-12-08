@@ -2,9 +2,9 @@
   "schema": 2,
   "updatedAt": "2026-12-08",
   "loader": {
-    "version": "20261208-1",
+    "version": "20261208-2",
     "updatedAt": "2026-12-08",
-    "update": "改为读取 Config/Script_Info.json，控制台打印版本与最近更新，支持通道选择、指定版本、弹窗超时与直接加载参数"
+    "update": "读取 Config/Script_Info.json，预载 MiniBlock 绕过旧缓存；输出详细版本、更新与配置/界面/脚本/选择/加载耗时"
   },
   "maps": [
     {
@@ -45,7 +45,8 @@
       "version": "20250913-3",
       "updatedAt": "2025-09-13",
       "update": "恢复更新，修复错误",
-      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/M.E.G._Endless_Reality.luau"
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/M.E.G._Endless_Reality.luau",
+      "ui": "MiniBlock"
     },
     {
       "placeId": 109983668079237,
@@ -85,7 +86,8 @@
       "version": "20260326-1",
       "updatedAt": "2026-03-26",
       "update": "维护版本，暂无新增功能",
-      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Natural_Disaster_Survival.luau"
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Natural_Disaster_Survival.luau",
+      "ui": "MiniBlock"
     },
     {
       "placeId": 5611648039,
@@ -95,7 +97,8 @@
       "version": "20261207-2",
       "updatedAt": "2026-12-07",
       "update": "界面改用 MiniBlock",
-      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Murder_Party.luau"
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Murder_Party.luau",
+      "ui": "MiniBlock"
     },
     {
       "placeId": 79268393072444,
@@ -131,7 +134,8 @@
           "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题",
           "note": "暂无独立开发构建，与正式版同步"
         }
-      }
+      },
+      "ui": "MiniBlock"
     }
   ]
 }

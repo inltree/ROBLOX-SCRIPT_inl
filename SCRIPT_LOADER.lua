@@ -28,13 +28,14 @@ do
 end
 
 local LOADER = {
-    VERSION = "20261208-1",
+    VERSION = "20261208-2",
     AUTHOR = "inltree｜Lin",
 }
 
 local URLS = {
     info = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Config/Script_Info.json",
     default = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_Tools/Player_Info.luau",
+    miniblock = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
 }
 
 local CHANNEL_META = {
@@ -290,6 +291,29 @@ local function loadScript(url, tag)
         return false, "执行失败: " .. tostring(err)
     end
     return true
+end
+
+local function preloadMiniBlock()
+    if type(loadstring) ~= "function" then
+        return nil
+    end
+    local source = fetch(URLS.miniblock, os.time())
+    if not source then
+        return nil
+    end
+    local compiled, chunk = pcall(loadstring, source, "@MiniBlock.luau")
+    if not compiled or type(chunk) ~= "function" then
+        return nil
+    end
+    local ran, result = pcall(chunk)
+    if ran and type(result) == "table" and type(result.Menu) == "function" then
+        local env = getEnv()
+        if env then
+            env.MiniBlock = result
+        end
+        return result
+    end
+    return nil
 end
 
 local function loadDefault()
@@ -792,6 +816,16 @@ local function main()
             placeId = placeId,
             loadedAt = os.time(),
         }
+    end
+
+    if entry.ui == "MiniBlock" then
+        local preloadStartedAt = nowSeconds()
+        logLine("界面预载", "MiniBlock")
+        local preloadOk, preloaded = pcall(preloadMiniBlock)
+        logLine("界面耗时", durationText(nowSeconds() - preloadStartedAt))
+        if not preloadOk or not preloaded then
+            warnLog("界面预载失败")
+        end
     end
 
     logLine("开始加载", ("%s · %s"):format(selected.label, tostring(selected.version or "-")))

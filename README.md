@@ -16,7 +16,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 **脚本简介:** 读取 [Config/Script_Info.json](Config/Script_Info.json)，按 PlaceId 匹配脚本并在控制台打印版本、最近更新和支持列表；存在多个通道时弹出正式版 / 测试版 / 开发版选择框。
 
-**版本:** 20261208-1
+**版本:** 20261208-2
 
 **更新记录:**
 
@@ -24,6 +24,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2025-06-14 - 更改命名  
 > 2026-03-26 - 更改链接和命名  
 > 2026-12-08 - 改为读取 Config/Script_Info.json，打印版本与更新，支持通道选择与调用传参；版本号统一为 YYYYMMDD-N
+> 2026-12-08 - 加载前预载 MiniBlock，绕过旧模块缓存；输出界面/脚本/选择/加载耗时
 
 **使用方法:** 执行后自动检测；控制台输出配置、脚本与加载耗时；出现多个通道时选择版本，20 秒未选择自动使用正式版
 
