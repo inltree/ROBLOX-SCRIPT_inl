@@ -50,6 +50,7 @@ if type(getgenv) == "function" then
     end
 end
 environment = environment or _G
+local HttpService = game:GetService("HttpService")
 
 local running = environment.MiniBlock
 if type(running) == "table" and running.__alive then
@@ -112,9 +113,51 @@ end
 local useLocal = localCount == #MODULE_ORDER
 local baseDirectory = useLocal and localBase or WEB_BASE_CANDIDATES[1]
 
+local function decodeJson(raw)
+    if type(raw) ~= "string" or raw == "" then
+        return nil
+    end
+    local ok, decoded = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+    return ok and type(decoded) == "table" and decoded or nil
+end
+
+local meta
+local metaUrl = environment.MiniBlockMetaUrl
+if type(metaUrl) == "string" and metaUrl ~= "" and httpGet then
+    local ok, raw = pcall(httpGet, metaUrl)
+    if ok then
+        meta = decodeJson(raw)
+    end
+end
+if not meta and type(readFile) == "function" then
+    local candidates = { "MiniBlock/meta.json", "meta.json" }
+    if localBase then
+        candidates[#candidates + 1] = tostring(localBase):gsub("modules/$", "") .. "meta.json"
+    end
+    for _, path in ipairs(candidates) do
+        local ok, raw = pcall(readFile, path)
+        if ok then
+            meta = decodeJson(raw)
+            if meta then
+                break
+            end
+        end
+    end
+end
+if not meta and httpGet then
+    local root = tostring(baseDirectory):gsub("modules/$", "")
+    local ok, raw = pcall(httpGet, root .. "meta.json")
+    if ok then
+        meta = decodeJson(raw)
+    end
+end
+
 MiniBlock = {
     Name = "MiniBlock",
-    Version = VERSION,
+    Version = meta and tostring(meta.version or VERSION) or VERSION,
+    Meta = meta or {},
     __alive = false,
     Theme = {},
     Utilities = {},
@@ -264,7 +307,7 @@ local baseDisplay = tostring(baseDirectory):gsub(
     ""
 )
 MiniBlock.LoadStats = {
-    Version = VERSION,
+    Version = MiniBlock.Version,
     Entry = sourceLabel,
     Source = sourceLabel,
     Base = baseDirectory,
@@ -277,7 +320,7 @@ MiniBlock.LoadStats = {
 }
 local report = string.format(
     "[MiniBlock] %s | entry %s | modules %d/%d | local %d | web %d | base %s | %d ms",
-    VERSION,
+    MiniBlock.Version,
     sourceLabel,
     loadStats.modules,
     #MODULE_ORDER,
@@ -288,6 +331,41 @@ local report = string.format(
 )
 if type(print) == "function" then
     pcall(print, report)
+end
+
+local function localizedMeta(value)
+    if type(value) == "table" then
+        local language = tostring(MiniBlock.Config and MiniBlock.Config.Language or "en")
+        return value[language] or value["zh-cn"] or value.en or ""
+    end
+    return tostring(value or "")
+end
+
+function MiniBlock:ShowMetaNotice()
+    local source = self.Meta and (self.Meta.announcement or self.Meta.loading) or nil
+    if type(source) ~= "table" or source.show == false then
+        return false
+    end
+    local text = localizedMeta(source.text or source.message)
+    if text == "" then
+        return false
+    end
+    local title = localizedMeta(source.title)
+    if title == "" then
+        title = "MiniBlock " .. tostring(self.Version)
+    end
+    self:Notify(title, text, true, { Key = "miniblock-meta", Duration = source.duration })
+    return true
+end
+
+if meta and type(meta.loading) == "table" and meta.loading.show ~= false then
+    task.defer(function()
+        if MiniBlock and MiniBlock.Notify then
+            pcall(function()
+                MiniBlock:ShowMetaNotice()
+            end)
+        end
+    end)
 end
 
 return MiniBlock

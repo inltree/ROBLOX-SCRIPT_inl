@@ -1,0 +1,31 @@
+{
+    "version": "12.3.18.0",
+    "loading": {
+        "show": true,
+        "duration": 6,
+        "title": {
+            "en": "MiniBlock loaded",
+            "zh-cn": "MiniBlock 已加载",
+            "ja": "MiniBlock 読み込み完了",
+            "ko": "MiniBlock 로드 완료",
+            "fr": "MiniBlock chargé",
+            "de": "MiniBlock geladen",
+            "es": "MiniBlock cargado",
+            "ru": "MiniBlock загружен"
+        },
+        "text": {
+            "en": "Version 12.3.18.0 · capsule module, eight languages, icon-based dropdowns and per-game settings.",
+            "zh-cn": "版本 12.3.18.0 · 胶囊模块、八国语言、图标下拉框和独立游戏设置。",
+            "ja": "バージョン 12.3.18.0 · カプセルモジュール、8言語、アイコン式ドロップダウン、ゲーム別設定。",
+            "ko": "버전 12.3.18.0 · 캡슐 모듈, 8개 언어, 아이콘 드롭다운, 게임별 설정.",
+            "fr": "Version 12.3.18.0 · module capsule, huit langues, listes à icônes et réglages par jeu.",
+            "de": "Version 12.3.18.0 · Kapselmodul, acht Sprachen, Icon-Dropdowns und Einstellungen pro Spiel.",
+            "es": "Versión 12.3.18.0 · módulo cápsula, ocho idiomas, desplegables con iconos y ajustes por juego.",
+            "ru": "Версия 12.3.18.0 · модуль капсулы, восемь языков, выпадающие списки с иконками и настройки для каждой игры."
+        }
+    },
+    "links": {
+        "docs": "https://github.com/inltree/ROBLOX-SCRIPT_inl/tree/main/Script_UI_Library/MiniBlock/docs",
+        "changelog": "https://github.com/inltree/ROBLOX-SCRIPT_inl/blob/main/Script_UI_Library/MiniBlock/changelog/CHANGELOG.md"
+    }
+}

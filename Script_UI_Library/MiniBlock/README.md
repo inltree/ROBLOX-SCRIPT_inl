@@ -41,13 +41,23 @@ local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 
 The loader uses the local set only when all nine modules exist; otherwise it loads the complete set from the network. A partial local folder never mixes versions.
 
+## Metadata and announcements
+
+`meta.json` stores the display version, update announcement and loading notice. The loader reads it from `MiniBlock/meta.json` for local installs or `<root>/meta.json` for network installs.
+
+```lua
+getgenv().MiniBlockMetaUrl = "https://example.com/my-miniblock-meta.json"
+```
+
+Set `MiniBlockMetaUrl` before loading to replace the metadata without changing library code. `meta.loading.show = false` disables the popup; `MiniBlock:ShowMetaNotice()` opens it manually.
+
+
 Demo:
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
 ```
 
-Runs Lua syntax checks, version consistency and the full regression suite in one command.
 
 ## Minimal example
 

@@ -41,7 +41,19 @@ local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 
 只有 9 个模块全部存在时才使用本地版本；本地不完整会整体走网络，不会混用新旧模块。
 
-完整演示：
+完整Demo：
+
+## 元数据与公告
+
+`meta.json` 专门保存显示版本、更新公告和加载弹窗内容。本地安装读取 `MiniBlock/meta.json`，网络加载读取根目录的 `meta.json`。
+
+```lua
+getgenv().MiniBlockMetaUrl = "https://example.com/my-miniblock-meta.json"
+```
+
+在加载前设置 `MiniBlockMetaUrl` 即可替换成自己的 JSON，不用修改库代码。`meta.loading.show = false` 可关闭自动弹窗；`MiniBlock:ShowMetaNotice()` 可手动显示。
+
+
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/Demo.luau"))()
