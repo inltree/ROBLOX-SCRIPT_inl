@@ -26,7 +26,7 @@ do
 end
 
 local LOADER = {
-    VERSION = "20261208-4",
+    VERSION = "20261208-5",
     AUTHOR = "inltree｜Lin",
 }
 
@@ -257,12 +257,44 @@ local function buildChannels(entry)
     return channels
 end
 
+local function entryPlaceIds(entry)
+    local ids = {}
+    if type(entry.placeIds) == "table" then
+        for _, value in ipairs(entry.placeIds) do
+            local id = tonumber(value)
+            if id then
+                ids[#ids + 1] = id
+            end
+        end
+    end
+    return ids
+end
+
+local function entryIsFallback(entry)
+    if entry.fallback == true then
+        return true
+    end
+    return #entryPlaceIds(entry) == 0 and tonumber(entry.universeId) == nil
+end
+
+local function placeLabel(entry)
+    local ids = entryPlaceIds(entry)
+    if #ids == 0 then
+        return "通用"
+    end
+    local parts = {}
+    for _, id in ipairs(ids) do
+        parts[#parts + 1] = tostring(id)
+    end
+    return table.concat(parts, ",")
+end
+
 local function listSupported(maps)
     log(("支持地图 %d"):format(#maps))
     for _, item in ipairs(maps) do
         if type(item) == "table" then
             print(("%s  %s  %s"):format(
-                tostring(item.placeId or "-"),
+                placeLabel(item),
                 tostring(item.version or "-"),
                 tostring(item.scriptName or "-")
             ))
@@ -388,11 +420,47 @@ local function main()
     end
 
     local placeId = tonumber(game.PlaceId)
-    local entry
-    for _, item in ipairs(data.maps) do
-        if type(item) == "table" and tonumber(item.placeId) == placeId then
-            entry = item
-            break
+    local universeId
+    local okUniverse, universeValue = pcall(function()
+        return game.UniverseId
+    end)
+    if okUniverse then
+        universeId = tonumber(universeValue)
+    end
+
+    -- game.UniverseId 覆盖同宇宙子地图，等价于 Viewer 遍历 GetGamePlacesAsync
+    local entry, matchLabel
+    if placeId then
+        for _, item in ipairs(data.maps) do
+            if type(item) == "table" then
+                for _, id in ipairs(entryPlaceIds(item)) do
+                    if id == placeId then
+                        entry, matchLabel = item, "地图匹配"
+                        break
+                    end
+                end
+            end
+            if entry then
+                break
+            end
+        end
+    end
+
+    if not entry and universeId and universeId > 0 then
+        for _, item in ipairs(data.maps) do
+            if type(item) == "table" and tonumber(item.universeId) == universeId then
+                entry, matchLabel = item, "宇宙匹配"
+                break
+            end
+        end
+    end
+
+    if not entry then
+        for _, item in ipairs(data.maps) do
+            if type(item) == "table" and entryIsFallback(item) then
+                entry, matchLabel = item, "通用匹配"
+                break
+            end
         end
     end
 
@@ -404,6 +472,7 @@ local function main()
         return
     end
 
+    logLine("匹配方式", matchLabel)
     local version, parsed = describeVersion(entry)
     logLine("匹配脚本", entry.scriptName or "-")
     logLine("脚本描述", entry.description or "-")

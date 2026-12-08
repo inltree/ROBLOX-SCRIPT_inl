@@ -2,13 +2,15 @@
   "schema": 2,
   "updatedAt": "2026-12-08",
   "loader": {
-    "version": "20261208-4",
+    "version": "20261208-5",
     "updatedAt": "2026-12-08",
-    "update": "合并为单一 Config/Script_Config.json；加载器移除旧 Lua 配置兼容，默认正式版并预载 MiniBlock"
+    "update": "支持 placeIds 多地图、universeId 同宇宙子地图与通用回退；单一 Config/Script_Config.json，参数指定通道"
   },
   "maps": [
     {
-      "placeId": 4483381587,
+      "placeIds": [
+        4483381587
+      ],
       "scriptName": "一个字面上的底板。｜(a literal baseplate.)",
       "description": "底板地图，无专用脚本",
       "author": "inltree",
@@ -18,7 +20,9 @@
       "url": ""
     },
     {
-      "placeId": 126884695634066,
+      "placeIds": [
+        126884695634066
+      ],
       "scriptName": "种植花园｜(Grow a Garden)",
       "description": "自动购买所有种子、工具、宠物和移除植物部件",
       "author": "inltree",
@@ -28,7 +32,9 @@
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Grow_a_Garden.luau"
     },
     {
-      "placeId": 76455837887178,
+      "placeIds": [
+        76455837887178
+      ],
       "scriptName": "挖掘它｜(Dig it)",
       "description": "复活节活动、蛋狩猎、半自动外星人/里德利、危险对象移除和自动朗克斯",
       "author": "inltree",
@@ -38,7 +44,9 @@
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Dig_it.luau"
     },
     {
-      "placeId": 99078474560152,
+      "placeIds": [
+        99078474560152
+      ],
       "scriptName": "M.E.G. 无尽现实｜(M.E.G. Endless Reality)",
       "description": "高亮任务目标、实体显示和电梯传送",
       "author": "inltree",
@@ -49,7 +57,9 @@
       "ui": "MiniBlock"
     },
     {
-      "placeId": 109983668079237,
+      "placeIds": [
+        109983668079237
+      ],
       "scriptName": "偷走一粒脑红｜(Steal a Brainrot)",
       "description": "Steal a Brainrot 辅助",
       "author": "inltree",
@@ -59,7 +69,9 @@
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Steal_a_Brainrot.luau"
     },
     {
-      "placeId": 96342491571673,
+      "placeIds": [
+        96342491571673
+      ],
       "scriptName": "偷走一粒脑红｜(Steal a Brainrot)",
       "description": "Steal a Brainrot 辅助",
       "author": "inltree",
@@ -69,7 +81,9 @@
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Steal_a_Brainrot.luau"
     },
     {
-      "placeId": 5171093784,
+      "placeIds": [
+        5171093784
+      ],
       "scriptName": "不要按按钮四｜(Don't Press The Button 4)",
       "description": "半自动化按钮、自动胜利（部分）和移除伤害方块（部分）",
       "author": "inltree",
@@ -79,7 +93,9 @@
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Don't_Press_The_Button_4.luau"
     },
     {
-      "placeId": 189707,
+      "placeIds": [
+        189707
+      ],
       "scriptName": "自然灾害生存｜(Natural Disaster Survival)",
       "description": "灾害预测与自动化",
       "author": "inltree",
@@ -90,7 +106,9 @@
       "ui": "MiniBlock"
     },
     {
-      "placeId": 5611648039,
+      "placeIds": [
+        5611648039
+      ],
       "scriptName": "谋杀派对｜(Murder Party)",
       "description": "谋杀派对辅助，界面改用 MiniBlock",
       "author": "inltree",
@@ -101,7 +119,9 @@
       "ui": "MiniBlock"
     },
     {
-      "placeId": 79268393072444,
+      "placeIds": [
+        79268393072444
+      ],
       "scriptName": "出售柠檬｜(Sell Lemons)",
       "description": "出售柠檬辅助",
       "author": "inltree",
@@ -111,7 +131,11 @@
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Sell_Lemon.luau"
     },
     {
-      "placeId": 133429828096108,
+      "placeIds": [
+        133429828096108,
+        80631239576133
+      ],
+      "universeId": 10768585514,
       "scriptName": "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
       "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风",
       "author": "inltree",

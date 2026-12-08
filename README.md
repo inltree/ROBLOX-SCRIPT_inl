@@ -14,9 +14,9 @@
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/SCRIPT_LOADER.lua"))()
 ```
 
-**脚本简介:** 读取 [Config/Script_Config.json](Config/Script_Config.json)，按 PlaceId 匹配脚本并在控制台打印版本、最近更新和支持列表；不创建自建弹窗，默认正式版，测试/开发版用启动参数指定。
+**脚本简介:** 读取 [Config/Script_Config.json](Config/Script_Config.json)，按 placeIds / universeId 匹配脚本并打印版本与更新；同宇宙子地图自动复用主脚本，匹配不到时回退通用脚本；默认正式版。
 
-**版本:** 20261208-4
+**版本:** 20261208-5
 
 **更新记录:**
 
@@ -27,6 +27,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-08 - 加载前预载 MiniBlock，绕过旧模块缓存；输出界面/脚本/加载耗时
 > 2026-12-08 - 移除自建通道选择框，默认正式版，通道由启动参数指定
 > 2026-12-08 - 合并为单一 Config/Script_Config.json，移除旧 Script_Config.luau 兼容
+> 2026-12-08 - 支持 placeIds 多地图、universeId 同宇宙子地图与通用回退匹配
 
 **使用方法:** 执行后自动检测；控制台输出配置、脚本与加载耗时；默认加载正式版，测试/开发版用参数指定
 
@@ -46,7 +47,7 @@ loadstring(game:HttpGet(url))("stable")                    -- 简写：只传通
 
 **注意事项:** 版本号 `YYYYMMDD-N` 表示“日期 + 累计更新次数”，例如 `20261208-2` 代表 2026-12-08 累计第 2 次更新；JSON 里的 `update` 只保留最近一次
 
-**配置:** `Config/Script_Config.json` 是唯一的脚本登记表，包含地图、版本、最近更新、作者与通道地址
+**配置:** `Config/Script_Config.json` 是唯一的脚本登记表，包含 `placeIds`、`universeId`、版本、最近更新、作者与通道地址。匹配优先级：`placeIds` 精确匹配 > `universeId` 同宇宙 > 未写 ID 的通用条目 > 默认脚本
 
 ---
 
