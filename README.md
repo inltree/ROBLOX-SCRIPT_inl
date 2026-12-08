@@ -129,15 +129,16 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"))()
 ```
 
-**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；界面由 MiniBlock 链接加载，配置按地图单独保存。
+**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；MiniBlock 12.3.18 界面，界面配置按地图保存，关键事件用通知提示。
 
 **更新记录:**
 
 > 2026-12-06 - 使用 MiniBlock 链接菜单，保留 TowerX 爬塔逻辑
+> 2026-12-08 - 重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示楼层和状态
 
-**注意事项:** 传送类操作可能被服务端纠正；优先使用真跳跃模式，传送前确认目标楼层
+**注意事项:** 传送类操作可能被服务端纠正，脚本收尾会自动对齐；先确认目标楼层再传送
 
 ---
 
@@ -149,11 +150,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 **脚本简介:** 模块化浮窗 UI 库，支持开关、复选框、按钮、下拉子窗口、可视化取色、输入、滑块、标签、分隔线、按键绑定、快捷收藏、通知、确认弹窗、顶部状态栏（时间/运行时间/报错/玩家/延迟/生命/坐标/服务器信息）、WindUI 同款图片图标等。
 
-**版本:** 12.3.10.1
+**版本:** 12.3.18.0
 
 **更新记录:**
 
 > 2026-12-07 - 直连 loader、中英文文档规范命名、zh-cn、多面板与弹窗位置
+> 2026-12-08 - 胶囊模块、八国语言、独立下拉/取色窗口、按游戏保存配置档案
 
 **使用方法:** 加载后调用 `MiniBlock:Menu` 创建菜单；完整示例见 Demo
 
