@@ -1,48 +1,36 @@
-local Config = {
-    [4483381587] = {
-        Name = "一个字面上的底板。｜(a literal baseplate.)",
-        ScriptUrl = ""
-    },
-    [126884695634066] = {
-        Name = "种植花园｜(Grow a Garden)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Grow_a_Garden.luau"
-    },
-    [76455837887178] = {
-        Name = "挖掘它｜(Dig it)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Dig_it.luau"
-    },
-    [99078474560152] = {
-        Name = "M.E.G.无尽现实｜(M.E.G. Endless Reality)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/M.E.G._Endless_Reality.luau"
-    },
-    [109983668079237] = {
-        Name = "偷走一粒脑红｜(Steal a Brainrot)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Steal_a_Brainrot.luau"
-    },
-    [96342491571673] = {
-        Name = "偷走一粒脑红｜(Steal a Brainrot)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Steal_a_Brainrot.luau"
-    },
-    [5171093784] = {
-        Name = "不要按按钮四｜(Don't Press The Button 4)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Don't_Press_The_Button_4.luau"
-    },
-    [189707] = {
-        Name = "自然灾害生存｜(Natural Disaster Survival)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Natural_Disaster_Survival.luau"
-    },
-    [5611648039] = {
-        Name = "谋杀派对｜(Murder Party)",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Murder_Party.luau"
-    },
-    [79268393072444] = {
-        Name = "出售柠檬｜(Sell Lemons",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Sell_Lemon.luau"
-    },
-    [133429828096108] = {
-        Name = "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
-        ScriptUrl = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"
-    }
-}
+--[[
+    旧版加载器兼容层
+    新版 SCRIPT_LOADER 直接读取 Config/Script_Info.json；这里只把同一份 JSON
+    转成旧加载器需要的 placeId -> { Name, ScriptUrl } 结构。
+]]
+local HttpService = game:GetService("HttpService")
+local INFO_URL = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Config/Script_Info.json"
+
+local Config = {}
+local ok, raw = pcall(function()
+    return game:HttpGet(INFO_URL)
+end)
+if not ok or type(raw) ~= "string" or raw == "" then
+    return Config
+end
+
+local decoded, data = pcall(function()
+    return HttpService:JSONDecode(raw)
+end)
+if not decoded or type(data) ~= "table" then
+    return Config
+end
+
+for _, entry in ipairs(data.maps or {}) do
+    local placeId = tonumber(entry.placeId)
+    if placeId then
+        local channels = type(entry.channels) == "table" and entry.channels or {}
+        local stable = type(channels.stable) == "table" and channels.stable or {}
+        Config[placeId] = {
+            Name = entry.scriptName or "Unknown",
+            ScriptUrl = stable.url or entry.url or ""
+        }
+    end
+end
 
 return Config

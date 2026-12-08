@@ -14,17 +14,37 @@
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/SCRIPT_LOADER.lua"))()
 ```
 
-**脚本简介:** 用于自动加载对应地图脚本，无对应脚本时不加载
+**脚本简介:** 读取 [Config/Script_Info.json](Config/Script_Info.json)，按 PlaceId 匹配脚本并在控制台打印版本、最近更新和支持列表；存在多个通道时弹出正式版 / 测试版 / 开发版选择框。
+
+**版本:** 20261208-1
 
 **更新记录:**
 
 > 2025-05-06 - 支持自动加载对应脚本，控制台查看支持地图  
 > 2025-06-14 - 更改命名  
-> 2026-03-26 - 更改链接和命名
+> 2026-03-26 - 更改链接和命名  
+> 2026-12-08 - 改为读取 Config/Script_Info.json，打印版本与更新，支持通道选择与调用传参；版本号统一为 YYYYMMDD-N
 
-**使用方法:** 执行即可使用
+**使用方法:** 执行后自动检测；出现多个通道时选择版本，20 秒未选择自动使用正式版
 
-**注意事项:** 无
+**携带参数:** 在最后的括号里传入表，可跳过弹窗直接指定通道或版本：
+
+```lua
+local url = "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/SCRIPT_LOADER.lua"
+
+loadstring(game:HttpGet(url))()                                  -- 自动检测
+loadstring(game:HttpGet(url))({ channel = "dev" })               -- 指定开发版
+loadstring(game:HttpGet(url))({ channel = "test" })              -- 指定测试版
+loadstring(game:HttpGet(url))({ version = "20261208-2" })        -- 指定版本
+loadstring(game:HttpGet(url))({ channel = "dev", prompt = true }) -- 指定后仍弹窗确认
+loadstring(game:HttpGet(url))("stable")                          -- 简写：只传通道
+```
+
+`channel` 支持 `stable` / `test` / `dev`，也支持 `正式版` / `测试版` / `开发版`；`version` 按 `Script_Info.json` 中登记的版本匹配。加载完成后会把实际使用的通道和版本写入 `getgenv().INL_SCRIPT_INFO`。
+
+**注意事项:** 版本号 `YYYYMMDD-N` 表示“日期 + 累计更新次数”，例如 `20261208-2` 代表 2026-12-08 累计第 2 次更新；JSON 里的 `update` 只保留最近一次
+
+**配置:** `Config/Script_Info.json` 为脚本登记表；`Config/Script_Config.luau` 是旧版加载器兼容层，读取同一份 JSON
 
 ---
 

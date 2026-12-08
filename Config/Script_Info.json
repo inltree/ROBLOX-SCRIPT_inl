@@ -1,0 +1,137 @@
+{
+  "schema": 2,
+  "updatedAt": "2026-12-08",
+  "loader": {
+    "version": "20261208-1",
+    "updatedAt": "2026-12-08",
+    "update": "改为读取 Config/Script_Info.json，控制台打印版本与最近更新，支持正式/测试/开发通道选择和调用时传 channel/version"
+  },
+  "maps": [
+    {
+      "placeId": 4483381587,
+      "scriptName": "一个字面上的底板。｜(a literal baseplate.)",
+      "description": "底板地图，无专用脚本",
+      "author": "inltree",
+      "version": null,
+      "updatedAt": null,
+      "update": "",
+      "url": ""
+    },
+    {
+      "placeId": 126884695634066,
+      "scriptName": "种植花园｜(Grow a Garden)",
+      "description": "自动购买所有种子、工具、宠物和移除植物部件",
+      "author": "inltree",
+      "version": "20250614-3",
+      "updatedAt": "2025-06-14",
+      "update": "更改脚本名称及内容",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Grow_a_Garden.luau"
+    },
+    {
+      "placeId": 76455837887178,
+      "scriptName": "挖掘它｜(Dig it)",
+      "description": "复活节活动、蛋狩猎、半自动外星人/里德利、危险对象移除和自动朗克斯",
+      "author": "inltree",
+      "version": "20250614-2",
+      "updatedAt": "2025-06-14",
+      "update": "更改脚本名称，新增自动挖掘堆、自动创建堆和自动滑块功能",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Dig_it.luau"
+    },
+    {
+      "placeId": 99078474560152,
+      "scriptName": "M.E.G. 无尽现实｜(M.E.G. Endless Reality)",
+      "description": "高亮任务目标、实体显示和电梯传送",
+      "author": "inltree",
+      "version": "20250913-3",
+      "updatedAt": "2025-09-13",
+      "update": "恢复更新，修复错误",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/M.E.G._Endless_Reality.luau"
+    },
+    {
+      "placeId": 109983668079237,
+      "scriptName": "偷走一粒脑红｜(Steal a Brainrot)",
+      "description": "Steal a Brainrot 辅助",
+      "author": "inltree",
+      "version": "20260610-1",
+      "updatedAt": "2026-06-10",
+      "update": "优化结构和更改文件名",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Steal_a_Brainrot.luau"
+    },
+    {
+      "placeId": 96342491571673,
+      "scriptName": "偷走一粒脑红｜(Steal a Brainrot)",
+      "description": "Steal a Brainrot 辅助",
+      "author": "inltree",
+      "version": "20260610-1",
+      "updatedAt": "2026-06-10",
+      "update": "优化结构和更改文件名",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Steal_a_Brainrot.luau"
+    },
+    {
+      "placeId": 5171093784,
+      "scriptName": "不要按按钮四｜(Don't Press The Button 4)",
+      "description": "半自动化按钮、自动胜利（部分）和移除伤害方块（部分）",
+      "author": "inltree",
+      "version": "20260326-1",
+      "updatedAt": "2026-03-26",
+      "update": "维护版本，暂无新增功能",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Don't_Press_The_Button_4.luau"
+    },
+    {
+      "placeId": 189707,
+      "scriptName": "自然灾害生存｜(Natural Disaster Survival)",
+      "description": "灾害预测与自动化",
+      "author": "inltree",
+      "version": "20260326-1",
+      "updatedAt": "2026-03-26",
+      "update": "维护版本，暂无新增功能",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Natural_Disaster_Survival.luau"
+    },
+    {
+      "placeId": 5611648039,
+      "scriptName": "谋杀派对｜(Murder Party)",
+      "description": "谋杀派对辅助，界面改用 MiniBlock",
+      "author": "inltree",
+      "version": "20261207-2",
+      "updatedAt": "2026-12-07",
+      "update": "界面改用 MiniBlock",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Murder_Party.luau"
+    },
+    {
+      "placeId": 79268393072444,
+      "scriptName": "出售柠檬｜(Sell Lemons)",
+      "description": "出售柠檬辅助",
+      "author": "inltree",
+      "version": "20260610-1",
+      "updatedAt": "2026-06-10",
+      "update": "优化结构和更改文件名",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Sell_Lemon.luau"
+    },
+    {
+      "placeId": 133429828096108,
+      "scriptName": "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
+      "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风",
+      "author": "inltree",
+      "version": "20261208-2",
+      "updatedAt": "2026-12-08",
+      "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题",
+      "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau",
+      "channels": {
+        "stable": {
+          "version": "20261208-2",
+          "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题"
+        },
+        "test": {
+          "version": "20261208-2",
+          "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题",
+          "note": "暂无独立测试构建，与正式版同步"
+        },
+        "dev": {
+          "version": "20261208-2",
+          "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题",
+          "note": "暂无独立开发构建，与正式版同步"
+        }
+      }
+    }
+  ]
+}
