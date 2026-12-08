@@ -308,7 +308,7 @@ game = {
 writefile = function() end
 makefolder = function() end
 local MiniBlock = { menus = {}, _scopes = {} }
-for _, name in ipairs({ "messages", "theme", "util", "text", "status", "notify", "detail", "menu" }) do
+for _, name in ipairs({ "messages", "theme", "util", "text", "status", "notify", "capsule", "detail", "menu" }) do
     assert(loadfile("modules/" .. name .. ".lua"))()(MiniBlock)
 end
 assert(MiniBlock:Init())
@@ -2426,9 +2426,9 @@ local statsInstance = assert(loadfile("loader/MiniBlock.lua"))()
 print = originalPrint
 assert(
     statsInstance.LoadStats
-        and statsInstance.LoadStats.Modules == 8
-        and statsInstance.LoadStats.Total == 8
-        and statsInstance.LoadStats.Web == 8
+        and statsInstance.LoadStats.Modules == 9
+        and statsInstance.LoadStats.Total == 9
+        and statsInstance.LoadStats.Web == 9
         and statsInstance.LoadStats.Entry == "web"
         and statsInstance.LoadStats.ModuleSources
         and statsInstance.LoadStats.ModuleSources.menu
@@ -2438,7 +2438,7 @@ assert(
 assert(
     captured[1]
         and captured[1]:match("^%[MiniBlock%] 12%.3%.18%.0")
-        and captured[1]:match("modules 8/8")
+        and captured[1]:match("modules 9/9")
         and captured[1]:match("entry web")
         and captured[1]:match("base Script_UI_Library/MiniBlock/modules/"),
     "load report missing or malformed"

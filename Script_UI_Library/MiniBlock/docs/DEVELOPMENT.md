@@ -33,7 +33,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-`Install.luau` writes `MiniBlock/MiniBlock.lua` and `MiniBlock/modules/*.lua`. The loader checks `MiniBlock/modules/` and `modules/`; a local install is used only when all eight modules exist. Otherwise it loads the complete set from GitHub raw. No absolute device paths are used.
+`Install.luau` writes `MiniBlock/MiniBlock.lua` and `MiniBlock/modules/*.lua`. The loader checks `MiniBlock/modules/` and `modules/`; a local install is used only when all nine modules exist. Otherwise it loads the complete set from GitHub raw. No absolute device paths are used.
 
 Demo:
 
@@ -79,7 +79,7 @@ The loader is the only entry point. Required APIs: `loadstring`; `game:HttpGet` 
 After a successful load the console prints one compact line without indentation:
 
 ```text
-[MiniBlock] 12.3.18.0 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.18.0 | entry web | modules 9/9 | local 0 | web 9 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 The fields are version, entry, loaded/total modules, local/web counts, the resolved base and elapsed time. `MiniBlock.LoadStats` exposes `Entry`, `Base`, `Local`, `Web`, `ModuleSources[name] = { path, kind }` and `ElapsedMs`:

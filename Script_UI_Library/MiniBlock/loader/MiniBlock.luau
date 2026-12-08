@@ -1,6 +1,6 @@
 --[[ MiniBlock.lua · 入口与模块加载器 ]]
 
-local MODULE_ORDER = { "messages", "theme", "util", "text", "status", "notify", "detail", "menu" }
+local MODULE_ORDER = { "messages", "theme", "util", "text", "status", "notify", "capsule", "detail", "menu" }
 local LOCAL_BASE_CANDIDATES = { "MiniBlock/modules/", "modules/" }
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",

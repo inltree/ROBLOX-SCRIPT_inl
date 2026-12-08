@@ -7,7 +7,7 @@
 
 local BASE =
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/"
-local MODULES = { "messages", "theme", "util", "text", "status", "notify", "detail", "menu" }
+local MODULES = { "messages", "theme", "util", "text", "status", "notify", "capsule", "detail", "menu" }
 
 local function fail(message)
     if type(warn) == "function" then

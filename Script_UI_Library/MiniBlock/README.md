@@ -37,7 +37,7 @@ Then load locally:
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-The loader uses the local set only when all eight modules exist; otherwise it loads the complete set from the network. A partial local folder never mixes versions.
+The loader uses the local set only when all nine modules exist; otherwise it loads the complete set from the network. A partial local folder never mixes versions.
 
 Demo:
 
@@ -135,4 +135,4 @@ MiniBlock/
 └── README_ZH-CN.md       简体中文
 ```
 
-The loader first checks executor-relative `MiniBlock/modules/` and `modules/`; a local install is used only when all eight modules are present. Otherwise it fetches the complete set from `Script_UI_Library/MiniBlock/modules/` on GitHub raw. No absolute device paths are used.
+The loader first checks executor-relative `MiniBlock/modules/` and `modules/`; a local install is used only when all nine modules are present. Otherwise it fetches the complete set from `Script_UI_Library/MiniBlock/modules/` on GitHub raw. No absolute device paths are used.

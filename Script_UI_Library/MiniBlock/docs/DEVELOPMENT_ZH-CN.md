@@ -33,7 +33,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-`Install.luau` 会写入 `MiniBlock/MiniBlock.lua` 和 `MiniBlock/modules/*.lua`。loader 只检查 `MiniBlock/modules/` 和 `modules/`；8 个模块全部存在才使用本地，否则整体走网络，不使用绝对设备路径。
+`Install.luau` 会写入 `MiniBlock/MiniBlock.lua` 和 `MiniBlock/modules/*.lua`。loader 只检查 `MiniBlock/modules/` 和 `modules/`；9 个模块全部存在才使用本地，否则整体走网络，不使用绝对设备路径。
 
 Demo：
 
@@ -79,7 +79,7 @@ MiniBlock/
 加载成功后控制台只打印一行：
 
 ```text
-[MiniBlock] 12.3.18.0 | entry web | modules 8/8 | local 0 | web 8 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
+[MiniBlock] 12.3.18.0 | entry web | modules 9/9 | local 0 | web 9 | base Script_UI_Library/MiniBlock/modules/ | 32 ms
 ```
 
 依次是版本、入口、已加载/总模块、本地/网络数量、模块基址和耗时。`MiniBlock.LoadStats` 提供 `Entry`、`Base`、`Local`、`Web`、`ModuleSources[name] = { path, kind }` 和 `ElapsedMs`：

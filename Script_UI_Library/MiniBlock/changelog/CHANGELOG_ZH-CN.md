@@ -20,6 +20,8 @@
 
 - 默认配置文件改为 `MiniBlock/config/<游戏名>_<PlaceId>.json`，不同游戏不再共用；新增 `SaveProfile`、`LoadProfile`、`SaveJSON`、`LoadJSON`。
 
+- 胶囊状态栏、可见性开关和长按设置面板拆分到独立 `capsule.lua`，`menu.lua` 只保留菜单/窗口逻辑；语言选项增加 🇬🇧 / 🇨🇳 标识。
+
 
 ## [12.3.17.2] - 2026-12-07
 

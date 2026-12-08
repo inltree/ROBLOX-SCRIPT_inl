@@ -37,7 +37,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 local MiniBlock = loadstring(readfile("MiniBlock/MiniBlock.lua"))()
 ```
 
-只有 8 个模块全部存在时才使用本地版本；本地不完整会整体走网络，不会混用新旧模块。
+只有 9 个模块全部存在时才使用本地版本；本地不完整会整体走网络，不会混用新旧模块。
 
 完整演示：
 
@@ -142,4 +142,4 @@ MiniBlock/
 - 中文：[更新日志](changelog/CHANGELOG_ZH-CN.md)
 - English: [README](README.md) · [Changelog](changelog/CHANGELOG.md)
 
-GitHub 部署路径：`Script_UI_Library/MiniBlock/`。loader 先检查执行器相对目录 `MiniBlock/modules/`、`modules/`；只有 8 个模块全部存在才用本地，否则整体走网络。不使用任何设备绝对路径。
+GitHub 部署路径：`Script_UI_Library/MiniBlock/`。loader 先检查执行器相对目录 `MiniBlock/modules/`、`modules/`；只有 9 个模块全部存在才用本地，否则整体走网络。不使用任何设备绝对路径。

@@ -3,7 +3,7 @@
 ## Load report
 
 - [ ] A successful load prints one compact `[MiniBlock] ...` line with version, entry (local/web), module count, local/web counts, base path and elapsed time.
-- [ ] `MiniBlock.LoadStats.Modules == 8`, `Total == 8`, and `Entry` matches local/web.
+- [ ] `MiniBlock.LoadStats.Modules == 9`, `Total == 9`, and `Entry` matches local/web.
 - [ ] Breaking a module on purpose makes the bootstrap error appear in the clipboard automatically.
 - [ ] Separators use ` · ` consistently, with no stray double spaces or indentation.
 
@@ -123,7 +123,7 @@ The demo has three top-level menus: Showcase, Settings and Utilities. Only Showc
 ## GitHub deployment
 
 - [ ] `loadstring(game:HttpGet(".../MiniBlock/loader/MiniBlock.luau"))()` initializes the UI.
-- [ ] The loader and all eight modules come from raw.githubusercontent.com, never local files.
+- [ ] The loader and all nine modules come from raw.githubusercontent.com, never local files.
 - [ ] With a complete local install, loading succeeds with network disabled; without a complete local set, it reports `MiniBlock-E1002`.
 - [ ] The web demo URL opens the complete demo.
 - [ ] Web loading is not affected by changing a local `Delta/Workspace/MiniBlock` folder.
