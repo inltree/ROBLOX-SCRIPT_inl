@@ -4,6 +4,12 @@ Notable changes to MiniBlock. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [12.3.18.2] - 2026-12-08
+
+### Fixed
+
+- Restore status-bar helpers (`clockText`, `uptimeText`, `dataModelValue`, `playerCount`) inside the capsule module; `statusValues` called them as globals and aborted initialization with MiniBlock-E1007.
+
 ## [12.3.18.1] - 2026-12-08
 
 ### Fixed

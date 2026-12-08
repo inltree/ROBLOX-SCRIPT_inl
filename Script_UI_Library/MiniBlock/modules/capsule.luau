@@ -15,6 +15,15 @@ return function(MiniBlock)
         return os.clock()
     end
 
+    local function wallSeconds()
+        local ok, value = pcall(os.time)
+        value = ok and tonumber(value) or nil
+        if value and value == value and math.abs(value) ~= math.huge then
+            return value
+        end
+        return 0
+    end
+
     local function measureText(text, size, font)
         if text == nil or text == "" then
             return 0
@@ -499,6 +508,65 @@ return function(MiniBlock)
                 end
             end)
         end
+    end
+
+    local function clockText()
+        -- Roblox's os.date follows the process zone (usually UTC); DateTime:ToLocalTime
+        -- is the phone's own local time on the client.
+        local okClock, localTime = pcall(function()
+            return DateTime.now():ToLocalTime()
+        end)
+        if okClock and localTime then
+            local okFormat, formatted = pcall(
+                string.format,
+                "%02d:%02d:%02d",
+                localTime.Hour,
+                localTime.Minute,
+                localTime.Second
+            )
+            if okFormat and type(formatted) == "string" then
+                return formatted
+            end
+        end
+        local ok, value = pcall(os.date, "%H:%M:%S")
+        if ok and type(value) == "string" and value ~= "" then
+            return value
+        end
+        return "--:--:--"
+    end
+
+    local function dataModelValue(name)
+        local ok, value = pcall(function()
+            return game[name]
+        end)
+        return ok and value ~= nil and tostring(value) or ""
+    end
+
+    local function uptimeText()
+        local started = MiniBlock._toggleStartedAt
+        local now = wallSeconds()
+        local elapsed = 0
+        if started and now and now >= started then
+            elapsed = math.floor(now - started)
+        end
+        local hours = math.floor(elapsed / 3600)
+        local minutes = math.floor((elapsed % 3600) / 60)
+        local seconds = elapsed % 60
+        if hours > 0 then
+            return string.format("%d:%02d:%02d", hours, minutes, seconds)
+        end
+        return string.format("%02d:%02d", minutes, seconds)
+    end
+
+    local function playerCount()
+        local ok, players = pcall(game.GetService, game, "Players")
+        if not ok or not players then
+            return 0
+        end
+        local listed, list = pcall(function()
+            return players:GetPlayers()
+        end)
+        return listed and type(list) == "table" and #list or 0
     end
 
     local function statusValues()
@@ -1402,7 +1470,7 @@ return function(MiniBlock)
         local gui, button, bar, status = createVisibilityToggle(parent)
         owner._toggleGui, owner._toggleButton = gui, button
         owner._toggleBar, owner._toggleStatusLabel = bar, status
-        owner._toggleStartedAt = owner._toggleStartedAt or nowSeconds()
+        owner._toggleStartedAt = owner._toggleStartedAt or wallSeconds()
         owner._consoleErrors = tonumber(owner._consoleErrors) or 0
         local scope = Utilities.Scope()
         owner._toggleScope = scope

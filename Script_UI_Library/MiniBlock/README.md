@@ -1,6 +1,6 @@
 # MiniBlock
 
-Modular floating UI library for Roblox Luau. Current version: **12.3.18.1**.
+Modular floating UI library for Roblox Luau. Current version: **12.3.18.2**.
 
 [English](README.md) · [简体中文](docs/i18n/README.zh-cn.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Русский](docs/i18n/README.ru.md)
 

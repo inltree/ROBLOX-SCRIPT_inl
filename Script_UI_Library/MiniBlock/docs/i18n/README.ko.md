@@ -1,6 +1,6 @@
 # MiniBlock
 
-Roblox Luau용 모듈식 플로팅 UI 라이브러리입니다. 현재 버전 **12.3.18.1**.
+Roblox Luau용 모듈식 플로팅 UI 라이브러리입니다. 현재 버전 **12.3.18.2**.
 
 [English](../../README.md) · [简体中文](README.zh-cn.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 

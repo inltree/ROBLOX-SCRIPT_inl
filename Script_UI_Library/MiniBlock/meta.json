@@ -1,5 +1,5 @@
 {
-    "version": "12.3.18.1",
+    "version": "12.3.18.2",
     "loading": {
         "show": true,
         "duration": 6,
@@ -14,14 +14,14 @@
             "ru": "MiniBlock загружен"
         },
         "text": {
-            "en": "Version 12.3.18.1 · capsule module, eight languages, icon-based dropdowns and per-game settings.",
-            "zh-cn": "版本 12.3.18.1 · 胶囊模块、八国语言、图标下拉框和独立游戏设置。",
-            "ja": "バージョン 12.3.18.1 · カプセルモジュール、8言語、アイコン式ドロップダウン、ゲーム別設定。",
-            "ko": "버전 12.3.18.1 · 캡슐 모듈, 8개 언어, 아이콘 드롭다운, 게임별 설정.",
-            "fr": "Version 12.3.18.1 · module capsule, huit langues, listes à icônes et réglages par jeu.",
-            "de": "Version 12.3.18.1 · Kapselmodul, acht Sprachen, Icon-Dropdowns und Einstellungen pro Spiel.",
-            "es": "Versión 12.3.18.1 · módulo cápsula, ocho idiomas, desplegables con iconos y ajustes por juego.",
-            "ru": "Версия 12.3.18.1 · модуль капсулы, восемь языков, выпадающие списки с иконками и настройки для каждой игры."
+            "en": "Version 12.3.18.2 · capsule module, eight languages, icon-based dropdowns and per-game settings.",
+            "zh-cn": "版本 12.3.18.2 · 胶囊模块、八国语言、图标下拉框和独立游戏设置。",
+            "ja": "バージョン 12.3.18.2 · カプセルモジュール、8言語、アイコン式ドロップダウン、ゲーム別設定。",
+            "ko": "버전 12.3.18.2 · 캡슐 모듈, 8개 언어, 아이콘 드롭다운, 게임별 설정.",
+            "fr": "Version 12.3.18.2 · module capsule, huit langues, listes à icônes et réglages par jeu.",
+            "de": "Version 12.3.18.2 · Kapselmodul, acht Sprachen, Icon-Dropdowns und Einstellungen pro Spiel.",
+            "es": "Versión 12.3.18.2 · módulo cápsula, ocho idiomas, desplegables con iconos y ajustes por juego.",
+            "ru": "Версия 12.3.18.2 · модуль капсулы, восемь языков, выпадающие списки с иконками и настройки для каждой игры."
         }
     },
     "links": {

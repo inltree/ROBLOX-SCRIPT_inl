@@ -1,6 +1,6 @@
 # MiniBlock Developer Guide
 
-Version: 12.3.18.1
+Version: 12.3.18.2
 
 Versioning: `total.today.minor.patch`. Example: `12.3.18.0` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 2.
 
@@ -525,7 +525,7 @@ Groups: `MiniBlock-E1xxx` bootstrap/module, `E2xxx` UI/callback, `E3xxx` setting
 
 ```text
 [MiniBlock][ERROR][MiniBlock-E2002] Callback execution failed.
-Version: 12.3.18.1
+Version: 12.3.18.2
 
 Versioning: `total.today.minor.patch`. Example: `12.3.18.0` = 12th update overall, 3rd that day, 17th cumulative minor release, patch 2.
 Time: 2026-12-06T00:00:00Z
