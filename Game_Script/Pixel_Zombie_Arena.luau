@@ -9,7 +9,7 @@
     · 整理状态、工具函数与菜单构建，移除未使用的服务与死代码
 ]]
 
-local VERSION = "2.2.0"
+local VERSION = "2.2.1"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -232,8 +232,12 @@ local function towerTop(tower)
     end
 
     best = math.max(best, tonumber(tower.best) or 0)
-    local board = STATE.leaderboards[def.hard and "towerHard" or "tower"] or 0
-    best = math.max(best, tonumber(board) or 0)
+    local boardKey = def.hard and "towerHard" or "tower"
+    local board = tonumber(STATE.leaderboards[boardKey]) or 0
+    if board <= 0 then
+        board = tonumber(STATE.leaderboards[boardKey == "tower" and "towerHard" or "tower"]) or 0
+    end
+    best = math.max(best, board)
     return best
 end
 
@@ -244,18 +248,22 @@ local function readLeaderboards(tower)
     if type(boards) ~= "table" then
         return
     end
-    for _, entry in pairs(boards) do
+    for key, entry in pairs(boards) do
         local data = type(entry) == "table" and entry.data
         if type(data) == "table" and type(data.list) == "table" then
-            local maxStep = 0
-            for _, row in ipairs(data.list) do
-                if type(row) == "table" then
-                    maxStep = math.max(maxStep, tonumber(row.value) or 0)
+            local boardName = type(data.board) == "string" and data.board
+                or tostring(key):match("^([^:]+)")
+            if boardName == "tower" or boardName == "towerHard" then
+                local maxStep = 0
+                for _, row in ipairs(data.list) do
+                    if type(row) == "table" then
+                        maxStep = math.max(maxStep, tonumber(row.value) or 0)
+                    end
                 end
-            end
-            local key = data.board or (tower.def and tower.def.hard and "towerHard" or "tower")
-            if maxStep > 0 then
-                STATE.leaderboards[key] = math.max(STATE.leaderboards[key] or 0, maxStep)
+                if maxStep > 0 then
+                    STATE.leaderboards[boardName] =
+                        math.max(STATE.leaderboards[boardName] or 0, maxStep)
+                end
             end
         end
     end
