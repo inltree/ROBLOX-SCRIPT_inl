@@ -53,6 +53,8 @@ getgenv().MiniBlockMetaUrl = "https://example.com/my-miniblock-meta.json"
 
 在加载前设置 `MiniBlockMetaUrl` 即可替换成自己的 JSON，不用修改库代码。`meta.loading.show = false` 可关闭自动弹窗；`MiniBlock:ShowMetaNotice()` 可手动显示。
 
+如果 `meta.json` 无法读取，`MiniBlock.Version` 保持 `nil`，加载报告显示 `unknown`，不再使用硬编码版本兜底。
+
 
 
 ```lua

@@ -51,6 +51,8 @@ getgenv().MiniBlockMetaUrl = "https://example.com/my-miniblock-meta.json"
 
 Set `MiniBlockMetaUrl` before loading to replace the metadata without changing library code. `meta.loading.show = false` disables the popup; `MiniBlock:ShowMetaNotice()` opens it manually.
 
+If `meta.json` cannot be read, `MiniBlock.Version` stays `nil` and the load report prints `unknown`; there is no hardcoded version fallback.
+
 
 Demo:
 

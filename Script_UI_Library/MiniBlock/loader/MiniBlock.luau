@@ -5,7 +5,6 @@ local LOCAL_BASE_CANDIDATES = { "MiniBlock/modules/", "modules/" }
 local WEB_BASE_CANDIDATES = {
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/modules/",
 }
-local VERSION = "12.3.18.0"
 local WEB_EXTENSIONS = { ".luau", ".lua" }
 
 local function wallClock()
@@ -148,15 +147,17 @@ if not meta and type(readFile) == "function" then
 end
 if not meta and httpGet then
     local root = tostring(baseDirectory):gsub("modules/$", "")
-    local ok, raw = pcall(httpGet, root .. "meta.json?v=" .. tostring(VERSION))
+    local ok, raw = pcall(httpGet, root .. "meta.json")
     if ok then
         meta = decodeJson(raw)
     end
 end
 
+local version = meta and type(meta.version) == "string" and meta.version ~= "" and meta.version or nil
+
 MiniBlock = {
     Name = "MiniBlock",
-    Version = meta and tostring(meta.version or VERSION) or VERSION,
+    Version = version,
     Meta = meta or {},
     __alive = false,
     Theme = {},
@@ -186,7 +187,10 @@ local function loadModule(moduleName)
         source, sourcePath = localSources[moduleName], localPaths[moduleName]
     else
         for _, extension in ipairs(WEB_EXTENSIONS) do
-            local path = baseDirectory .. moduleName .. extension .. "?v=" .. tostring(VERSION)
+            local path = baseDirectory .. moduleName .. extension
+            if version then
+                path = path .. "?v=" .. tostring(version)
+            end
             local ok, response = pcall(httpGet, path)
             if ok and type(response) == "string" and response ~= "" then
                 source, sourcePath = response, path
@@ -320,7 +324,7 @@ MiniBlock.LoadStats = {
 }
 local report = string.format(
     "[MiniBlock] %s | entry %s | modules %d/%d | local %d | web %d | base %s | %d ms",
-    MiniBlock.Version,
+    MiniBlock.Version or "unknown",
     sourceLabel,
     loadStats.modules,
     #MODULE_ORDER,
@@ -352,7 +356,7 @@ function MiniBlock:ShowMetaNotice()
     end
     local title = localizedMeta(source.title)
     if title == "" then
-        title = "MiniBlock " .. tostring(self.Version)
+        title = "MiniBlock" .. (self.Version and (" " .. tostring(self.Version)) or "")
     end
     self:Notify(title, text, true, { Key = "miniblock-meta", Duration = source.duration })
     return true
