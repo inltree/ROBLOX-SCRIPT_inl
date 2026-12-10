@@ -1,854 +1,669 @@
 --!nocheck
---[[==========================================================================
-    GameDump — 场景快照导出器
-    产物：map.json（数字字典压缩）/ tree.txt / format.txt / summary.txt / scripts/
-============================================================================]]
-
-local Players = game:GetService("Players")
-local CollectionService = game:GetService("CollectionService")
-
-local CONFIG = {
-    -- 产物
-    title = "GameDump",
-    outputDir = "GameDump",        -- 根目录，每次导出在里面再建一层
-    datedFolders = true,           -- true：写到 <根目录>/<地图编号>_<日期_时间>/
-    folderDateFormat = "%Y-%m-%d_%H-%M",  -- 只要日期就改成 "%Y-%m-%d"
-    logPrefix = "[Dump] ",
-    timestampFormat = "%Y-%m-%d %H:%M:%S",
-    mapFileName = "map.json",
-    treeFileName = "tree.txt",
-    summaryFileName = "summary.txt",
-    formatFileName = "format.txt",
-    scriptsDirName = "scripts",
-    scriptIndexName = "index.txt",
-    bundleFileName = "File_Organization.txt",
-    bannerWidth = 80,
-    separatorChar = "=",
-
-    -- 吞吐
-    chunkSize = 256 * 1024,
-    stringCacheLimit = 8192,
-    progressInterval = 5000,
-    nodeLimit = 0,  -- 0 = 不设上限
-
-    -- 版式
-    dividerWidth = 52,
-    dividerChar = "-",
-    treeIndent = 4,
-    instanceNameWidth = 40,
-    classTagWidth = 20,
-    headerLabelWidth = 12,
-    fieldLabelWidth = 10,
-    artifactLabelWidth = 14,
-    histogramWidth = 24,
-    topClassCount = 12,
-    scriptIndexWidth = 3,
-    decimalPlaces = 2,
-
-    -- 行为
-    emitPaths = false,  -- true 时每个节点额外输出 "p" 完整路径
-    captureAttributes = true,
-    captureTags = true,
-    captureScripts = true,
-    emitBundle = true,
-    excludedServices = {
-        CoreGui = true,
-        CorePackages = true,
-        RobloxReplicatedStorage = true,
-        PluginGuiService = true,
-    },
-}
-
-local DIVIDER = string.rep(CONFIG.dividerChar, CONFIG.dividerWidth)
-local BANNER = string.rep(CONFIG.separatorChar, CONFIG.bannerWidth)
-
--- 实例类名 -> 图标
-local CLASS_ICONS = {
-    folder = "📁", model = "📁", configuration = "📁",
-    screengui = "🖥️", surfacegui = "🖥️", billboardgui = "🖥️", playergui = "🖥️",
-    frame = "🧩", scrollingframe = "🧩", viewportframe = "🧩", canvasgroup = "🧩",
-    imagelabel = "🖼️", imagebutton = "🖼️", decal = "🖼️", texture = "🖼️", sky = "🖼️",
-    textlabel = "📝", textbox = "📝", textbutton = "🎮",
-    modulescript = "⚙️", localscript = "⚙️", script = "⚙️",
-    players = "👥", workspace = "🌍", lighting = "💡", teams = "👥",
-    replicatedstorage = "🗄️", replicatedfirst = "🗄️", startergui = "🖥️",
-    starterpack = "🎒", starterplayer = "🎒", soundservice = "🔊",
-    chat = "💬", materialservice = "🎨", player = "🧑",
-    sound = "🔊", soundgroup = "🔊",
-    part = "🧱", meshpart = "🧱", wedgepart = "🧱", unionoperation = "🧱",
-    trusspart = "🧱", seat = "🪑",
-    particleemitter = "✨", beam = "✨", trail = "✨", highlight = "✨",
-    pointlight = "💡", spotlight = "💡", surfacelight = "💡",
-    animation = "🎬", animationcontroller = "🎬", animator = "🎬", humanoid = "🧍",
-    attachment = "📌", motor6d = "📌", weld = "📌", weldconstraint = "📌",
-    remotevent = "📦", remotefunction = "📦", bindableevent = "📦",
-    bindablefunction = "📦", unreliableRemoteEvent = "📦",
-}
-
-local function iconFor(instance)
-    if instance:IsA("LuaSourceContainer") then
-        return "⚙️"
-    end
-    if instance:IsA("ValueBase") then
-        return "🔒"
-    end
-    return CLASS_ICONS[string.lower(instance.ClassName)] or "❔"
-end
-
-local function fieldLine(label, value)
-    return "【" .. label .. "】：" .. tostring(value)
-end
-
---==========================================================================
--- 执行器能力
---==========================================================================
-local capabilities = {
-    properties = getproperties or get_properties or get_prop_names,
-    bytecode = getscriptbytecode,
-    decompile = decompile,
-    writeFile = writefile,
-    appendFile = appendfile,
-    makeFolder = makefolder,
-    clipboard = setclipboard or toclipboard or set_clipboard or (Clipboard and Clipboard.set),
-}
-
-local function logLine(text)
-    pcall(print, CONFIG.logPrefix .. text)
-end
-
-local function copyToClipboard(text)
-    if capabilities.clipboard then
-        pcall(capabilities.clipboard, text)
-    end
-end
-
-if not capabilities.writeFile or not capabilities.appendFile then
-    logLine("error | writefile and appendfile are required")
+-- GameDump v2：协作式分时采集；每次运行独立目录；从 README_AI.md 开始阅读导出物。
+-- 配置：getgenv().GAMEDUMP_CONFIG = { timeBudgetMs = 4, captureScripts = true }
+-- 执行器的原生 GetChildren / 文件 / 反编译调用不能抢占；预算限制两次让出之间的 Lua 工作。
+local environment = (type(getgenv) == "function" and getgenv()) or _G
+if environment.__GAMEDUMP_RUNNING then
+    warn("[GameDump] 已有导出进行中，请等待完成")
     return
 end
 
---==========================================================================
--- 文本格式化
---==========================================================================
-local paddingCache = {}
-
--- 中日韩字符按 2 列计算，避免中文标签把表格挤歪
-local function visualWidth(text)
-    if not text:find("[^\0-\127]") then
-        return #text
-    end
-    if not utf8 or not utf8.codes then
-        return #text
-    end
-    local width = 0
-    for _, code in utf8.codes(text) do
-        if code ~= 0xFE0F and code ~= 0x200D then
-            width = width + ((code >= 0x1100) and 2 or 1)
+local CONFIG = {
+    outputDir = "GameDump",
+    timeBudgetMs = 4,
+    checkpointInterval = 32,
+    chunkSize = 64 * 1024,
+    stringCacheLimit = 4096,
+    stringCacheBytes = 512 * 1024,
+    nodeLimit = 0,
+    progressInterval = 5000,
+    captureAttributes = true,
+    captureTags = true,
+    captureScripts = true,
+    decompileScripts = true,
+    captureBytecode = true,
+    emitPaths = false,
+    emitBundle = false,
+    maxErrorRecords = 1000,
+    treeMaxIndent = 40,
+    excludedServices = {
+        CoreGui = true, CorePackages = true,
+        RobloxReplicatedStorage = true, PluginGuiService = true,
+    },
+}
+local overrides = environment.GAMEDUMP_CONFIG
+if type(overrides) == "table" then
+    for key, value in pairs(overrides) do
+        if CONFIG[key] ~= nil and type(value) == type(CONFIG[key]) then
+            CONFIG[key] = value
         end
     end
-    return width
 end
-
-local function padRight(text, width)
-    local current = visualWidth(text)
-    -- 至少留一列间隔，避免超长名字和后面的值粘在一起
-    local missing = math.max(width, current + 1) - current
-    local padding = paddingCache[missing]
-    if not padding then
-        padding = string.rep(" ", missing)
-        paddingCache[missing] = padding
-    end
-    return text .. padding
+-- 所有外部配置先规范化，避免零预算、NaN 或负数破坏循环与缓冲区。
+local function bounded(name, minimum, maximum)
+    local value = CONFIG[name]
+    if value ~= value or value == math.huge or value == -math.huge then value = minimum end
+    CONFIG[name] = math.floor(math.max(minimum, math.min(maximum, value)))
 end
+bounded("timeBudgetMs", 1, 16)
+bounded("checkpointInterval", 1, 256)
+bounded("chunkSize", 4096, 262144)
+bounded("stringCacheLimit", 0, 16384)
+bounded("stringCacheBytes", 0, 4194304)
+bounded("nodeLimit", 0, 1000000000)
+bounded("progressInterval", 0, 1000000000)
+bounded("maxErrorRecords", 0, 10000)
+bounded("treeMaxIndent", 0, 100)
 
-local function formatCount(value)
-    local digits = tostring(math.floor(value))
-    local grouped = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-    return grouped:sub(1, 1) == "," and grouped:sub(2) or grouped
-end
-
-local DECIMAL_FORMAT = "%." .. CONFIG.decimalPlaces .. "f"
-
-local function formatBytes(byteCount)
-    if byteCount < 1024 then
-        return byteCount .. " B"
-    end
-    if byteCount < 1048576 then
-        return string.format(DECIMAL_FORMAT .. " KB", byteCount / 1024)
-    end
-    return string.format(DECIMAL_FORMAT .. " MB", byteCount / 1048576)
-end
-
-local function formatDuration(seconds)
-    if seconds < 60 then
-        return string.format(DECIMAL_FORMAT .. "s", seconds)
-    end
-    return string.format("%dm%02ds", math.floor(seconds / 60), math.floor(seconds % 60))
-end
-
---==========================================================================
--- JSON 编码
---==========================================================================
-local ESCAPE_SEQUENCES = {
-    ['"'] = '\\"',
-    ["\\"] = "\\\\",
-    ["\n"] = "\\n",
-    ["\r"] = "\\r",
-    ["\t"] = "\\t",
+local capabilities = {
+    properties = getproperties or get_properties or get_prop_names,
+    bytecode = getscriptbytecode, decompile = decompile,
+    writeFile = writefile, appendFile = appendfile, makeFolder = makefolder,
+    isFolder = isfolder, isFile = isfile,
 }
+for key, value in pairs(capabilities) do
+    if type(value) ~= "function" then capabilities[key] = nil end
+end
+local waitForFrame = task and task.wait
+if type(waitForFrame) ~= "function" or not capabilities.writeFile
+    or not capabilities.appendFile or not capabilities.makeFolder then
+    warn("[GameDump] 需要 task.wait、writefile、appendfile 和 makefolder")
+    return
+end
 
-local stringCache, stringCacheSize = {}, 0
+local startedAt = os.clock()
+local sliceStart, operations, yieldCount, maxSliceSeconds = startedAt, 0, 0, 0
+local function checkpoint(force)
+    operations = operations + 1
+    if not force and operations < CONFIG.checkpointInterval then return end
+    operations = 0
+    local elapsed = os.clock() - sliceStart
+    if force or elapsed >= CONFIG.timeBudgetMs / 1000 then
+        maxSliceSeconds = math.max(maxSliceSeconds, elapsed)
+        waitForFrame()
+        yieldCount = yieldCount + 1
+        sliceStart = os.clock()
+    end
+end
 
+local HttpService = game:GetService("HttpService")
+local CollectionService = game:GetService("CollectionService")
+local function json(value) return HttpService:JSONEncode(value) end
+local function log(text) pcall(print, "[GameDump] " .. text) end
+local function callFile(fn, path, content)
+    local ok, result = pcall(fn, path, content)
+    if not ok or result == false then
+        error("文件操作失败：" .. path .. " | " .. tostring(result), 0)
+    end
+    checkpoint(true)
+end
+
+-- 场景采用流式 JSON；小型清单采用 Roblox JSONEncode。
+local ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+local stringCache, cacheEntries, cacheBytes = {}, 0, 0
 local function encodeString(text)
     local cached = stringCache[text]
-    if cached then
-        return cached
-    end
-
-    local encoded
-    if text:find('[%c"\\]') then
-        encoded = '"' .. text:gsub('[%c"\\]', function(char)
-            return ESCAPE_SEQUENCES[char] or string.format("\\u%04x", char:byte())
-        end) .. '"'
-    else
-        encoded = '"' .. text .. '"'
-    end
-
-    if stringCacheSize < CONFIG.stringCacheLimit then
+    if cached then return cached end
+    local encoded = '"' .. text:gsub('[%c"\\]', function(char)
+        return ESCAPES[char] or string.format("\\u%04x", char:byte())
+    end) .. '"'
+    if #text <= 256 and cacheEntries < CONFIG.stringCacheLimit
+        and cacheBytes + #text + #encoded <= CONFIG.stringCacheBytes then
         stringCache[text] = encoded
-        stringCacheSize = stringCacheSize + 1
+        cacheEntries = cacheEntries + 1
+        cacheBytes = cacheBytes + #text + #encoded
     end
     return encoded
 end
-
 local function encodeNumber(value)
-    if value ~= value or value == math.huge or value == -math.huge then
-        return "null"
-    end
+    if value ~= value or value == math.huge or value == -math.huge then return "null" end
     return tostring(value)
 end
-
-local function encodeVector2(vector)
-    return "[" .. encodeNumber(vector.X) .. "," .. encodeNumber(vector.Y) .. "]"
+local function encodeNumbers(values)
+    for index, value in ipairs(values) do values[index] = encodeNumber(value) end
+    return "[" .. table.concat(values, ",") .. "]"
 end
-
-local function encodeVector3(vector)
-    return "[" .. encodeNumber(vector.X) .. ","
-        .. encodeNumber(vector.Y) .. ","
-        .. encodeNumber(vector.Z) .. "]"
-end
-
-local function encodeColor(color)
-    return "[" .. math.floor(color.R * 255 + 0.5) .. ","
-        .. math.floor(color.G * 255 + 0.5) .. ","
-        .. math.floor(color.B * 255 + 0.5) .. "]"
-end
-
--- NumberSequence 与 ColorSequence 的键点结构不同，用 hasEnvelope 区分
-local function encodeSequence(sequence, hasEnvelope)
-    local points = {}
-    for _, keypoint in ipairs(sequence.Keypoints) do
-        if hasEnvelope then
-            points[#points + 1] = "[" .. encodeNumber(keypoint.Time) .. ","
-                .. encodeNumber(keypoint.Value) .. ","
-                .. encodeNumber(keypoint.Envelope) .. "]"
-        else
-            points[#points + 1] = "[" .. encodeNumber(keypoint.Time) .. ","
-                .. encodeColor(keypoint.Value) .. "]"
-        end
+local function encodeVector(value) return encodeNumbers({value.X, value.Y, value.Z}) end
+local function encodeColor(value) return encodeNumbers({value.R, value.G, value.B}) end
+local function pathSegmentsOf(instance)
+    local segments, seen = {}, {}
+    while instance and instance ~= game and not seen[instance] do
+        seen[instance] = true
+        segments[#segments + 1] = instance.Name
+        instance = instance.Parent
+        checkpoint()
     end
-    return "[" .. table.concat(points, ",") .. "]"
+    for index = 1, math.floor(#segments / 2) do
+        local other = #segments - index + 1
+        segments[index], segments[other] = segments[other], segments[index]
+    end
+    return segments
 end
-
--- 未知类型退化为字符串，保证不丢字段
 local function encodeValue(value)
-    local valueType = typeof(value)
-
-    if valueType == "number" then return encodeNumber(value) end
-    if valueType == "string" then return encodeString(value) end
-    if valueType == "boolean" then return tostring(value) end
-    if valueType == "Vector2" then return encodeVector2(value) end
-    if valueType == "Vector3" then return encodeVector3(value) end
-    if valueType == "Color3" then return encodeColor(value) end
-    if valueType == "BrickColor" then return encodeString(value.Name) end
-    if valueType == "EnumItem" then return encodeString(value.Name) end
-    if valueType == "CFrame" then return encodeVector3(value.Position) end
-    if valueType == "NumberSequence" then return encodeSequence(value, true) end
-    if valueType == "ColorSequence" then return encodeSequence(value, false) end
-
-    if valueType == "UDim2" then
-        return "[" .. encodeNumber(value.X.Scale) .. "," .. encodeNumber(value.X.Offset) .. ","
-            .. encodeNumber(value.Y.Scale) .. "," .. encodeNumber(value.Y.Offset) .. "]"
+    local kind = typeof(value)
+    if kind == "nil" then return "null" end
+    if kind == "number" then return encodeNumber(value) end
+    if kind == "string" then return encodeString(value) end
+    if kind == "boolean" then return tostring(value) end
+    if kind == "Vector3" then return encodeVector(value) end
+    if kind == "Vector2" then return encodeNumbers({value.X, value.Y}) end
+    if kind == "Color3" then return encodeColor(value) end
+    if kind == "CFrame" then return encodeNumbers({value:GetComponents()}) end
+    if kind == "BrickColor" then return encodeString(value.Name) end
+    if kind == "EnumItem" then return encodeString(tostring(value)) end
+    if kind == "Instance" then
+        return '{"$type":"Instance","pathSegments":' .. json(pathSegmentsOf(value)) .. '}'
     end
-    if valueType == "UDim" then
-        return "[" .. encodeNumber(value.Scale) .. "," .. encodeNumber(value.Offset) .. "]"
+    if kind == "UDim2" then return encodeNumbers({value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset}) end
+    if kind == "UDim" then return encodeNumbers({value.Scale, value.Offset}) end
+    if kind == "Rect" then return encodeNumbers({value.Min.X, value.Min.Y, value.Max.X, value.Max.Y}) end
+    if kind == "NumberRange" then return encodeNumbers({value.Min, value.Max}) end
+    if kind == "Ray" then return "[" .. encodeVector(value.Origin) .. "," .. encodeVector(value.Direction) .. "]" end
+    if kind == "PhysicalProperties" then
+        return encodeNumbers({value.Density, value.Friction, value.Elasticity, value.FrictionWeight, value.ElasticityWeight})
     end
-    if valueType == "Rect" then
-        return "[" .. encodeNumber(value.Min.X) .. "," .. encodeNumber(value.Min.Y) .. ","
-            .. encodeNumber(value.Max.X) .. "," .. encodeNumber(value.Max.Y) .. "]"
+    if kind == "Font" or kind == "FontFace" then
+        return "[" .. encodeString(value.Family) .. "," .. encodeString(value.Weight.Name)
+            .. "," .. encodeString(value.Style.Name) .. "]"
     end
-    if valueType == "NumberRange" then
-        return "[" .. encodeNumber(value.Min) .. "," .. encodeNumber(value.Max) .. "]"
+    if kind == "NumberSequence" or kind == "ColorSequence" then
+        local points = {}
+        for index, point in ipairs(value.Keypoints) do
+            if kind == "NumberSequence" then
+                points[index] = encodeNumbers({point.Time, point.Value, point.Envelope})
+            else
+                points[index] = "[" .. encodeNumber(point.Time) .. "," .. encodeColor(point.Value) .. "]"
+            end
+            checkpoint()
+        end
+        return "[" .. table.concat(points, ",") .. "]"
     end
-    if valueType == "PhysicalProperties" then
-        return "[" .. encodeNumber(value.Density) .. "," .. encodeNumber(value.Friction) .. ","
-            .. encodeNumber(value.Elasticity) .. "," .. encodeNumber(value.FrictionWeight) .. ","
-            .. encodeNumber(value.ElasticityWeight) .. "]"
-    end
-    if valueType == "FontFace" then
-        local weight = value.Weight and tostring(value.Weight.Name) or ""
-        local style = value.Style and tostring(value.Style.Name) or ""
-        return "[" .. encodeString(value.Family) .. ","
-            .. encodeString(weight) .. "," .. encodeString(style) .. "]"
-    end
-    if valueType == "Ray" then
-        return "[" .. encodeVector3(value.Origin) .. "," .. encodeVector3(value.Direction) .. "]"
-    end
-
-    local ok, text = pcall(tostring, value)
-    return ok and text and encodeString(text) or "null"
+    return '{"$type":' .. encodeString(kind) .. ',"text":' .. encodeString(tostring(value)) .. '}'
 end
 
---==========================================================================
--- 字符串驻留：类名 / 属性名 -> 数字 ID
---==========================================================================
-local classPool, classLookup = {}, {}
-local keyPool, keyLookup = {}, {}
-
-local function intern(pool, lookup, value)
-    local id = lookup[value]
-    if id then
-        return id
-    end
+local FALLBACK_PROPERTIES = {
+    "Archivable", "Anchored", "CanCollide", "CanTouch", "CanQuery", "CastShadow",
+    "Massless", "Reflectance", "Transparency", "Size", "Position", "Orientation",
+    "CFrame", "Color", "Material", "Shape", "CollisionGroup", "AnchorPoint",
+    "BackgroundColor3", "BackgroundTransparency", "BorderColor3", "BorderSizePixel",
+    "ZIndex", "Visible", "Rotation", "ClipsDescendants", "LayoutOrder", "AutomaticSize",
+    "Image", "ImageColor3", "ImageTransparency", "ScaleType", "SliceCenter", "TileSize",
+    "Text", "TextSize", "TextColor3", "FontFace", "TextScaled", "TextWrapped",
+    "TextXAlignment", "TextYAlignment", "RichText", "TextTransparency",
+    "TextStrokeTransparency", "LineHeight", "MeshId", "TextureID", "MeshType", "Scale",
+    "Offset", "Texture", "Color3", "SoundId", "Volume", "Looped", "PlaybackSpeed",
+    "SoundGroup", "Brightness", "Range", "Enabled", "Shadows", "Angle", "Face",
+    "FieldOfView", "CameraType", "Value", "MaxValue", "MinValue", "Disabled",
+    "RequiresHandle", "ToolTip",
+}
+local propertyCache, classPool, classLookup, keyPool, keyLookup = {}, {}, {}, {}, {}
+local function intern(pool, lookup, name)
+    local id = lookup[name]
+    if id ~= nil then return id end
     id = #pool
-    pool[id + 1] = value
-    lookup[value] = id
+    pool[id + 1], lookup[name] = name, id
     return id
 end
 
---==========================================================================
--- 属性名
---==========================================================================
--- 执行器没有 getproperties 时的兜底属性集合
-local FALLBACK_PROPERTY_NAMES = {
-    "Name", "Archivable", "Parent", "Anchored", "CanCollide", "CanTouch",
-    "CastShadow", "Massless", "Reflectance", "Transparency", "Size", "Position",
-    "Orientation", "CFrame", "Color", "Material", "Shape", "TopSurface",
-    "BottomSurface", "CollisionGroupId", "AnchorPoint", "BackgroundColor3",
-    "BackgroundTransparency", "BorderColor3", "BorderSizePixel", "ZIndex",
-    "Visible", "Rotation", "ClipsDescendants", "LayoutOrder", "AutomaticSize",
-    "Image", "ImageColor3", "ImageTransparency", "ScaleType", "SliceCenter",
-    "TileSize", "Text", "TextSize", "TextColor3", "Font", "TextScaled",
-    "TextWrapped", "TextXAlignment", "TextYAlignment", "RichText",
-    "TextTransparency", "TextStrokeTransparency", "LineHeight", "MeshId",
-    "TextureID", "MeshType", "Scale", "Offset", "Texture", "Color3", "SoundId",
-    "Volume", "Looped", "PlaybackSpeed", "SoundGroup", "Brightness", "Range",
-    "Enabled", "Shadows", "Angle", "Face", "FieldOfView", "CameraType", "Value",
-    "MaxValue", "MinValue", "Disabled", "RequiresHandle", "ToolTip",
-}
-
--- 属性集合是类级信息，按 ClassName 缓存即可
-local propertyCache = {}
-
-local function propertyNamesOf(instance)
-    local className = instance.ClassName
-    local cached = propertyCache[className]
-    if cached then
-        return cached.names, cached.isComplete
+local outputDir, manifest, errorWriter, summary
+local errorCount, errorRecords, suppressedErrors = 0, 0, 0
+local errorKinds, writers = {}, {}
+local function newWriter(relativePath)
+    local writer = {path = outputDir .. "/" .. relativePath, relativePath = relativePath, chunks = {}, size = 0, bytes = 0}
+    callFile(capabilities.writeFile, writer.path, "")
+    function writer:flush()
+        if self.size == 0 then return end
+        -- 写成功后再清空缓冲；失败立即停止，不能继续伪造完整 JSON。
+        callFile(capabilities.appendFile, self.path, table.concat(self.chunks))
+        self.bytes = self.bytes + self.size
+        self.chunks, self.size = {}, 0
     end
-
+    function writer:append(text)
+        self.chunks[#self.chunks + 1] = text
+        self.size = self.size + #text
+        if self.size >= CONFIG.chunkSize then self:flush() end
+    end
+    writers[#writers + 1] = writer
+    return writer
+end
+local function recordError(stage, nodeId, message, property)
+    errorCount = errorCount + 1
+    errorKinds[stage] = (errorKinds[stage] or 0) + 1
+    if errorRecords >= CONFIG.maxErrorRecords then
+        suppressedErrors = suppressedErrors + 1
+        return
+    end
+    local record = {stage = stage, nodeId = nodeId, message = tostring(message):sub(1, 1024), property = property}
+    errorWriter:append(json(record) .. "\n")
+    errorRecords = errorRecords + 1
+end
+local function propertyNamesOf(instance, className, nodeId)
+    if propertyCache[className] then return propertyCache[className] end
+    local names, seen, mode = {}, {}, "fallback"
     if capabilities.properties then
         local ok, reported = pcall(capabilities.properties, instance)
         if ok and type(reported) == "table" then
-            local names = {}
             for key, value in pairs(reported) do
-                if type(value) == "string" then
-                    names[#names + 1] = value
-                elseif type(key) == "number" then
-                    names[#names + 1] = tostring(value)
+                -- 同时兼容 {"Name", ...} 和 {Name = 值, ...}；值为字符串也不能当作属性名。
+                local name = type(key) == "string" and key or (type(value) == "string" and value or nil)
+                if name and name ~= "Name" and name ~= "ClassName" and name ~= "Parent"
+                    and name ~= "Source" and not seen[name] then
+                    seen[name], names[#names + 1] = true, name
                 end
+                checkpoint()
             end
-            if #names > 0 then
-                propertyCache[className] = { names = names, isComplete = true }
-                return names, true
-            end
-        end
-    end
-
-    propertyCache[className] = { names = FALLBACK_PROPERTY_NAMES, isComplete = false }
-    return FALLBACK_PROPERTY_NAMES, false
-end
-
---==========================================================================
--- 输出目录：GameDump/<地图编号>_<日期_时间>
---==========================================================================
-local placeId = tostring(game.PlaceId)
-local rootDir = CONFIG.outputDir
-local folderStamp = os.date(CONFIG.folderDateFormat) or os.date("%Y-%m-%d")
-local runFolder = placeId .. "_" .. folderStamp
-
-if CONFIG.datedFolders ~= false then
-    CONFIG.outputDir = rootDir .. "/" .. runFolder
-    -- 先建根目录再建子目录，执行器不支持递归 mkdir 也不会失败
-    pcall(capabilities.makeFolder, rootDir)
-    pcall(capabilities.makeFolder, CONFIG.outputDir)
-else
-    runFolder = rootDir
-end
-
---==========================================================================
--- 流式输出
---==========================================================================
-local mapPath = CONFIG.outputDir .. "/" .. CONFIG.mapFileName
-local treePath = CONFIG.outputDir .. "/" .. CONFIG.treeFileName
-
-local jsonBuffer, jsonBufferSize, jsonByteCount = {}, 0, 0
-local treeBuffer, treeBufferSize, treeByteCount = {}, 0, 0
-local bundleBuffer, bundleBufferSize, bundleByteCount = {}, 0, 0
-
-local function flushJsonBuffer()
-    if jsonBufferSize == 0 then
-        return
-    end
-    local chunk = table.concat(jsonBuffer)
-    jsonBuffer, jsonBufferSize = {}, 0
-    pcall(capabilities.appendFile, mapPath, chunk)
-end
-
-local function flushTreeBuffer()
-    if treeBufferSize == 0 then
-        return
-    end
-    local chunk = table.concat(treeBuffer)
-    treeBuffer, treeBufferSize = {}, 0
-    pcall(capabilities.appendFile, treePath, chunk)
-end
-
-local function flushBundleBuffer()
-    if bundleBufferSize == 0 then
-        return
-    end
-    local chunk = table.concat(bundleBuffer)
-    bundleBuffer, bundleBufferSize = {}, 0
-    pcall(capabilities.appendFile, CONFIG.outputDir .. "/" .. CONFIG.bundleFileName, chunk)
-end
-
-local function appendBundle(text)
-    text = text .. "\n"
-    bundleByteCount = bundleByteCount + #text
-    bundleBuffer[#bundleBuffer + 1] = text
-    bundleBufferSize = bundleBufferSize + #text
-    if bundleBufferSize >= CONFIG.chunkSize then
-        flushBundleBuffer()
-    end
-end
-
-local function appendJson(text)
-    jsonByteCount = jsonByteCount + #text
-    jsonBuffer[#jsonBuffer + 1] = text
-    jsonBufferSize = jsonBufferSize + #text
-    if jsonBufferSize >= CONFIG.chunkSize then
-        flushJsonBuffer()
-    end
-end
-
-local function appendTree(text)
-    treeByteCount = treeByteCount + #text
-    treeBuffer[#treeBuffer + 1] = text
-    treeBufferSize = treeBufferSize + #text
-    if treeBufferSize >= CONFIG.chunkSize then
-        flushTreeBuffer()
-    end
-end
-
---==========================================================================
--- 采集
---==========================================================================
-local startedAt = os.clock()
-local jobId = tostring(game.JobId)
-local timestamp = os.date(CONFIG.timestampFormat)
-
-pcall(capabilities.makeFolder, CONFIG.outputDir)
-pcall(capabilities.writeFile, mapPath, "")
-pcall(capabilities.writeFile, treePath, "")
-
-logLine(("place %s | job %s | %s | dir %s"):format(placeId, jobId, timestamp, runFolder))
-
-appendJson('{"placeId":' .. encodeNumber(game.PlaceId)
-    .. ',"jobId":' .. encodeString(jobId) .. ',"nodes":[')
-
-appendTree(BANNER .. "\n")
-appendTree(fieldLine("目录树状结构", timestamp) .. "\n")
-appendTree(fieldLine("场景标识", placeId) .. "\n")
-appendTree(fieldLine("会话标识", jobId) .. "\n")
-appendTree(BANNER .. "\n\n")
-
-local sourceContainers = {}
-local classHistogram = {}
-local nodeCount, maxDepth = 0, 0
-local firstNode, firstRoot = true, true
-local truncated = false
-local fullPropertyMode = false
-
-local function serializeNode(instance, instancePath, children, depth)
-    local parts = {
-        '{"d":' .. depth,
-        ',"c":' .. intern(classPool, classLookup, instance.ClassName),
-        ',"n":' .. encodeString(instance.Name),
-        ',"o":{',
-    }
-    local separator = ""
-
-    local propertyNames, isComplete = propertyNamesOf(instance)
-    if isComplete then
-        fullPropertyMode = true
-    end
-
-    pcall(function()
-        for _, propertyName in ipairs(propertyNames) do
-            local value = instance[propertyName]
-            if value ~= nil then
-                parts[#parts + 1] = separator .. '"'
-                    .. intern(keyPool, keyLookup, propertyName) .. '":'
-                    .. encodeValue(value)
-                separator = ","
-            end
-        end
-    end)
-
-    if CONFIG.captureAttributes then
-        local ok, attributes = pcall(function() return instance:GetAttributes() end)
-        if ok and type(attributes) == "table" then
-            for attributeName, attributeValue in pairs(attributes) do
-                parts[#parts + 1] = separator .. '"'
-                    .. intern(keyPool, keyLookup, "@" .. tostring(attributeName)) .. '":'
-                    .. encodeValue(attributeValue)
-                separator = ","
-            end
-        end
-    end
-
-    if CONFIG.captureTags then
-        local ok, tags = pcall(function() return CollectionService:GetTags(instance) end)
-        if ok and type(tags) == "table" and #tags > 0 then
-            local encoded = {}
-            for index, tag in ipairs(tags) do
-                encoded[index] = encodeString(tag)
-            end
-            parts[#parts + 1] = separator .. '"'
-                .. intern(keyPool, keyLookup, "#tags") .. '":[' .. table.concat(encoded, ",") .. "]"
-        end
-    end
-
-    if CONFIG.emitPaths then
-        parts[#parts + 1] = ',"p":' .. encodeString(instancePath)
-    end
-
-    parts[#parts + 1] = "}"
-
-    if #children > 0 then
-        local childNames = {}
-        for index, child in ipairs(children) do
-            childNames[index] = encodeString(child.Name)
-        end
-        parts[#parts + 1] = ',"k":[' .. table.concat(childNames, ",") .. "]"
-    end
-
-    parts[#parts + 1] = "}"
-    appendJson(table.concat(parts))
-end
-
-local function traverse(rootInstance)
-    local stack = { { instance = rootInstance, path = rootInstance.Name, depth = 0 } }
-
-    while #stack > 0 do
-        local frame = table.remove(stack)
-        local instance = frame.instance
-        nodeCount = nodeCount + 1
-
-        if CONFIG.nodeLimit > 0 and nodeCount > CONFIG.nodeLimit then
-            truncated = true
-            return
-        end
-
-        if CONFIG.progressInterval > 0 and nodeCount % CONFIG.progressInterval == 0 then
-            local elapsed = os.clock() - startedAt
-            logLine(("%s nodes | %s | %s nodes/s"):format(
-                formatCount(nodeCount),
-                formatDuration(elapsed),
-                formatCount(nodeCount / math.max(elapsed, 0.001))))
-        end
-
-        local children = instance:GetChildren()
-
-        if frame.depth > maxDepth then
-            maxDepth = frame.depth
-        end
-        classHistogram[instance.ClassName] = (classHistogram[instance.ClassName] or 0) + 1
-
-        if frame.depth == 0 then
-            if not firstRoot then
-                appendTree("\n")
-            end
-            firstRoot = false
-        end
-
-        local classTag = "[" .. instance.ClassName .. "]"
-        if #children > 0 then
-            classTag = padRight(classTag, CONFIG.classTagWidth) .. "(" .. #children .. ")"
-        end
-
-        appendTree(padRight(string.rep(" ", frame.depth * CONFIG.treeIndent)
-            .. iconFor(instance) .. " " .. instance.Name, CONFIG.instanceNameWidth)
-            .. classTag .. "\n")
-
-        if not firstNode then
-            appendJson(",")
-        end
-        firstNode = false
-        serializeNode(instance, frame.path, children, frame.depth)
-
-        if CONFIG.captureScripts and instance:IsA("LuaSourceContainer") then
-            sourceContainers[#sourceContainers + 1] = {
-                instance = instance,
-                path = frame.path,
-            }
-        end
-
-        for index = #children, 1, -1 do
-            stack[#stack + 1] = {
-                instance = children[index],
-                path = frame.path .. "." .. children[index].Name,
-                depth = frame.depth + 1,
-            }
-        end
-    end
-end
-
--- 服务列表动态枚举，按名称排序保证输出稳定
-local services = {}
-for _, service in ipairs(game:GetChildren()) do
-    if not CONFIG.excludedServices[service.Name] then
-        services[#services + 1] = service
-    end
-end
-table.sort(services, function(left, right) return left.Name < right.Name end)
-
-for _, service in ipairs(services) do
-    pcall(traverse, service)
-end
-
-local classJson, keyJson = {}, {}
-for index, value in ipairs(classPool) do classJson[index] = encodeString(value) end
-for index, value in ipairs(keyPool) do keyJson[index] = encodeString(value) end
-
-appendJson('],"dict":{"c":[' .. table.concat(classJson, ",")
-    .. '],"k":[' .. table.concat(keyJson, ",") .. ']}}')
-
-flushJsonBuffer()
-
-local elapsedSoFar = os.clock() - startedAt
-appendTree("\n" .. BANNER .. "\n")
-appendTree(fieldLine("结构结束", timestamp) .. "\n")
-appendTree(fieldLine("总耗时", string.format("%d MS", math.floor(elapsedSoFar * 1000))) .. "\n")
-appendTree(fieldLine("总实例数", formatCount(nodeCount)) .. "\n")
-appendTree(fieldLine("总类数", formatCount(#classPool)) .. "\n")
-appendTree(fieldLine("最大深度", maxDepth) .. "\n")
-appendTree(fieldLine("脚本数", formatCount(#sourceContainers)) .. "\n")
-appendTree(BANNER .. "\n")
-flushTreeBuffer()
-
---==========================================================================
--- 脚本源码
---==========================================================================
-local writtenScripts, failedScripts = 0, 0
-
-if CONFIG.captureScripts and #sourceContainers > 0 then
-    local scriptsDir = CONFIG.outputDir .. "/" .. CONFIG.scriptsDirName
-    pcall(capabilities.makeFolder, scriptsDir)
-
-    if CONFIG.emitBundle then
-        pcall(capabilities.writeFile, CONFIG.outputDir .. "/" .. CONFIG.bundleFileName, "")
-        appendBundle(BANNER)
-        appendBundle(fieldLine("文件整合", CONFIG.title))
-        appendBundle(fieldLine("扫描时间", timestamp))
-        appendBundle(fieldLine("脚本数量", formatCount(#sourceContainers)))
-        appendBundle(BANNER)
-        appendBundle("")
-    end
-
-    local indexLines = {}
-
-    for position, source in ipairs(sourceContainers) do
-        local safeName = source.path:gsub("[^%w%_%-%.]", "_")
-        local fileName = string.format("%0" .. CONFIG.scriptIndexWidth .. "d_%s",
-            position, safeName)
-
-        local extension, content
-        if capabilities.decompile then
-            local ok, decompiled = pcall(capabilities.decompile, source.instance)
-            if ok and type(decompiled) == "string" and #decompiled > 0 then
-                extension, content = "lua", decompiled
-            end
-        end
-        if not extension and capabilities.bytecode then
-            local ok, bytecode = pcall(capabilities.bytecode, source.instance)
-            if ok and type(bytecode) == "string" and #bytecode > 0 then
-                extension, content = "luac", bytecode
-            end
-        end
-
-        if extension then
-            local fullName = fileName .. "." .. extension
-            if pcall(capabilities.writeFile, scriptsDir .. "/" .. fullName, content) then
-                writtenScripts = writtenScripts + 1
-                indexLines[#indexLines + 1] = fullName .. "\t" .. source.path
-
-                if CONFIG.emitBundle then
-                    appendBundle("【文件信息】")
-                    appendBundle(fieldLine("完整路径", source.path))
-                    appendBundle(fieldLine("相对路径", "/" .. source.path:gsub("%.", "/")))
-                    appendBundle(fieldLine("文件名", source.instance.Name))
-                    appendBundle(fieldLine("文件大小",
-                        formatCount(#content) .. " B (" .. formatBytes(#content) .. ")"))
-                    appendBundle(BANNER)
-                    appendBundle("【文件内容】：")
-                    appendBundle(content)
-                    appendBundle("【该文件结束】")
-                    appendBundle(BANNER)
-                    appendBundle("")
-                end
-            else
-                failedScripts = failedScripts + 1
-            end
+            if next(reported) ~= nil then mode = "reported" end
         else
-            failedScripts = failedScripts + 1
+            recordError("property_discovery", nodeId, reported)
         end
     end
-
-    pcall(capabilities.writeFile, scriptsDir .. "/" .. CONFIG.scriptIndexName,
-        table.concat(indexLines, "\n"))
-
-    if CONFIG.emitBundle then
-        flushBundleBuffer()
+    if mode == "fallback" then
+        -- 基础表按类探测一次，避免对每个 Part 重复触发几十次不存在属性异常。
+        names = {}
+        for _, name in ipairs(FALLBACK_PROPERTIES) do
+            local ok = pcall(function() return instance[name] end)
+            if ok then names[#names + 1] = name end
+            checkpoint()
+        end
     end
+    table.sort(names)
+    local entries = {}
+    for index, name in ipairs(names) do
+        entries[index] = {name = name, key = encodeString(tostring(intern(keyPool, keyLookup, name)))}
+    end
+    local cached = {entries = entries, mode = mode}
+    propertyCache[className] = cached
+    return cached
 end
 
---==========================================================================
--- 格式说明
---==========================================================================
-local FORMAT_DOCUMENT = [==[
-GameDump 压缩格式 v1
-====================
+local function makeDirectory(path, mustCreate)
+    if capabilities.isFolder then
+        local ok, exists = pcall(capabilities.isFolder, path)
+        if not ok then error("目录检查失败：" .. path .. " | " .. tostring(exists), 0) end
+        if exists then return false end
+    end
+    local ok, result = pcall(capabilities.makeFolder, path)
+    if not ok or result == false then
+        -- 没有 isfolder 时，父目录可能已经存在且 makefolder 会把“已存在”报成错误；
+        -- 已知父目录允许继续，真正的新运行目录必须创建成功，避免写入旧结果。
+        if mustCreate then error("目录创建失败：" .. path .. " | " .. tostring(result), 0) end
+        if capabilities.isFolder then error("目录创建失败：" .. path .. " | " .. tostring(result), 0) end
+        return false
+    end
+    checkpoint(true)
+    return true
+end
+local function prepareDirectory()
+    local root = CONFIG.outputDir:gsub("\\", "/"):gsub("/+$", "")
+    if root == "" or root:sub(1, 1) == "/" or root:find(":", 1, true) then
+        error("outputDir 必须是执行器工作区内的相对目录", 0)
+    end
+    local current = ""
+    for segment in root:gmatch("[^/]+") do
+        if segment == "." or segment == ".." then error("outputDir 不允许 . 或 ..", 0) end
+        current = current == "" and segment or current .. "/" .. segment
+        makeDirectory(current)
+    end
+    root = current .. "/" .. tostring(game.PlaceId)
+    makeDirectory(root)
+    environment.__GAMEDUMP_SEQUENCE = (tonumber(environment.__GAMEDUMP_SEQUENCE) or 0) + 1
+    local ok, guid = pcall(function() return HttpService:GenerateGUID(false) end)
+    if not ok or type(guid) ~= "string" or guid == "" then
+        -- 无 GUID 时依赖目录检查保证跨会话不覆盖；不能验证唯一性就停止。
+        if not capabilities.isFolder then error("没有 GUID 或 isfolder，无法保证运行目录唯一", 0) end
+        guid = tostring(environment.__GAMEDUMP_SEQUENCE) .. "_" .. tostring(math.floor(os.clock() * 1000000))
+    end
+    local base = os.date("!%Y%m%dT%H%M%SZ") .. "_" .. guid:gsub("[^%w_-]", "")
+    local candidate, suffix = root .. "/" .. base, 0
+    if capabilities.isFolder then
+        while true do
+            local checked, exists = pcall(capabilities.isFolder, candidate)
+            if not checked then error("运行目录检查失败：" .. tostring(exists), 0) end
+            if not exists then break end
+            suffix = suffix + 1
+            candidate = root .. "/" .. base .. "_" .. suffix
+            checkpoint()
+        end
+    end
+    outputDir = candidate
+    makeDirectory(outputDir, true)
+    makeDirectory(outputDir .. "/scene", true)
+    makeDirectory(outputDir .. "/scripts", true)
+    makeDirectory(outputDir .. "/reports", true)
+end
 
-map.json
-  { "placeId": 数字, "jobId": "字符串", "nodes": [节点...],
-    "dict": { "c": [类名...], "k": [属性名...] } }
+local AI_DOCUMENT = [==[# GameDump v2 阅读入口
 
-节点（数组顺序 = 深度优先前序，与 tree.txt 一致）
-  d  深度，0 = 服务根
-  c  类名 ID   -> dict.c[c]
-  n  实例名
-  o  属性表    { "属性ID": 值 } -> dict.k[属性ID]
-  k  子对象名数组（原始顺序）
-  p  可选，完整路径（仅 emitPaths = true）
+先读取 manifest.json，确认 schemaVersion=2 和 status，再读取 reports/summary.json。
+status=complete 表示已完成所选采集范围且无已记录错误；partial 表示截断或采集/脚本错误；
+running / failed 表示尚未完成或致命失败，不能把残留 JSON 当作完整数据。
+complete 不代表服务器全部内容：仅包含客户端当时可见且未排除的实例。流式加载、运行中增删、
+权限和执行器能力都会影响覆盖；这是一段时间内的遍历结果，不是原子快照。
 
-值编码
-  数字 / 布尔        原样
-  Vector2 / Vector3  [x, y(, z)]
-  Color3             [r, g, b]（0-255）
-  UDim2              [xScale, xOffset, yScale, yOffset]
-  UDim               [scale, offset]
-  CFrame             [x, y, z]
-  EnumItem           字符串
-  Rect               [minX, minY, maxX, maxY]
-  NumberRange        [min, max]
-  NumberSequence     [[time, value, envelope], ...]
-  ColorSequence      [[time, [r,g,b]], ...]
-  PhysicalProperties [density, friction, elasticity, fw, ew]
-  FontFace           [family, weight, style]
-  其他               字符串（tostring）
+## 目录与读取顺序
+每次运行写入一个独立目录：`GameDump/<placeId>/<UTC时间戳>_<GUID>/`，
+例如 `GameDump/123456/20261210T004746Z_a1b2c3/`。时间戳便于按时间排序，GUID 防止同秒运行互相覆盖；
+目录创建或唯一性检查失败时应停止，不可改写旧运行结果。输出树：
+```text
+<运行目录>/
+├── README_AI.md
+├── manifest.json
+├── scene/
+│   ├── map.json
+│   └── tree.txt
+├── scripts/
+│   ├── index.json
+│   ├── node_00000001_ModuleScript_example.luau
+│   └── bundle.txt (可选，仅源码文本)
+└── reports/
+    ├── summary.json
+    └── errors.jsonl
+```
 
-还原（Python）
-  import json
-  d = json.load(open("map.json", encoding="utf-8"))
-  cls, key = d["dict"]["c"], d["dict"]["k"]
-  stack = []
-  for n in d["nodes"]:
-      del stack[n["d"]:]
-      path = ".".join(stack + [n["n"]])
-      stack.append(n["n"])
-      props = {key[int(k)]: v for k, v in n["o"].items()}
-      print(path, cls[n["c"]], props)
+## 文件与读取顺序
+1. `manifest.json`：格式版本、运行 ID、状态、文件相对路径、实际配置和能力。
+2. `reports/summary.json`：节点/脚本计数、截断、属性覆盖、错误数、计时和让出次数。
+3. `scene/map.json`：机器解析的主数据；`scene/tree.txt` 仅为人类概览，深层缩进有上限。
+4. `scripts/index.json`：JSON 数组，每项含脚本节点、原始名称分段、状态与相对文件路径。
+5. `reports/errors.jsonl`：每行一个 JSON 错误，含 stage/nodeId/property/message；超过上限的数量
+   在 `summary.suppressedErrors` 中。日志为空也应检查能力和属性覆盖。
+6. `scripts/*.luau` 是文本源码；`*.luac` 是原始二进制字节码，不可按 UTF-8 阅读或直接当源码执行。
+   可选 `scripts/bundle.txt` 只含文本，索引仍是权威来源；零脚本时索引为 `[]`。
 
-对 AI 说：按 format.txt 解析 map.json，dict.c / dict.k 是映射表，
-节点 o 的键是 dict.k 的下标。
+## scene/map.json（v2，不能按 v1 解码）
+顶层：schemaVersion、placeId、jobId、nodes、dict、truncated。
+节点按深度优先前序输出：
+- id：本次运行从 1 开始的唯一整数；parentId：父节点 ID，服务根为 0。
+- d：深度，服务根为 0；c：类名字典的零基 ID；n：原始名称。
+- o：属性对象，键为十进制字符串 ID，查 dict.k 的零基下标。
+- pathSegments：仅 emitPaths=true 时输出的原始名称数组。
+- dict.c / dict.k：类名与属性名字典。属性名 @ 前缀表示属性，#tags 表示标签。
+  不要把 n 中的点号、斜杠或换行当作路径分隔符；同名兄弟用 id 区分。
+  通过 parentId 还原父子关系；不再重复输出 v1 的 k 子对象名称列表。
+
+值：数字/字符串/布尔保持原值，NaN/Infinity 变为 null。
+Vector2=[x,y]，Vector3=[x,y,z]，Color3=[r,g,b]（0..1 浮点，不是 v1 的 0..255）。
+CFrame=[x,y,z,r00,r01,r02,r10,r11,r12,r20,r21,r22]，保留旋转。
+UDim=[scale,offset]，UDim2=[xScale,xOffset,yScale,yOffset]；BrickColor 为名称；
+EnumItem 为完整枚举字符串；Rect=[minX,minY,maxX,maxY]；NumberRange=[min,max]；
+NumberSequence=[[time,value,envelope],...]；ColorSequence=[[time,[r,g,b]],...]；
+PhysicalProperties=[density,friction,elasticity,frictionWeight,elasticityWeight]；
+Font=[family,weight,style]；Ray=[[originX,originY,originZ],[dirX,dirY,dirZ]]。
+Instance={"$type":"Instance","pathSegments":[...]}，仅是路径提示，可能在范围外或有同名歧义；
+不能仅凭路径断言引用到了哪个节点。未知类型={"$type":"类型","text":"文本"}，不是可逆数据。
+Name/ClassName 在 n/c 中，Parent 在 parentId 中，Source 单独导出，不重复作为属性读取。
+getproperties 返回的属性也可能不可读；reported 表示使用执行器报告的列表，不保证全属性。
+fallback 表示仅已知基础属性表；失败字段省略并记录错误，不能把省略理解为值不存在。
+
+## 脚本索引
+nodeId 精确关联 map.nodes；pathSegments 保存原始名称，file 是相对运行根目录的路径或 null。
+status=source / decompiled / bytecode / failed / unavailable。
+文件名为 node_<8位ID>_<类名>_<最长48字符安全名>.luau 或 .luac；ID 防止清洗后重名。
+sourceMethod 表示来源，bytes 为实际写入的字节数。索引失败项不伪造空源码。
+
+## Python 解码示例
+```python
+import json
+from pathlib import Path
+root = Path("本次运行目录")
+m = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+assert m["schemaVersion"] == 2 and m["status"] in ("complete", "partial")
+data = json.loads((root / "scene/map.json").read_text(encoding="utf-8"))
+assert data["schemaVersion"] == 2
+nodes = {n["id"]: n for n in data["nodes"]}
+for n in data["nodes"]:
+    parent = nodes.get(n["parentId"])
+    props = {data["dict"]["k"][int(k)]: v for k, v in n["o"].items()}
+    print(n["id"], n["parentId"], n["n"], data["dict"]["c"][n["c"]], props)
+```
+
+## 性能与复现
+默认每 32 个检查点判断一次 4ms 预算，在文件调用后和脚本处理间让出执行权。
+原生 GetChildren、字符串编码、文件写入、反编译和字节码调用无法中途抢占；
+summary 的 maxSliceMs 包含这些调用，只是观测值，不是保证的帧耗时上限。
+若执行器反编译卡住，设置 decompileScripts=false；可再设置 captureScripts=false 仅导场景。
+用同一地图/设备/执行器和相同采集范围比较总耗时、节点数、错误和响应；不同可见场景不能
+仅凭节点数或耗时判断性能回退。完整导出与 nodeLimit 截断不可混为一谈。
 ]==]
 
-FORMAT_DOCUMENT = FORMAT_DOCUMENT:gsub("map%.json", CONFIG.mapFileName)
-    :gsub("tree%.txt", CONFIG.treeFileName)
-pcall(capabilities.writeFile, CONFIG.outputDir .. "/" .. CONFIG.formatFileName, FORMAT_DOCUMENT)
-
---==========================================================================
--- 报告
---==========================================================================
-local elapsed = os.clock() - startedAt
-
-local histogram = {}
-for className, count in pairs(classHistogram) do
-    histogram[#histogram + 1] = { name = className, count = count }
+local function run()
+    prepareDirectory()
+    environment.GAMEDUMP_LAST_OUTPUT = outputDir
+    manifest = {
+        schemaVersion = 2, tool = "GameDump", toolVersion = "2.0.0", status = "running",
+        runId = outputDir:match("([^/]+)$"), startedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+        placeId = game.PlaceId, jobId = tostring(game.JobId),
+        files = {scene = "scene/map.json", tree = "scene/tree.txt", scripts = "scripts/index.json",
+            summary = "reports/summary.json", errors = "reports/errors.jsonl", guide = "README_AI.md"},
+        config = CONFIG,
+        capabilities = {properties = capabilities.properties ~= nil, decompile = capabilities.decompile ~= nil,
+            bytecode = capabilities.bytecode ~= nil, isfolder = capabilities.isFolder ~= nil},
+    }
+    callFile(capabilities.writeFile, outputDir .. "/manifest.json", json(manifest))
+    callFile(capabilities.writeFile, outputDir .. "/README_AI.md", AI_DOCUMENT)
+    errorWriter = newWriter("reports/errors.jsonl")
+    local mapWriter, treeWriter, indexWriter = newWriter("scene/map.json"), newWriter("scene/tree.txt"), newWriter("scripts/index.json")
+    local bundleWriter
+    if CONFIG.emitBundle and CONFIG.captureScripts then
+        bundleWriter = newWriter("scripts/bundle.txt")
+        manifest.files.bundle = "scripts/bundle.txt"
+    end
+    mapWriter:append('{"schemaVersion":2,"placeId":' .. encodeNumber(game.PlaceId)
+        .. ',"jobId":' .. encodeString(tostring(game.JobId)) .. ',"nodes":[')
+    treeWriter:append("GameDump v2 | nodeId [ClassName] name (JSON-escaped)\n")
+    indexWriter:append("[")
+    local nodeCount, maxDepth, truncated, firstNode = 0, 0, false, true
+    local sourceContainers, histogram, path = {}, {}, {}
+    local rootOk, roots = pcall(function() return game:GetChildren() end)
+    if not rootOk then error("无法枚举服务：" .. tostring(roots), 0) end
+    local services = {}
+    for _, service in ipairs(roots) do
+        local ok, name = pcall(function() return service.Name end)
+        if ok and not CONFIG.excludedServices[name] then services[#services + 1] = {instance = service, name = name} end
+        if not ok then recordError("service", 0, name) end
+        checkpoint()
+    end
+    table.sort(services, function(a, b) return a.name < b.name end)
+    local scanStartedAt = os.clock()
+    for _, service in ipairs(services) do
+        if truncated then break end
+        -- 栈保存祖先的子数组与游标，不给每个待处理兄弟分配 frame 和完整路径。
+        local stack = {{children = {service.instance}, next = 1, parentId = 0, depth = 0}}
+        while #stack > 0 do
+            local frame = stack[#stack]
+            local instance = frame.children[frame.next]
+            if not instance then
+                stack[#stack] = nil
+                path[frame.depth + 1] = nil
+            else
+                frame.next = frame.next + 1
+                if CONFIG.nodeLimit > 0 and nodeCount >= CONFIG.nodeLimit then
+                    truncated = true
+                    break
+                end
+                local ok, name, className, isScript = pcall(function()
+                    return instance.Name, instance.ClassName, instance:IsA("LuaSourceContainer")
+                end)
+                if not ok then
+                    recordError("node", frame.parentId, name)
+                else
+                    local nodeId = nodeCount + 1
+                    path[frame.depth + 1] = name
+                    local childOk, children = pcall(function() return instance:GetChildren() end)
+                    if not childOk then recordError("children", nodeId, children); children = {} end
+                    local cached = propertyNamesOf(instance, className, nodeId)
+                    local properties = {}
+                    for _, entry in ipairs(cached.entries) do
+                        local readOk, encoded = pcall(function()
+                            local value = instance[entry.name]
+                            return value ~= nil and encodeValue(value) or nil
+                        end)
+                        if readOk then
+                            if encoded then properties[#properties + 1] = entry.key .. ":" .. encoded end
+                        else
+                            recordError("property", nodeId, encoded, entry.name)
+                        end
+                        checkpoint()
+                    end
+                    if CONFIG.captureAttributes then
+                        local attrOk, attrs = pcall(function() return instance:GetAttributes() end)
+                        if attrOk and type(attrs) == "table" then
+                            for attrName, value in pairs(attrs) do
+                                local encodedOk, encoded = pcall(encodeValue, value)
+                                if encodedOk then
+                                    properties[#properties + 1] = encodeString(tostring(intern(keyPool, keyLookup, "@" .. attrName))) .. ":" .. encoded
+                                else recordError("attribute", nodeId, encoded, attrName) end
+                                checkpoint()
+                            end
+                        else recordError("attributes", nodeId, attrs) end
+                    end
+                    if CONFIG.captureTags then
+                        local tagsOk, tags = pcall(function() return CollectionService:GetTags(instance) end)
+                        if tagsOk and type(tags) == "table" then
+                            if #tags > 0 then
+                                properties[#properties + 1] = encodeString(tostring(intern(keyPool, keyLookup, "#tags"))) .. ":" .. json(tags)
+                            end
+                        else recordError("tags", nodeId, tags) end
+                    end
+                    local segments
+                    if CONFIG.emitPaths or (CONFIG.captureScripts and isScript) then
+                        segments = {}
+                        for index = 1, frame.depth + 1 do segments[index] = path[index]; checkpoint() end
+                    end
+                    local record = '{"id":' .. nodeId .. ',"parentId":' .. frame.parentId .. ',"d":' .. frame.depth
+                        .. ',"c":' .. intern(classPool, classLookup, className) .. ',"n":' .. encodeString(name)
+                        .. ',"o":{' .. table.concat(properties, ",") .. '}'
+                    if CONFIG.emitPaths then record = record .. ',"pathSegments":' .. json(segments) end
+                    mapWriter:append((firstNode and "" or ",") .. record .. "}")
+                    firstNode = false
+                    treeWriter:append(string.rep("  ", math.min(frame.depth, CONFIG.treeMaxIndent))
+                        .. (frame.depth > CONFIG.treeMaxIndent and "... " or "") .. nodeId .. " [" .. className .. "] " .. encodeString(name) .. "\n")
+                    nodeCount, maxDepth = nodeId, math.max(maxDepth, frame.depth)
+                    histogram[className] = (histogram[className] or 0) + 1
+                    if CONFIG.captureScripts and isScript then
+                        sourceContainers[#sourceContainers + 1] = {instance = instance, nodeId = nodeId,
+                            pathSegments = segments, name = name, className = className}
+                    end
+                    if #children > 0 then
+                        stack[#stack + 1] = {children = children, next = 1, parentId = nodeId, depth = frame.depth + 1}
+                    end
+                    if CONFIG.progressInterval > 0 and nodeCount % CONFIG.progressInterval == 0 then
+                        log(nodeCount .. " nodes | " .. string.format("%.2fs", os.clock() - startedAt))
+                    end
+                end
+                checkpoint()
+            end
+        end
+    end
+    local function encodeDictionary(pool)
+        local entries = {}
+        for index, value in ipairs(pool) do entries[index] = encodeString(value); checkpoint() end
+        return "[" .. table.concat(entries, ",") .. "]"
+    end
+    mapWriter:append('],"dict":{"c":' .. encodeDictionary(classPool) .. ',"k":' .. encodeDictionary(keyPool)
+        .. '},"truncated":' .. tostring(truncated) .. '}')
+    mapWriter:flush()
+    treeWriter:flush()
+    local scanSeconds = os.clock() - scanStartedAt
+    -- 释放场景字符串缓存；脚本内容不进入缓存或索引缓冲。
+    stringCache = {}
+    local scriptsStartedAt = os.clock()
+    local writtenScripts, failedScripts, unavailableScripts, bytecodeScripts = 0, 0, 0, 0
+    local slowestScriptSeconds = 0
+    for position, source in ipairs(sourceContainers) do
+        local scriptStartedAt = os.clock()
+        local content, method, extension
+        local attempts = {}
+        local readOk, raw = pcall(function() return source.instance.Source end)
+        if readOk and type(raw) == "string" and #raw > 0 then content, method = raw, "source" end
+        if not content and CONFIG.decompileScripts and capabilities.decompile then
+            checkpoint(true)
+            local ok, result = pcall(capabilities.decompile, source.instance)
+            checkpoint(true)
+            if ok and type(result) == "string" and #result > 0 then content, method = result, "decompiled"
+            else attempts[#attempts + 1] = "decompile: " .. tostring(result):sub(1, 256) end
+        end
+        if not content and readOk and type(raw) == "string" then content, method = raw, "source" end
+        if content then extension = ".luau" end
+        if not content and CONFIG.captureBytecode and capabilities.bytecode then
+            checkpoint(true)
+            local ok, result = pcall(capabilities.bytecode, source.instance)
+            checkpoint(true)
+            if ok and type(result) == "string" and #result > 0 then content, method, extension = result, "bytecode", ".luac"
+            else attempts[#attempts + 1] = "bytecode: " .. tostring(result):sub(1, 256) end
+        end
+        local item = {nodeId = source.nodeId, pathSegments = source.pathSegments,
+            className = source.className, status = "unavailable", bytes = 0}
+        if content then
+            local safeName = source.name:gsub("[^%w_-]", "_"):sub(1, 48)
+            if safeName == "" then safeName = "unnamed" end
+            local file = "scripts/" .. string.format("node_%08d_", source.nodeId) .. source.className .. "_" .. safeName .. extension
+            local written, failure = pcall(callFile, capabilities.writeFile, outputDir .. "/" .. file, content)
+            if written then
+                item.status, item.sourceMethod, item.file, item.bytes = method, method, file, #content
+                writtenScripts = writtenScripts + 1
+                if method == "bytecode" then bytecodeScripts = bytecodeScripts + 1 end
+                if bundleWriter and method ~= "bytecode" then
+                    bundleWriter:append("\n--- " .. json({nodeId = source.nodeId, file = file, pathSegments = source.pathSegments, bytes = #content}) .. "\n")
+                    bundleWriter:append(content)
+                    bundleWriter:append("\n--- END node " .. source.nodeId .. "\n")
+                end
+            else
+                item.status = "failed"
+                failedScripts = failedScripts + 1
+                recordError("script_write", source.nodeId, failure)
+            end
+        else
+            if #attempts > 0 then
+                item.status = "failed"
+                failedScripts = failedScripts + 1
+            else unavailableScripts = unavailableScripts + 1 end
+            recordError("script_capture", source.nodeId, #attempts > 0 and table.concat(attempts, "; ") or "Source 不可读且没有启用可用的源码/字节码接口")
+        end
+        -- 显式 null，避免 JSONEncode 将 nil 键省略。
+        local encodedItem = json(item)
+        if not item.file then encodedItem = encodedItem:sub(1, -2) .. ',"file":null}' end
+        indexWriter:append((position == 1 and "" or ",") .. encodedItem)
+        slowestScriptSeconds = math.max(slowestScriptSeconds, os.clock() - scriptStartedAt)
+        source.instance = nil
+        checkpoint(true)
+    end
+    indexWriter:append("]")
+    for _, writer in ipairs(writers) do writer:flush() end
+    local propertyCoverage = {}
+    for className, entry in pairs(propertyCache) do
+        propertyCoverage[className] = {mode = entry.mode, propertyCount = #entry.entries}
+        checkpoint()
+    end
+    summary = {
+        schemaVersion = 2, nodeCount = nodeCount, maxDepth = maxDepth, truncated = truncated,
+        scriptCount = #sourceContainers, writtenScripts = writtenScripts, failedScripts = failedScripts,
+        unavailableScripts = unavailableScripts, bytecodeScripts = bytecodeScripts,
+        errorCount = errorCount, errorRecords = errorRecords, suppressedErrors = suppressedErrors,
+        errorKinds = errorKinds, propertyCoverage = propertyCoverage, classHistogram = histogram,
+        timings = {scanSeconds = scanSeconds, scriptsSeconds = os.clock() - scriptsStartedAt,
+            elapsedSeconds = os.clock() - startedAt, yieldCount = yieldCount,
+            maxSliceMs = maxSliceSeconds * 1000, slowestScriptSeconds = slowestScriptSeconds},
+        files = {},
+    }
+    for _, writer in ipairs(writers) do summary.files[writer.relativePath] = {bytes = writer.bytes} end
+    manifest.status = (truncated or errorCount > 0) and "partial" or "complete"
+    summary.status = manifest.status
+    manifest.finishedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")
+    callFile(capabilities.writeFile, outputDir .. "/reports/summary.json", json(summary))
+    callFile(capabilities.writeFile, outputDir .. "/manifest.json", json(manifest))
+    log(manifest.status .. " | nodes " .. nodeCount .. " | scripts " .. writtenScripts .. "/" .. #sourceContainers
+        .. " | errors " .. errorCount .. " | " .. string.format("%.2fs", os.clock() - startedAt) .. " | " .. outputDir)
 end
-table.sort(histogram, function(left, right) return left.count > right.count end)
 
-local rows = {
-    DIVIDER,
-    "  " .. CONFIG.title .. " · 导出报告",
-    DIVIDER,
-    "  " .. padRight("place", CONFIG.fieldLabelWidth) .. placeId,
-    "  " .. padRight("目录", CONFIG.fieldLabelWidth) .. runFolder,
-    "  " .. padRight("job", CONFIG.fieldLabelWidth) .. jobId,
-    "  " .. padRight("节点", CONFIG.fieldLabelWidth) .. formatCount(nodeCount)
-        .. (truncated and "  （已截断）" or "  （完整）"),
-    "  " .. padRight("最大深度", CONFIG.fieldLabelWidth) .. tostring(maxDepth),
-    "  " .. padRight("脚本", CONFIG.fieldLabelWidth) .. formatCount(#sourceContainers)
-        .. "  成功 " .. formatCount(writtenScripts)
-        .. " / 失败 " .. formatCount(failedScripts),
-    "  " .. padRight("属性模式", CONFIG.fieldLabelWidth)
-        .. (fullPropertyMode and "getproperties（全属性）" or "基础属性表（无 getproperties）"),
-    "  " .. padRight("耗时", CONFIG.fieldLabelWidth) .. formatDuration(elapsed),
-    DIVIDER,
-    "  产物",
-    "    " .. padRight(CONFIG.mapFileName, CONFIG.artifactLabelWidth) .. formatBytes(jsonByteCount),
-    "    " .. padRight(CONFIG.treeFileName, CONFIG.artifactLabelWidth) .. formatBytes(treeByteCount),
-    "    " .. padRight(CONFIG.formatFileName, CONFIG.artifactLabelWidth) .. formatBytes(#FORMAT_DOCUMENT),
-    "    " .. padRight(CONFIG.scriptsDirName .. "/", CONFIG.artifactLabelWidth)
-        .. formatCount(#sourceContainers) .. " 个文件",
-    "    " .. padRight(CONFIG.bundleFileName, CONFIG.artifactLabelWidth)
-        .. formatBytes(bundleByteCount),
-    DIVIDER,
-    "  类名分布 top " .. math.min(CONFIG.topClassCount, #histogram),
-}
-
-for index = 1, math.min(CONFIG.topClassCount, #histogram) do
-    local entry = histogram[index]
-    rows[#rows + 1] = "  " .. padRight(entry.name, CONFIG.histogramWidth) .. formatCount(entry.count)
+environment.__GAMEDUMP_RUNNING = true
+local ok, failure = xpcall(run, function(message) return tostring(message) end)
+if not ok then
+    log("failed | " .. tostring(failure))
+    -- 致命写入错误不继续拼接场景；尽力发布失败标记，原错误始终保留在控制台。
+    if manifest and outputDir then
+        manifest.status, manifest.failure = "failed", tostring(failure):sub(1, 2048)
+        pcall(function() capabilities.writeFile(outputDir .. "/manifest.json", json(manifest)) end)
+    end
 end
-rows[#rows + 1] = DIVIDER
-
-local report = table.concat(rows, "\n")
-pcall(capabilities.writeFile, CONFIG.outputDir .. "/" .. CONFIG.summaryFileName, report)
-
-logLine(("done | nodes %s%s | depth %s | scripts %s (ok %s, fail %s) | %s"):format(
-    formatCount(nodeCount),
-    truncated and " (truncated)" or "",
-    tostring(maxDepth),
-    formatCount(#sourceContainers),
-    formatCount(writtenScripts),
-    formatCount(failedScripts),
-    formatDuration(elapsed)))
-logLine(("out | map %s | tree %s | scripts %s | summary %s"):format(
-    formatBytes(jsonByteCount),
-    formatBytes(treeByteCount),
-    formatCount(#sourceContainers),
-    CONFIG.summaryFileName))
-copyToClipboard(report)
+environment.__GAMEDUMP_RUNNING = nil
