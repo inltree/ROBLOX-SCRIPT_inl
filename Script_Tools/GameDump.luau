@@ -206,6 +206,16 @@ local function intern(pool, lookup, name)
 end
 
 local outputDir, manifest, errorWriter, summary
+local skippedPropertyReads = 0
+local lastProgressAt = 0
+local function updateProgress(phase, nodes, scripts, force, currentNodeId)
+    local now = os.clock()
+    if not force and now - lastProgressAt < 2 then return end
+    manifest.progress = {phase = phase, nodes = nodes, scripts = scripts,
+        currentNodeId = currentNodeId, updatedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")}
+    callFile(capabilities.writeFile, outputDir .. "/manifest.json", json(manifest))
+    lastProgressAt = os.clock()
+end
 local errorCount, errorRecords, suppressedErrors = 0, 0, 0
 local errorKinds, writers = {}, {}
 local function newWriter(relativePath)
@@ -237,8 +247,13 @@ local function recordError(stage, nodeId, message, property)
     errorWriter:append(json(record) .. "\n")
     errorRecords = errorRecords + 1
 end
+local function isMissingProperty(message, name)
+    -- 只缓存明确的成员不存在；权限/瞬时读取错误不能据此屏蔽整个类。
+    local text = tostring(message)
+    return text:find(name .. " is not a valid member of ", 1, true) ~= nil
+end
 local function propertyNamesOf(instance, className, nodeId)
-    if propertyCache[className] then return propertyCache[className] end
+    if propertyCache[className] and className ~= "UnknownInstance" then return propertyCache[className] end
     local names, seen, mode = {}, {}, "fallback"
     if capabilities.properties then
         local ok, reported = pcall(capabilities.properties, instance)
@@ -394,12 +409,20 @@ Instance={"$type":"Instance","pathSegments":[...]}，仅是路径提示，可能
 Name/ClassName 在 n/c 中，Parent 在 parentId 中，Source 单独导出，不重复作为属性读取。
 getproperties 返回的属性也可能不可读；reported 表示使用执行器报告的列表，不保证全属性。
 fallback 表示仅已知基础属性表；失败字段省略并记录错误，不能把省略理解为值不存在。
+2.0.1：明确“不是有效成员”的字段按类记录一次，并在该类后续实例跳过；
+summary.propertyCoverage[类名].unavailableProperties 列出名称与原因，skippedPropertyReads
+记录省掉的读取次数。权限错误、瞬时错误和编码错误不据此屏蔽后续实例。
+readablePropertyCount 表示未因成员不存在而禁用的候选数量，不保证每个实例都可读。
+空 ClassName 用 UnknownInstance 保留，记录 node_metadata；不能据此断言原类名。
 
 ## 脚本索引
 nodeId 精确关联 map.nodes；pathSegments 保存原始名称，file 是相对运行根目录的路径或 null。
 status=source / decompiled / bytecode / failed / unavailable。
 文件名为 node_<8位ID>_<类名>_<最长48字符安全名>.luau 或 .luac；ID 防止清洗后重名。
 sourceMethod 表示来源，bytes 为实际写入的字节数。索引失败项不伪造空源码。
+2.0.1 会拒绝反编译接口返回的短纯注释失败诊断（如 -- failed to get script bytecode），
+然后尝试字节码；失败时 file=null、status=failed，错误消息在 errors.jsonl。
+这不意味着服务端 Script 或受保护 CoreScript 的内容一定能从客户端获取。
 
 ## Python 解码示例
 ```python
@@ -418,6 +441,10 @@ for n in data["nodes"]:
 ```
 
 ## 性能与复现
+2.0.1 的 manifest.progress 含 phase、nodes、scripts、currentNodeId、updatedAt，
+扫描中约每 2 秒发布一次，并在开始反编译/字节码调用前记录节点。scripts 是已处理脚本数。
+执行器被强制停止或游戏退出时，脚本无法补写 finished 状态；running 只是最后一次写入状态，
+结合更新时间与当前游戏进程判断，不要直接当作完成。流式场景 JSON 在闭合前不能解析。
 默认每 32 个检查点判断一次 4ms 预算，在文件调用后和脚本处理间让出执行权。
 原生 GetChildren、字符串编码、文件写入、反编译和字节码调用无法中途抢占；
 summary 的 maxSliceMs 包含这些调用，只是观测值，不是保证的帧耗时上限。
@@ -426,11 +453,34 @@ summary 的 maxSliceMs 包含这些调用，只是观测值，不是保证的帧
 仅凭节点数或耗时判断性能回退。完整导出与 nodeLimit 截断不可混为一谈。
 ]==]
 
+-- Delta 某些版本把失败诊断作为成功返回值；只识别短的纯注释诊断，
+-- 不能把源码里的 error/failed 字符串或普通注释误当反编译失败。
+local function decompileDiagnostic(text)
+    if type(text) ~= "string" then return "未返回文本" end
+    if text:match("^%s*$") then return "返回空文本" end
+    if #text > 2048 then return nil end
+    local commentOnly = true
+    local diagnostic = false
+    for line in text:gmatch("[^\r\n]+") do
+        if not line:match("^%s*$") then
+            local comment = line:match("^%s*%-%-%s*(.-)%s*$")
+            if not comment then commentOnly = false; break end
+            local lower = comment:lower()
+            if lower:find("failed to get script bytecode", 1, true)
+                or lower:find("failed to decompile", 1, true)
+                or lower:find("decompilation failed", 1, true) then diagnostic = true end
+        end
+    end
+    return commentOnly and diagnostic and text:sub(1, 256) or nil
+end
+
 local function run()
     prepareDirectory()
     environment.GAMEDUMP_LAST_OUTPUT = outputDir
     manifest = {
-        schemaVersion = 2, tool = "GameDump", toolVersion = "2.0.0", status = "running",
+        schemaVersion = 2, tool = "GameDump", toolVersion = "2.0.1", status = "running",
+        progress = {phase = "initializing", nodes = 0, scripts = 0,
+            updatedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")},
         runId = outputDir:match("([^/]+)$"), startedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
         placeId = game.PlaceId, jobId = tostring(game.JobId),
         files = {scene = "scene/map.json", tree = "scene/tree.txt", scripts = "scripts/index.json",
@@ -465,6 +515,7 @@ local function run()
     end
     table.sort(services, function(a, b) return a.name < b.name end)
     local scanStartedAt = os.clock()
+    updateProgress("scanning", 0, 0, true)
     for _, service in ipairs(services) do
         if truncated then break end
         -- 栈保存祖先的子数组与游标，不给每个待处理兄弟分配 frame 和完整路径。
@@ -488,20 +539,33 @@ local function run()
                     recordError("node", frame.parentId, name)
                 else
                     local nodeId = nodeCount + 1
+                    if type(className) ~= "string" or className == "" then
+                        recordError("node_metadata", nodeId, "执行器未提供 ClassName，保留节点与子树为 UnknownInstance")
+                        className = "UnknownInstance"
+                    end
                     path[frame.depth + 1] = name
                     local childOk, children = pcall(function() return instance:GetChildren() end)
                     if not childOk then recordError("children", nodeId, children); children = {} end
                     local cached = propertyNamesOf(instance, className, nodeId)
                     local properties = {}
                     for _, entry in ipairs(cached.entries) do
-                        local readOk, encoded = pcall(function()
-                            local value = instance[entry.name]
-                            return value ~= nil and encodeValue(value) or nil
-                        end)
-                        if readOk then
-                            if encoded then properties[#properties + 1] = entry.key .. ":" .. encoded end
+                        if entry.disabled then
+                            skippedPropertyReads = skippedPropertyReads + 1
                         else
-                            recordError("property", nodeId, encoded, entry.name)
+                            -- 先区分读取与编码错误，避免编码期间的异常误屏蔽属性。
+                            local readOk, value = pcall(function() return instance[entry.name] end)
+                            if readOk then
+                                if value ~= nil then
+                                    local encodedOk, encoded = pcall(encodeValue, value)
+                                    if encodedOk then properties[#properties + 1] = entry.key .. ":" .. encoded
+                                    else recordError("property_encode", nodeId, encoded, entry.name) end
+                                end
+                            else
+                                recordError("property", nodeId, value, entry.name)
+                                if isMissingProperty(value, entry.name) then
+                                    entry.disabled, entry.reason = true, tostring(value):sub(1, 512)
+                                end
+                            end
                         end
                         checkpoint()
                     end
@@ -539,6 +603,7 @@ local function run()
                     treeWriter:append(string.rep("  ", math.min(frame.depth, CONFIG.treeMaxIndent))
                         .. (frame.depth > CONFIG.treeMaxIndent and "... " or "") .. nodeId .. " [" .. className .. "] " .. encodeString(name) .. "\n")
                     nodeCount, maxDepth = nodeId, math.max(maxDepth, frame.depth)
+                    updateProgress("scanning", nodeCount, 0, false, nodeId)
                     histogram[className] = (histogram[className] or 0) + 1
                     if CONFIG.captureScripts and isScript then
                         sourceContainers[#sourceContainers + 1] = {instance = instance, nodeId = nodeId,
@@ -568,6 +633,7 @@ local function run()
     -- 释放场景字符串缓存；脚本内容不进入缓存或索引缓冲。
     stringCache = {}
     local scriptsStartedAt = os.clock()
+    updateProgress("scripts", nodeCount, 0, true)
     local writtenScripts, failedScripts, unavailableScripts, bytecodeScripts = 0, 0, 0, 0
     local slowestScriptSeconds = 0
     for position, source in ipairs(sourceContainers) do
@@ -577,16 +643,21 @@ local function run()
         local readOk, raw = pcall(function() return source.instance.Source end)
         if readOk and type(raw) == "string" and #raw > 0 then content, method = raw, "source" end
         if not content and CONFIG.decompileScripts and capabilities.decompile then
-            checkpoint(true)
+            updateProgress("decompile", nodeCount, position - 1, true, source.nodeId)
             local ok, result = pcall(capabilities.decompile, source.instance)
             checkpoint(true)
-            if ok and type(result) == "string" and #result > 0 then content, method = result, "decompiled"
-            else attempts[#attempts + 1] = "decompile: " .. tostring(result):sub(1, 256) end
+            local diagnostic
+            if ok then diagnostic = decompileDiagnostic(result)
+            else diagnostic = tostring(result):sub(1, 256) end
+            if not diagnostic then content, method = result, "decompiled"
+            else attempts[#attempts + 1] = "decompile: " .. diagnostic end
         end
-        if not content and readOk and type(raw) == "string" then content, method = raw, "source" end
+        if not content and #attempts == 0 and readOk and type(raw) == "string" then
+            content, method = raw, "source"
+        end
         if content then extension = ".luau" end
         if not content and CONFIG.captureBytecode and capabilities.bytecode then
-            checkpoint(true)
+            updateProgress("bytecode", nodeCount, position - 1, true, source.nodeId)
             local ok, result = pcall(capabilities.bytecode, source.instance)
             checkpoint(true)
             if ok and type(result) == "string" and #result > 0 then content, method, extension = result, "bytecode", ".luac"
@@ -626,13 +697,23 @@ local function run()
         indexWriter:append((position == 1 and "" or ",") .. encodedItem)
         slowestScriptSeconds = math.max(slowestScriptSeconds, os.clock() - scriptStartedAt)
         source.instance = nil
+        updateProgress("scripts", nodeCount, position, false, source.nodeId)
         checkpoint(true)
     end
+    updateProgress("finalizing", nodeCount, #sourceContainers, true)
     indexWriter:append("]")
     for _, writer in ipairs(writers) do writer:flush() end
     local propertyCoverage = {}
     for className, entry in pairs(propertyCache) do
-        propertyCoverage[className] = {mode = entry.mode, propertyCount = #entry.entries}
+        local unavailableProperties = {}
+        local readablePropertyCount = 0
+        for _, property in ipairs(entry.entries) do
+            if property.disabled then
+                unavailableProperties[#unavailableProperties + 1] = {name = property.name, reason = property.reason}
+            else readablePropertyCount = readablePropertyCount + 1 end
+        end
+        propertyCoverage[className] = {mode = entry.mode, propertyCount = #entry.entries,
+            readablePropertyCount = readablePropertyCount, unavailableProperties = unavailableProperties}
         checkpoint()
     end
     summary = {
@@ -641,6 +722,7 @@ local function run()
         unavailableScripts = unavailableScripts, bytecodeScripts = bytecodeScripts,
         errorCount = errorCount, errorRecords = errorRecords, suppressedErrors = suppressedErrors,
         errorKinds = errorKinds, propertyCoverage = propertyCoverage, classHistogram = histogram,
+        skippedPropertyReads = skippedPropertyReads,
         timings = {scanSeconds = scanSeconds, scriptsSeconds = os.clock() - scriptsStartedAt,
             elapsedSeconds = os.clock() - startedAt, yieldCount = yieldCount,
             maxSliceMs = maxSliceSeconds * 1000, slowestScriptSeconds = slowestScriptSeconds},
@@ -650,6 +732,8 @@ local function run()
     manifest.status = (truncated or errorCount > 0) and "partial" or "complete"
     summary.status = manifest.status
     manifest.finishedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")
+    manifest.progress = {phase = "finished", nodes = nodeCount, scripts = #sourceContainers,
+        updatedAt = manifest.finishedAt}
     callFile(capabilities.writeFile, outputDir .. "/reports/summary.json", json(summary))
     callFile(capabilities.writeFile, outputDir .. "/manifest.json", json(manifest))
     log(manifest.status .. " | nodes " .. nodeCount .. " | scripts " .. writtenScripts .. "/" .. #sourceContainers
@@ -663,6 +747,10 @@ if not ok then
     -- 致命写入错误不继续拼接场景；尽力发布失败标记，原错误始终保留在控制台。
     if manifest and outputDir then
         manifest.status, manifest.failure = "failed", tostring(failure):sub(1, 2048)
+        manifest.finishedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")
+        if manifest.progress then manifest.progress.updatedAt = manifest.finishedAt end
+        -- 尽力落盘已记录错误；失败不能覆盖最初的致命错误。
+        if errorWriter then pcall(function() errorWriter:flush() end) end
         pcall(function() capabilities.writeFile(outputDir .. "/manifest.json", json(manifest)) end)
     end
 end

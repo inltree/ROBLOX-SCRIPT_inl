@@ -13,7 +13,7 @@ end
 local TEST_DIR = scriptDirectory()
 local REPO_ROOT = TEST_DIR:match("^(.*)/tests$") or "."
 local TARGET_SCRIPT = REPO_ROOT .. "/Script_Tools/GameDump.luau"
-local OUTPUT_DIR = "/tmp/gamedump-tests"
+local OUTPUT_DIR = "/tmp/gamedump-delta-tests"
 
 local index = 1
 while index <= #arg do
@@ -182,18 +182,32 @@ local function makeMock(options)
     local appendFailures = options.appendFailures or {}
     local guidCounter, clockValue, yieldCount = 0, 0, 0
     local services, serviceList = {}, {}
+    local propertyReads, missingPropertyReads, fileEvents = {}, {}, {}
+    local sourceCalls, decompileCalls, bytecodeCalls = 0, 0, 0
 
     local instanceMethods = {}
     local InstanceMeta = {}
     InstanceMeta.__index = function(instance, key)
         local method = instanceMethods[key]
         if method then return method end
+        local reads = propertyReads[key] or 0
+        propertyReads[key] = reads + 1
         local getter = instance._getters[key]
         if getter ~= nil then
             if type(getter) == "function" then return getter(instance) end
             return getter
         end
-        return instance._props[key]
+        if key == "Source" and options.sourceProvider then
+            sourceCalls = sourceCalls + 1
+            return options.sourceProvider(instance, sourceCalls)
+        end
+        local value = instance._props[key]
+        if value ~= nil then return value end
+        if options.strictUnknownProperties then
+            missingPropertyReads[key] = (missingPropertyReads[key] or 0) + 1
+            error(tostring(key) .. " is not a valid member of " .. tostring(instance.ClassName), 0)
+        end
+        return nil
     end
     InstanceMeta.__newindex = function(instance, key, value)
         if key:sub(1, 1) == "_" then rawset(instance, key, value)
@@ -222,7 +236,7 @@ local function makeMock(options)
         return copy
     end
     function instanceMethods:GetAttributes()
-        if self._attributeError then error("mock attribute getter failure") end
+        if rawget(self, "_attributeError") then error("mock attribute getter failure") end
         return self._attributes
     end
     function instanceMethods:IsA(className)
@@ -272,15 +286,18 @@ local function makeMock(options)
     end
     local function writeFile(path, data)
         path = normalize(path)
-        local injectedFailure = type(writeFailures) == "function" and writeFailures(path) or false
+        fileEvents[#fileEvents + 1] = { operation = "write", path = path, content = tostring(data) }
+        local injectedFailure = type(writeFailures) == "function" and writeFailures(path, data, fileEvents) or false
         if type(writeFailures) == "table" then injectedFailure = writeFailures[path] end
         if injectedFailure then error("injected write failure: " .. path) end
         assert(hasParentFolder(path), "parent directory missing for " .. path)
         files[path] = tostring(data)
+        if options.onWrite then options.onWrite(path, data, files) end
     end
     local function appendFile(path, data)
         path = normalize(path)
-        local injectedFailure = type(appendFailures) == "function" and appendFailures(path) or false
+        fileEvents[#fileEvents + 1] = { operation = "append", path = path, content = tostring(data) }
+        local injectedFailure = type(appendFailures) == "function" and appendFailures(path, data, fileEvents) or false
         if type(appendFailures) == "table" then injectedFailure = appendFailures[path] end
         if injectedFailure then error("injected append failure: " .. path) end
         assert(hasParentFolder(path), "parent directory missing for " .. path)
@@ -357,6 +374,12 @@ local function makeMock(options)
             gameMock:GetService(serviceName):AddChild(child)
         end,
         setConfig = function(config) env.GAMEDUMP_CONFIG = config end,
+        propertyReads = propertyReads,
+        missingPropertyReads = missingPropertyReads,
+        fileEvents = fileEvents,
+        captureCalls = function()
+            return { source = sourceCalls, decompile = decompileCalls, bytecode = bytecodeCalls }
+        end,
     }
 
     if options.propertiesMode == "array" then
@@ -370,14 +393,18 @@ local function makeMock(options)
             return { Name = true, Anchored = false, customMarker = "value" }
         end
     end
-    if options.decompile then
+    if options.decompile or options.decompileProvider then
         env.decompile = function(instance)
+            decompileCalls = decompileCalls + 1
+            if options.decompileProvider then return options.decompileProvider(instance, decompileCalls) end
             if instance._props.mockSource then return instance._props.mockSource end
             return nil
         end
     end
-    if options.bytecode then
+    if options.bytecode or options.bytecodeProvider then
         env.getscriptbytecode = function(instance)
+            bytecodeCalls = bytecodeCalls + 1
+            if options.bytecodeProvider then return options.bytecodeProvider(instance, bytecodeCalls) end
             if instance._props.mockBytecode then return instance._props.mockBytecode end
             return nil
         end
@@ -669,15 +696,258 @@ case("node limit truncates safely and marks partial", function()
     writeScenarioOutput("node-limit", mock)
 end)
 
+local function nodeNamed(map, name)
+    for _, node in ipairs(map.nodes) do
+        if node.n == name then return node end
+    end
+    error("node not exported: " .. name)
+end
+
+local function propertiesOf(map, node)
+    local properties = {}
+    for key, value in pairs(node.o) do properties[map.dict.k[tonumber(key) + 1]] = value end
+    return properties
+end
+
+local function unavailableProperty(summary, className, name)
+    local coverage = assert(summary.propertyCoverage[className], "class property coverage missing: " .. className)
+    assert(type(coverage.unavailableProperties) == "table", "unavailableProperties array missing")
+    for _, entry in ipairs(coverage.unavailableProperties) do
+        if entry.name == name then return entry end
+    end
+end
+
+case("Delta deterministic missing property is read once per class", function()
+    local mock = makeMock({
+        propertiesMode = "array", strictUnknownProperties = true,
+        propertyProvider = function(instance)
+            if instance.ClassName == "DeltaPart" then return { "MissingDelta", "Readable" } end
+            return { "Name" }
+        end,
+    })
+    for i = 1, 400 do
+        mock.services.Workspace:AddChild(mock.makeInstance("DeltaPart" .. i, "DeltaPart", { Readable = i }))
+    end
+    mock.setConfig({ captureScripts = false, maxErrorRecords = 1000 })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-missing-property", mock)
+    local map, summary = verifyCoreTree(root, mock, mock.serviceCount() + 400)
+    assert(mock.missingPropertyReads.MissingDelta == 1,
+        "deterministic missing getter must throw once, got " .. tostring(mock.missingPropertyReads.MissingDelta))
+    assert(summary.skippedPropertyReads == 399, "expected 399 cached property skips")
+    local unavailable = assert(unavailableProperty(summary, "DeltaPart", "MissingDelta"), "missing property absent from coverage")
+    assert(type(unavailable.reason) == "string" and unavailable.reason:find("is not a valid member", 1, true),
+        "unavailable property must retain the deterministic reason")
+    local propertyErrors = 0
+    for _, entry in ipairs(jsonLines(mock.files[root .. "/reports/errors.jsonl"])) do
+        if entry.stage == "property" and entry.property == "MissingDelta" then propertyErrors = propertyErrors + 1 end
+    end
+    assert(propertyErrors == 1, "missing property must produce one diagnostic per class")
+    assert(summary.errorCount == 1, "cached missing property must not inflate total errors")
+    assert(propertiesOf(map, nodeNamed(map, "DeltaPart400")).Readable == 400,
+        "later readable property must survive the disabled property")
+end)
+
+case("Delta transient property error does not disable later instances", function()
+    local reads = 0
+    local mock = makeMock({
+        propertiesMode = "array",
+        propertyProvider = function(instance)
+            return instance.ClassName == "TransientPart" and { "Transient", "Readable" } or { "Name" }
+        end,
+    })
+    for i = 1, 2 do
+        local value = i
+        mock.services.Workspace:AddChild(mock.makeInstance("Transient" .. i, "TransientPart", { Readable = i }, nil, {
+            Transient = function()
+                reads = reads + 1
+                if value == 1 then error("temporary permission error; retry next instance", 0) end
+                return "recovered"
+            end,
+        }))
+    end
+    mock.setConfig({ captureScripts = false })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-transient-property", mock)
+    local map, summary = verifyCoreTree(root, mock, mock.serviceCount() + 2)
+    assert(reads == 2, "transient property must be retried on the next instance")
+    assert(propertiesOf(map, nodeNamed(map, "Transient2")).Transient == "recovered", "later instance must keep recovered value")
+    assert(not unavailableProperty(summary, "TransientPart", "Transient"), "transient error must not be cached as unavailable")
+    assert(summary.skippedPropertyReads == 0, "transient failure must not increase skippedPropertyReads")
+    assert(summary.errorCount == 1, "only the actual transient failure should be reported")
+end)
+
+local function placeholderMock(bytecodeAvailable)
+    return makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function() error("Source is protected", 0) end,
+        decompileProvider = function() return " \t\r\n -- failed to get script bytecode\r\n" end,
+        bytecodeProvider = function()
+            if bytecodeAvailable then return "\0\255DELTA_BINARY" end
+            error("bytecode extraction failed", 0)
+        end,
+    })
+end
+
+case("Delta decompiler comment diagnostic falls back to binary", function()
+    local mock = placeholderMock(true)
+    mock.services.Workspace:AddChild(mock.makeInstance("PlaceholderBinary", "LocalScript"))
+    mock.setConfig({ emitBundle = true })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-placeholder-binary", mock)
+    local _, _, indexValue = verifyCoreTree(root, mock, mock.serviceCount() + 1)
+    assert(#indexValue == 1 and indexValue[1].status == "bytecode", "diagnostic must fall back to bytecode")
+    assert(type(indexValue[1].file) == "string" and indexValue[1].file:match("%.luac$"), "binary fallback must use .luac")
+    assert(mock.files[root .. "/" .. indexValue[1].file] == "\0\255DELTA_BINARY", "raw binary content changed")
+    assert(mock.captureCalls().bytecode == 1, "placeholder must trigger bytecode provider exactly once")
+    for path in pairs(filesUnder(mock, root .. "/scripts/")) do
+        assert(not path:match("%.luau$"), "diagnostic must never be written as fake .luau source")
+    end
+    assert(not (mock.files[root .. "/scripts/bundle.txt"] or ""):find("failed to get script bytecode", 1, true),
+        "diagnostic must not enter source bundle")
+end)
+
+case("Delta decompiler diagnostic and bytecode failure produce failed index", function()
+    local mock = placeholderMock(false)
+    mock.services.Workspace:AddChild(mock.makeInstance("PlaceholderFailed", "ModuleScript"))
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-placeholder-failed", mock)
+    local _, summary, indexValue = verifyCoreTree(root, mock, mock.serviceCount() + 1)
+    assert(#indexValue == 1 and indexValue[1].status == "failed", "both failed capture methods must produce failed")
+    -- The tiny decoder maps JSON null to false; also check raw JSON to exclude an omitted field.
+    assert(indexValue[1].file == false and mock.files[root .. "/scripts/index.json"]:find('"file":null', 1, true),
+        "failed capture must carry explicit file:null")
+    assert(summary.failedScripts == 1 and summary.writtenScripts == 0, "failed placeholder must not count as written")
+    assert(readJson(mock, root .. "/manifest.json").status == "partial", "failed capture must mark partial")
+    for path in pairs(filesUnder(mock, root .. "/scripts/")) do
+        assert(not path:match("%.luau$") and not path:match("%.luac$"), "failed capture must not create a script file")
+    end
+end)
+
+case("Delta diagnostic phrase inside real source and raw comments remain valid", function()
+    local actualSource = '-- failed to get script bytecode\r\nreturn "valid source"'
+    local rawComment = " \t-- failed to get script bytecode\r\n"
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function(instance)
+            if instance.Name == "RawComment" then return rawComment end
+            error("Source is protected", 0)
+        end,
+        decompileProvider = function() return actualSource end,
+        bytecodeProvider = function() error("unexpected binary fallback", 0) end,
+    })
+    mock.services.Workspace:AddChild(mock.makeInstance("RealDecompiled", "ModuleScript"))
+    mock.services.Workspace:AddChild(mock.makeInstance("RawComment", "LocalScript"))
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-valid-source-phrase", mock)
+    local _, _, indexValue = verifyCoreTree(root, mock, mock.serviceCount() + 2)
+    local indexed = {}
+    for _, item in ipairs(indexValue) do indexed[item.pathSegments[#item.pathSegments]] = item end
+    assert(indexed.RealDecompiled.status == "decompiled", "real source containing diagnostic phrase was rejected")
+    assert(mock.files[root .. "/" .. indexed.RealDecompiled.file] == actualSource, "valid decompiled source changed")
+    assert(indexed.RawComment.status == "source", "raw Source comments must not be subjected to decompiler diagnostic rejection")
+    assert(mock.files[root .. "/" .. indexed.RawComment.file] == rawComment, "raw Source comment changed")
+    assert(mock.captureCalls().bytecode == 0, "valid source must not attempt binary fallback")
+end)
+
+case("Delta empty ClassName maps to UnknownInstance and preserves descendants", function()
+    local mock = makeMock({ propertiesMode = "array", propertyProvider = function() return { "Name" } end })
+    local child = mock.makeInstance("VisibleChild", "Folder")
+    mock.services.Workspace:AddChild(mock.makeInstance("InternalNode", "", {}, { child }))
+    mock.setConfig({ captureScripts = false })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-empty-class", mock)
+    local map = verifyCoreTree(root, mock, mock.serviceCount() + 2)
+    local internal, descendant = nodeNamed(map, "InternalNode"), nodeNamed(map, "VisibleChild")
+    assert(map.dict.c[internal.c + 1] == "UnknownInstance", "empty class must use UnknownInstance")
+    assert(descendant.parentId == internal.id, "unknown internal node must preserve its child's parent relationship")
+    local found = false
+    for _, entry in ipairs(jsonLines(mock.files[root .. "/reports/errors.jsonl"])) do
+        if entry.stage == "node_metadata" and entry.nodeId == internal.id then found = true end
+    end
+    assert(found, "unknown internal class must emit node_metadata error")
+    assert(readJson(mock, root .. "/manifest.json").status == "partial", "unknown metadata must mark partial")
+end)
+
+case("Delta fatal append marks failed and clears guard for a fresh retry", function()
+    local injectFailure = true
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        appendFailures = function(path)
+            return injectFailure and path:match("/scene/map%.json$") ~= nil
+        end,
+    })
+    mock.services.Workspace:AddChild(mock.makeInstance("RetryChild", "Folder"))
+    mock.setConfig({ captureScripts = false, chunkSize = 4096 })
+    runTarget(mock)
+    local firstRoot = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-fatal-append-first", mock)
+    local firstManifest = readJson(mock, firstRoot .. "/manifest.json")
+    assert(firstManifest.status == "failed", "fatal map append must persist status failed")
+    assert(type(firstManifest.failure) == "string" and firstManifest.failure:find("injected append failure", 1, true),
+        "failed manifest must retain original append error")
+    assert(not mock.env.__GAMEDUMP_RUNNING, "fatal error must clear execution guard")
+    injectFailure = false
+    runTarget(mock)
+    writeScenarioOutput("delta-fatal-append-retry", mock)
+    local roots = findRunRoots(mock)
+    assert(#roots == 2, "fresh execution after fatal append must create a new run")
+    local retryRoot = roots[1] == firstRoot and roots[2] or roots[1]
+    verifyCoreTree(retryRoot, mock, mock.serviceCount() + 1)
+    assert(readJson(mock, retryRoot .. "/manifest.json").status == "complete", "fresh retry must complete")
+    assert(readJson(mock, firstRoot .. "/manifest.json").status == "failed", "retry must preserve failed run record")
+    assert(not mock.env.__GAMEDUMP_RUNNING, "successful retry must also clear guard")
+end)
+
+case("Delta running manifests publish phase counters and timestamps during work", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        decompileProvider = function() return "return true" end,
+    })
+    for i = 1, 320 do mock.services.Workspace:AddChild(mock.makeInstance("Progress" .. i, "Folder")) end
+    for i = 1, 6 do mock.services.Workspace:AddChild(mock.makeInstance("ProgressScript" .. i, "ModuleScript")) end
+    mock.setConfig({ progressInterval = 25, timeBudgetMs = 1, checkpointInterval = 4 })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    writeScenarioOutput("delta-manifest-progress", mock)
+    local snapshots, seenNodes, seenScripts, previousNodes, previousScripts = 0, false, false, 0, 0
+    for _, event in ipairs(mock.fileEvents) do
+        if event.operation == "write" and event.path == root .. "/manifest.json" then
+            local snapshot = jsonDecode(event.content)
+            if snapshot.status == "running" then
+                local progress = assert(snapshot.progress, "running manifest must include progress")
+                assert(type(progress.phase) == "string" and #progress.phase > 0, "progress phase missing")
+                assert(type(progress.nodes) == "number" and type(progress.scripts) == "number", "progress counters missing")
+                assert(type(progress.updatedAt or snapshot.updatedAt) == "string", "progress updatedAt missing")
+                assert(progress.nodes >= previousNodes and progress.scripts >= previousScripts, "running counters must be monotonic")
+                previousNodes, previousScripts = progress.nodes, progress.scripts
+                seenNodes = seenNodes or progress.nodes > 0
+                seenScripts = seenScripts or progress.scripts > 0
+                snapshots = snapshots + 1
+            end
+        end
+    end
+    assert(snapshots >= 3 and seenNodes and seenScripts, "must persist intermediate scan and script progress before completion")
+    verifyCoreTree(root, mock, mock.serviceCount() + 326)
+end)
+
 io.write(string.format("\n%d/%d mock regression scenarios passed.\n", totalAssertions, totalAssertions + #failures))
 io.write("Raw outputs: " .. OUTPUT_DIR .. "\n")
 local quote = string.char(34)
 local pythonCheck = "python3 -c 'import json,pathlib; p=pathlib.Path(" .. string.format("%q", OUTPUT_DIR)
-    .. "); fs=list(p.rglob(" .. quote .. "*.json" .. quote .. ")); "
+    .. "); manifests=list(p.rglob(" .. quote .. "manifest.json" .. quote .. ")); "
+    .. "failed={f.parent for f in manifests if json.loads(f.read_text(encoding=" .. quote .. "utf-8" .. quote .. "))[" .. quote .. "status" .. quote .. "]==" .. quote .. "failed" .. quote .. "}; "
+    .. "fs=[f for f in p.rglob(" .. quote .. "*.json" .. quote .. ") if f.name==" .. quote .. "manifest.json" .. quote .. " or not any(r in f.parents for r in failed)]; "
     .. "[json.loads(f.read_text(encoding=" .. quote .. "utf-8" .. quote .. ")) for f in fs]; "
     .. "[json.loads(line) for f in p.rglob(" .. quote .. "*.jsonl" .. quote .. ") "
     .. "for line in f.read_text(encoding=" .. quote .. "utf-8" .. quote .. ").splitlines() if line.strip()]; "
-    .. "print(len(fs), " .. quote .. "JSON files valid" .. quote .. ")'"
+    .. "print(len(fs), " .. quote .. "JSON files valid; failed-run partial artifacts skipped" .. quote .. ")'"
 io.write("Validate JSON with: " .. pythonCheck .. "\n")
 if #failures > 0 then
     io.stderr:write("\nFailed scenarios:\n")
