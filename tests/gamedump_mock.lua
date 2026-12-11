@@ -183,7 +183,13 @@ local function makeMock(options)
     local guidCounter, clockValue, yieldCount = 0, 0, 0
     local services, serviceList = {}, {}
     local propertyReads, missingPropertyReads, fileEvents = {}, {}, {}
+    local printEvents, warnEvents = {}, {}
     local sourceCalls, decompileCalls, bytecodeCalls = 0, 0, 0
+    local function captureConsole(events, ...)
+        local parts = {}
+        for position = 1, select("#", ...) do parts[position] = tostring(select(position, ...)) end
+        events[#events + 1] = {time = clockValue, text = table.concat(parts, "\t")}
+    end
 
     local instanceMethods = {}
     local InstanceMeta = {}
@@ -329,8 +335,11 @@ local function makeMock(options)
         xpcall = xpcall,
         assert = assert,
         error = error,
-        print = function() end,
-        warn = function() end,
+        print = function(...)
+            captureConsole(printEvents, ...)
+            if options.printThrows then error("injected print failure", 0) end
+        end,
+        warn = function(...) captureConsole(warnEvents, ...) end,
         utf8 = utf8,
         typeof = function(value)
             if type(value) == "table" and getmetatable(value) == InstanceMeta then return "Instance" end
@@ -350,7 +359,7 @@ local function makeMock(options)
         end },
         os = {
             clock = function()
-                clockValue = clockValue + 0.00005
+                clockValue = clockValue + (options.clockStep or 0.00005)
                 return clockValue
             end,
             date = function(format, timestamp)
@@ -377,6 +386,8 @@ local function makeMock(options)
         propertyReads = propertyReads,
         missingPropertyReads = missingPropertyReads,
         fileEvents = fileEvents,
+        printEvents = printEvents, warnEvents = warnEvents,
+        advanceClock = function(seconds) clockValue = clockValue + seconds end,
         captureCalls = function()
             return { source = sourceCalls, decompile = decompileCalls, bytecode = bytecodeCalls }
         end,
@@ -499,6 +510,20 @@ local function case(name, fn)
         totalAssertions = totalAssertions + 1
         io.write("ok\n")
     end
+end
+
+local function consoleMatches(mock, fragment)
+    local matches = {}
+    for _, event in ipairs(mock.printEvents) do
+        assert(event.text:sub(1, 11) == "[GameDump] ", "console message must use the GameDump prefix")
+        assert(not event.text:find("[%c]"), "console messages must stay on one line")
+        if event.text:find(fragment, 1, true) then matches[#matches + 1] = event end
+    end
+    return matches
+end
+
+local function expectConsole(mock, fragment)
+    return assert(consoleMatches(mock, fragment)[1], "missing print output: " .. fragment)
 end
 
 local function writeScenarioOutput(name, mock)
@@ -935,6 +960,183 @@ case("Delta running manifests publish phase counters and timestamps during work"
     end
     assert(snapshots >= 3 and seenNodes and seenScripts, "must persist intermediate scan and script progress before completion")
     verifyCoreTree(root, mock, mock.serviceCount() + 326)
+end)
+
+case("print lifecycle reports mixed script outcomes and intermediate counts", function()
+    local mock
+    mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        clockStep = 0,
+        sourceProvider = function(instance)
+            mock.advanceClock(2.1)
+            if instance.Name == "Direct" or instance.Name == "WriteFails" then return "return true" end
+            error("Source is protected", 0)
+        end,
+        decompileProvider = function(instance)
+            if instance.Name == "Decompiled" then return "return 42" end
+            return "-- failed to decompile"
+        end,
+        bytecodeProvider = function(instance)
+            if instance.Name == "Binary" then return "\0BINARY" end
+            error("bytecode unavailable", 0)
+        end,
+        writeFailures = function(path) return path:find("_WriteFails.luau", 1, true) ~= nil end,
+    })
+    for _, name in ipairs({"Direct", "Decompiled", "Binary", "CaptureFails", "WriteFails"}) do
+        mock.services.Workspace:AddChild(mock.makeInstance(name, "ModuleScript"))
+    end
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    local _, summary = verifyCoreTree(root, mock, mock.serviceCount() + 5)
+    assert(readJson(mock, root .. "/manifest.json").toolVersion == "2.0.2", "manifest version must match startup")
+    expectConsole(mock, "启动 | GameDump v2.0.2")
+    expectConsole(mock, "配置 | 时间预算")
+    expectConsole(mock, "采集 | 属性=")
+    expectConsole(mock, "接口 | 属性列表=")
+    expectConsole(mock, "输出目录 | " .. root)
+    expectConsole(mock, "扫描结束 | 节点 " .. summary.nodeCount .. " | 脚本 5")
+    local intermediate = false
+    for _, event in ipairs(consoleMatches(mock, "脚本导出 | 已处理 ")) do
+        local processed, total, written, failed, unavailable = event.text:match(
+            "已处理 (%d+)/(%d+) | 成功 (%d+) | 失败 (%d+) | 不可获取 (%d+)")
+        assert(processed and tonumber(total) == 5, "script progress must include all outcome counters")
+        assert(tonumber(processed) == tonumber(written) + tonumber(failed) + tonumber(unavailable),
+            "attempts and fallback must not be counted as extra processed scripts")
+        if tonumber(processed) > 0 and tonumber(processed) < 5 then intermediate = true end
+    end
+    assert(intermediate, "long script work must print intermediate completed counts")
+    assert(summary.writtenScripts == 3 and summary.failedScripts == 2 and summary.bytecodeScripts == 1)
+    expectConsole(mock, "已处理 5/5 | 成功 3 | 失败 2 | 不可获取 0")
+    expectConsole(mock, "结束 | 部分完成 (partial)")
+    expectConsole(mock, "源码 2 | 字节码 1 | 失败 2 | 不可获取 0")
+    expectConsole(mock, "错误汇总 | 总计 2")
+    expectConsole(mock, "script_capture=1, script_write=1")
+    expectConsole(mock, "保存位置 | " .. root)
+    assert(#consoleMatches(mock, "[GameDump] 结束 | ") == 1 and #mock.warnEvents == 0, "use print and exactly one terminal status")
+    writeScenarioOutput("print-mixed-outcomes", mock)
+end)
+
+case("print scan heartbeat covers slow work below node threshold", function()
+    local mock
+    mock = makeMock({
+        clockStep = 0, propertiesMode = "array",
+        propertyProvider = function(instance)
+            return instance.ClassName == "SlowPart" and { "Slow" } or { "Name" }
+        end,
+    })
+    for i = 1, 4 do
+        mock.services.Workspace:AddChild(mock.makeInstance("Slow" .. i, "SlowPart", {}, nil, {
+            Slow = function() mock.advanceClock(1.05); return true end,
+        }))
+    end
+    mock.setConfig({ captureScripts = false, progressInterval = 0, consoleIntervalSeconds = 2 })
+    runTarget(mock)
+    local messages = consoleMatches(mock, "扫描中 | ")
+    assert(#messages == 3, "expect scan start and two timed heartbeats, including with node trigger disabled")
+    for i = 2, #messages do
+        assert(messages[i].time - messages[i - 1].time >= 2, "scan printed before the configured time interval")
+    end
+    local root = assert(findRunRoots(mock)[1])
+    local summary = readJson(mock, root .. "/reports/summary.json")
+    local middleCount = tonumber(messages[2].text:match("节点 (%d+)"))
+    assert(middleCount > 0 and middleCount < summary.nodeCount, "heartbeat must occur while scan is unfinished")
+    expectConsole(mock, "配置已关闭脚本采集")
+    expectConsole(mock, "结束 | 完整完成 (complete)")
+end)
+
+case("print frequent node triggers stay limited to once per second", function()
+    local mock = makeMock({
+        clockStep = 0, propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+    })
+    for i = 1, 400 do mock.services.Workspace:AddChild(mock.makeInstance("Fast" .. i, "Folder")) end
+    mock.setConfig({ captureScripts = false, progressInterval = 1 })
+    runTarget(mock)
+    assert(#consoleMatches(mock, "扫描中 | ") == 1, "fast scans must not print per node")
+    assert(#mock.printEvents < 25, "fast scans must have bounded lifecycle output")
+end)
+
+case("print error samples are bounded independently of disk record limit", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function(instance)
+            return instance.ClassName == "FaultyPart" and { "Throw" } or { "Name" }
+        end,
+    })
+    for i = 1, 30 do
+        mock.services.Workspace:AddChild(mock.makeInstance("Faulty" .. i, "FaultyPart", {}, nil, {
+            Throw = function() error("temporary\npermission\t" .. string.rep("x", 500), 0) end,
+        }))
+    end
+    mock.setConfig({ captureScripts = false, maxErrorRecords = 0 })
+    runTarget(mock)
+    assert(#consoleMatches(mock, "错误样例 | ") == 3, "console must show only three samples")
+    assert(#consoleMatches(mock, "后续错误已合并") == 1, "print suppression notice once")
+    expectConsole(mock, "错误汇总 | 总计 30 | 已记录 0 | 未逐条保存 30 | property=30")
+    for _, event in ipairs(consoleMatches(mock, "错误样例 | ")) do
+        assert(#event.text < 400, "long errors must be abbreviated")
+    end
+    expectConsole(mock, "结束 | 部分完成 (partial)")
+end)
+
+case("print terminal failure includes stage counters reason and elapsed time", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        appendFailures = function(path) return path:match("/scene/map%.json$") ~= nil end,
+    })
+    mock.setConfig({ captureScripts = false })
+    runTarget(mock)
+    local terminal = expectConsole(mock, "结束 | 失败 (failed)").text
+    assert(terminal:find("阶段 scanning", 1, true) and terminal:find("总耗时", 1, true)
+        and terminal:find("injected append failure", 1, true), "failure must retain stage, elapsed time and original reason")
+    assert(#consoleMatches(mock, "[GameDump] 结束 | ") == 1, "failure must not announce successful completion")
+    expectConsole(mock, "导出未完成")
+    assert(not mock.env.__GAMEDUMP_RUNNING, "logging must not leave the run guard set")
+end)
+
+case("print reports unavailable scripts and node truncation distinctly", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function() error("protected", 0) end,
+    })
+    mock.services.Workspace:AddChild(mock.makeInstance("Unavailable", "ModuleScript"))
+    runTarget(mock)
+    expectConsole(mock, "已处理 1/1 | 成功 0 | 失败 0 | 不可获取 1")
+    expectConsole(mock, "结束 | 部分完成 (partial)")
+    local limited = makeMock({propertiesMode = "array"})
+    limited.setConfig({nodeLimit = 1, captureScripts = false})
+    runTarget(limited)
+    expectConsole(limited, "截断=true")
+    expectConsole(limited, "结束 | 部分完成 (partial)")
+end)
+
+case("print explains missing capabilities duplicate runs and initialization failures", function()
+    local missing = makeMock()
+    missing.env.appendfile = nil
+    runTarget(missing)
+    expectConsole(missing, "未启动 | GameDump v2.0.2")
+    assert(#missing.warnEvents == 0 and #findRunRoots(missing) == 0)
+    local duplicate = makeMock()
+    duplicate.env.__GAMEDUMP_RUNNING = true
+    runTarget(duplicate)
+    expectConsole(duplicate, "未启动 | 已有导出进行中")
+    assert(#findRunRoots(duplicate) == 0 and duplicate.env.__GAMEDUMP_RUNNING)
+    local broken = makeMock()
+    broken.env.game.GetService = function() error("injected service error", 0) end
+    runTarget(broken)
+    expectConsole(broken, "结束 | 失败 (failed) | 阶段 initializing")
+    expectConsole(broken, "原因 injected service error")
+    expectConsole(broken, "未创建运行目录")
+    assert(not broken.env.__GAMEDUMP_RUNNING)
+end)
+
+case("throwing print cannot interrupt export or leave run guard set", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end, printThrows = true,
+    })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    verifyCoreTree(root, mock, mock.serviceCount())
+    assert(readJson(mock, root .. "/manifest.json").status == "complete")
+    assert(not mock.env.__GAMEDUMP_RUNNING)
 end)
 
 io.write(string.format("\n%d/%d mock regression scenarios passed.\n", totalAssertions, totalAssertions + #failures))

@@ -2,9 +2,14 @@
 -- GameDump v2：协作式分时采集；每次运行独立目录；从 README_AI.md 开始阅读导出物。
 -- 配置：getgenv().GAMEDUMP_CONFIG = { timeBudgetMs = 4, captureScripts = true }
 -- 执行器的原生 GetChildren / 文件 / 反编译调用不能抢占；预算限制两次让出之间的 Lua 工作。
+local VERSION = "2.0.2"
+local function log(text) pcall(print, "[GameDump] " .. text) end
+local function consoleText(value, limit)
+    return (tostring(value):gsub("[%c]", " "):sub(1, limit or 180))
+end
 local environment = (type(getgenv) == "function" and getgenv()) or _G
 if environment.__GAMEDUMP_RUNNING then
-    warn("[GameDump] 已有导出进行中，请等待完成")
+    log("未启动 | 已有导出进行中，请等待完成")
     return
 end
 
@@ -17,6 +22,7 @@ local CONFIG = {
     stringCacheBytes = 512 * 1024,
     nodeLimit = 0,
     progressInterval = 5000,
+    consoleIntervalSeconds = 2,
     captureAttributes = true,
     captureTags = true,
     captureScripts = true,
@@ -52,6 +58,7 @@ bounded("stringCacheLimit", 0, 16384)
 bounded("stringCacheBytes", 0, 4194304)
 bounded("nodeLimit", 0, 1000000000)
 bounded("progressInterval", 0, 1000000000)
+bounded("consoleIntervalSeconds", 1, 60)
 bounded("maxErrorRecords", 0, 10000)
 bounded("treeMaxIndent", 0, 100)
 
@@ -67,7 +74,7 @@ end
 local waitForFrame = task and task.wait
 if type(waitForFrame) ~= "function" or not capabilities.writeFile
     or not capabilities.appendFile or not capabilities.makeFolder then
-    warn("[GameDump] 需要 task.wait、writefile、appendfile 和 makefolder")
+    log("未启动 | GameDump v" .. VERSION .. " | 需要 task.wait、writefile、appendfile 和 makefolder")
     return
 end
 
@@ -86,10 +93,8 @@ local function checkpoint(force)
     end
 end
 
-local HttpService = game:GetService("HttpService")
-local CollectionService = game:GetService("CollectionService")
+local HttpService, CollectionService
 local function json(value) return HttpService:JSONEncode(value) end
-local function log(text) pcall(print, "[GameDump] " .. text) end
 local function callFile(fn, path, content)
     local ok, result = pcall(fn, path, content)
     if not ok or result == false then
@@ -206,9 +211,12 @@ local function intern(pool, lookup, name)
 end
 
 local outputDir, manifest, errorWriter, summary
+local liveStats = {phase = "initializing", nodes = 0, scripts = 0, totalScripts = 0,
+    written = 0, failed = 0, unavailable = 0}
 local skippedPropertyReads = 0
 local lastProgressAt = 0
 local function updateProgress(phase, nodes, scripts, force, currentNodeId)
+    liveStats.phase, liveStats.nodes, liveStats.scripts = phase, nodes, scripts
     local now = os.clock()
     if not force and now - lastProgressAt < 2 then return end
     manifest.progress = {phase = phase, nodes = nodes, scripts = scripts,
@@ -218,6 +226,32 @@ local function updateProgress(phase, nodes, scripts, force, currentNodeId)
 end
 local errorCount, errorRecords, suppressedErrors = 0, 0, 0
 local errorKinds, writers = {}, {}
+local lastConsoleProgressAt = 0
+local function printProgress(kind, force, nodeTrigger, detail)
+    local now = os.clock()
+    -- 节点数量触发也至少间隔 1 秒；时间触发使不足 5000 节点的慢场景仍有反馈。
+    local interval = nodeTrigger and 1 or CONFIG.consoleIntervalSeconds
+    if not force and now - lastConsoleProgressAt < interval then return end
+    lastConsoleProgressAt = now
+    if kind == "scan" then
+        log("扫描中 | 节点 " .. liveStats.nodes .. " | 已发现脚本 " .. liveStats.totalScripts
+            .. " | 错误 " .. errorCount .. " | 耗时 " .. string.format("%.2fs", now - startedAt))
+    else
+        log("脚本导出 | 已处理 " .. liveStats.scripts .. "/" .. liveStats.totalScripts
+            .. " | 成功 " .. liveStats.written .. " | 失败 " .. liveStats.failed
+            .. " | 不可获取 " .. liveStats.unavailable .. " | 错误 " .. errorCount
+            .. " | 耗时 " .. string.format("%.2fs", now - startedAt)
+            .. (detail and (" | " .. detail) or ""))
+    end
+end
+local function printErrorSummary()
+    local kinds = {}
+    for kind in pairs(errorKinds) do kinds[#kinds + 1] = kind end
+    table.sort(kinds)
+    for index, kind in ipairs(kinds) do kinds[index] = kind .. "=" .. errorKinds[kind] end
+    log("错误汇总 | 总计 " .. errorCount .. " | 已记录 " .. errorRecords .. " | 未逐条保存 " .. suppressedErrors
+        .. (#kinds > 0 and (" | " .. table.concat(kinds, ", ")) or ""))
+end
 local function newWriter(relativePath)
     local writer = {path = outputDir .. "/" .. relativePath, relativePath = relativePath, chunks = {}, size = 0, bytes = 0}
     callFile(capabilities.writeFile, writer.path, "")
@@ -239,6 +273,14 @@ end
 local function recordError(stage, nodeId, message, property)
     errorCount = errorCount + 1
     errorKinds[stage] = (errorKinds[stage] or 0) + 1
+    -- 控制台最多展示前三条样例；总数与分类始终在结束时汇总，独立于磁盘记录上限。
+    if errorCount <= 3 then
+        log("错误样例 | " .. stage .. " | 节点 " .. tostring(nodeId)
+            .. (property and (" | 属性 " .. consoleText(property, 80)) or "")
+            .. " | " .. consoleText(message))
+    elseif errorCount == 4 then
+        log("后续错误已合并，结束时打印分类汇总；详情见 reports/errors.jsonl")
+    end
     if errorRecords >= CONFIG.maxErrorRecords then
         suppressedErrors = suppressedErrors + 1
         return
@@ -440,6 +482,16 @@ for n in data["nodes"]:
     print(n["id"], n["parentId"], n["n"], data["dict"]["c"][n["c"]], props)
 ```
 
+## 控制台（2.0.2）
+运行信息统一用 print 输出，前缀为 [GameDump]。启动显示版本、地图、配置、接口和保存目录；
+扫描与脚本导出默认每 2 秒显示计数、错误和耗时，阶段切换与结束固定输出。
+consoleIntervalSeconds 可设为 1..60；progressInterval 保留节点数触发，最多每秒额外输出一次，
+设为 0 仅关闭节点数触发，时间进度和阶段汇总仍保留。脚本进度显示已处理/总数，
+成功包括源码与字节码，失败和不可获取分别计数；反编译失败后字节码成功只算一次成功。
+控制台仅展示前三条采集错误样例，结束给出分类总数；磁盘记录仍受 maxErrorRecords 限制。
+若出现致命失败，控制台打印失败阶段、已处理数量、耗时、原因与残留目录。
+日志只在脚本重新获得执行权后更新；原生调用阻塞时不能保证每 2 秒有输出。
+
 ## 性能与复现
 2.0.1 的 manifest.progress 含 phase、nodes、scripts、currentNodeId、updatedAt，
 扫描中约每 2 秒发布一次，并在开始反编译/字节码调用前记录节点。scripts 是已处理脚本数。
@@ -475,10 +527,23 @@ local function decompileDiagnostic(text)
 end
 
 local function run()
+    log("启动 | GameDump v" .. VERSION .. " | 地图 " .. tostring(game.PlaceId))
+    log("配置 | 时间预算 " .. CONFIG.timeBudgetMs .. "ms | 检查间隔 " .. CONFIG.checkpointInterval
+        .. " | 节点上限 " .. (CONFIG.nodeLimit == 0 and "无限制" or tostring(CONFIG.nodeLimit))
+        .. " | 控制台间隔 " .. CONFIG.consoleIntervalSeconds .. "s")
+    log("采集 | 属性=" .. tostring(CONFIG.captureAttributes) .. " | 标签=" .. tostring(CONFIG.captureTags)
+        .. " | 脚本=" .. tostring(CONFIG.captureScripts) .. " | 反编译=" .. tostring(CONFIG.decompileScripts)
+        .. " | 字节码=" .. tostring(CONFIG.captureBytecode))
+    log("接口 | 属性列表=" .. tostring(capabilities.properties ~= nil)
+        .. " | 反编译=" .. tostring(capabilities.decompile ~= nil)
+        .. " | 字节码=" .. tostring(capabilities.bytecode ~= nil))
+    HttpService = game:GetService("HttpService")
+    CollectionService = game:GetService("CollectionService")
     prepareDirectory()
     environment.GAMEDUMP_LAST_OUTPUT = outputDir
+    log("输出目录 | " .. consoleText(outputDir, 512))
     manifest = {
-        schemaVersion = 2, tool = "GameDump", toolVersion = "2.0.1", status = "running",
+        schemaVersion = 2, tool = "GameDump", toolVersion = VERSION, status = "running",
         progress = {phase = "initializing", nodes = 0, scripts = 0,
             updatedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")},
         runId = outputDir:match("([^/]+)$"), startedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
@@ -516,6 +581,7 @@ local function run()
     table.sort(services, function(a, b) return a.name < b.name end)
     local scanStartedAt = os.clock()
     updateProgress("scanning", 0, 0, true)
+    printProgress("scan", true)
     for _, service in ipairs(services) do
         if truncated then break end
         -- 栈保存祖先的子数组与游标，不给每个待处理兄弟分配 frame 和完整路径。
@@ -612,9 +678,9 @@ local function run()
                     if #children > 0 then
                         stack[#stack + 1] = {children = children, next = 1, parentId = nodeId, depth = frame.depth + 1}
                     end
-                    if CONFIG.progressInterval > 0 and nodeCount % CONFIG.progressInterval == 0 then
-                        log(nodeCount .. " nodes | " .. string.format("%.2fs", os.clock() - startedAt))
-                    end
+                    liveStats.totalScripts = #sourceContainers
+                    printProgress("scan", false,
+                        CONFIG.progressInterval > 0 and nodeCount % CONFIG.progressInterval == 0)
                 end
                 checkpoint()
             end
@@ -630,10 +696,14 @@ local function run()
     mapWriter:flush()
     treeWriter:flush()
     local scanSeconds = os.clock() - scanStartedAt
+    log("扫描结束 | 节点 " .. nodeCount .. " | 脚本 " .. #sourceContainers
+        .. " | 截断=" .. tostring(truncated) .. " | 错误 " .. errorCount
+        .. " | 阶段耗时 " .. string.format("%.2fs", scanSeconds))
     -- 释放场景字符串缓存；脚本内容不进入缓存或索引缓冲。
     stringCache = {}
     local scriptsStartedAt = os.clock()
     updateProgress("scripts", nodeCount, 0, true)
+    printProgress("scripts", true, false, CONFIG.captureScripts and "开始导出" or "配置已关闭脚本采集")
     local writtenScripts, failedScripts, unavailableScripts, bytecodeScripts = 0, 0, 0, 0
     local slowestScriptSeconds = 0
     for position, source in ipairs(sourceContainers) do
@@ -644,6 +714,7 @@ local function run()
         if readOk and type(raw) == "string" and #raw > 0 then content, method = raw, "source" end
         if not content and CONFIG.decompileScripts and capabilities.decompile then
             updateProgress("decompile", nodeCount, position - 1, true, source.nodeId)
+            printProgress("scripts", false, false, "准备反编译节点 " .. source.nodeId)
             local ok, result = pcall(capabilities.decompile, source.instance)
             checkpoint(true)
             local diagnostic
@@ -658,6 +729,7 @@ local function run()
         if content then extension = ".luau" end
         if not content and CONFIG.captureBytecode and capabilities.bytecode then
             updateProgress("bytecode", nodeCount, position - 1, true, source.nodeId)
+            printProgress("scripts", false, false, "准备读取字节码节点 " .. source.nodeId)
             local ok, result = pcall(capabilities.bytecode, source.instance)
             checkpoint(true)
             if ok and type(result) == "string" and #result > 0 then content, method, extension = result, "bytecode", ".luac"
@@ -697,10 +769,14 @@ local function run()
         indexWriter:append((position == 1 and "" or ",") .. encodedItem)
         slowestScriptSeconds = math.max(slowestScriptSeconds, os.clock() - scriptStartedAt)
         source.instance = nil
+        liveStats.written, liveStats.failed, liveStats.unavailable = writtenScripts, failedScripts, unavailableScripts
         updateProgress("scripts", nodeCount, position, false, source.nodeId)
+        printProgress("scripts", false, false, "节点 " .. source.nodeId .. "=" .. item.status)
         checkpoint(true)
     end
+    printProgress("scripts", true, false, "脚本阶段结束")
     updateProgress("finalizing", nodeCount, #sourceContainers, true)
+    log("正在收尾 | 写入脚本索引、统计报告和最终清单")
     indexWriter:append("]")
     for _, writer in ipairs(writers) do writer:flush() end
     local propertyCoverage = {}
@@ -736,14 +812,29 @@ local function run()
         updatedAt = manifest.finishedAt}
     callFile(capabilities.writeFile, outputDir .. "/reports/summary.json", json(summary))
     callFile(capabilities.writeFile, outputDir .. "/manifest.json", json(manifest))
-    log(manifest.status .. " | nodes " .. nodeCount .. " | scripts " .. writtenScripts .. "/" .. #sourceContainers
-        .. " | errors " .. errorCount .. " | " .. string.format("%.2fs", os.clock() - startedAt) .. " | " .. outputDir)
+    local statusText = manifest.status == "complete" and "完整完成" or "部分完成"
+    log("结束 | " .. statusText .. " (" .. manifest.status .. ") | 节点 " .. nodeCount
+        .. " | 脚本 " .. writtenScripts .. "/" .. #sourceContainers
+        .. " | 源码 " .. (writtenScripts - bytecodeScripts) .. " | 字节码 " .. bytecodeScripts
+        .. " | 失败 " .. failedScripts .. " | 不可获取 " .. unavailableScripts
+        .. " | 截断=" .. tostring(truncated) .. " | 总耗时 " .. string.format("%.2fs", os.clock() - startedAt))
+    printErrorSummary()
+    log("报告 | " .. consoleText(outputDir, 512) .. "/reports/summary.json | 错误详情 reports/errors.jsonl")
+    log("保存位置 | " .. consoleText(outputDir, 512) .. " | AI 阅读入口 README_AI.md")
 end
 
 environment.__GAMEDUMP_RUNNING = true
 local ok, failure = xpcall(run, function(message) return tostring(message) end)
 if not ok then
-    log("failed | " .. tostring(failure))
+    log("结束 | 失败 (failed) | 阶段 " .. liveStats.phase .. " | 节点 " .. liveStats.nodes
+        .. " | 已处理脚本 " .. liveStats.scripts .. "/" .. liveStats.totalScripts
+        .. " | 成功 " .. liveStats.written .. " | 失败 " .. liveStats.failed
+        .. " | 不可获取 " .. liveStats.unavailable
+        .. " | 总耗时 " .. string.format("%.2fs", os.clock() - startedAt)
+        .. " | 原因 " .. consoleText(failure, 512))
+    printErrorSummary()
+    log("保存位置 | " .. (outputDir and consoleText(outputDir, 512) or "未创建运行目录")
+        .. " | 导出未完成，请查看 manifest.json 的状态；残留场景文件可能不完整")
     -- 致命写入错误不继续拼接场景；尽力发布失败标记，原错误始终保留在控制台。
     if manifest and outputDir then
         manifest.status, manifest.failure = "failed", tostring(failure):sub(1, 2048)
