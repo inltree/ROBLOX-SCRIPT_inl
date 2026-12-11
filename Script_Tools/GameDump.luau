@@ -2,10 +2,21 @@
 -- GameDump v2：协作式分时采集；每次运行独立目录；从 README_AI.md 开始阅读导出物。
 -- 配置：getgenv().GAMEDUMP_CONFIG = { timeBudgetMs = 4, captureScripts = true }
 -- 执行器的原生 GetChildren / 文件 / 反编译调用不能抢占；预算限制两次让出之间的 Lua 工作。
-local VERSION = "2.0.2"
+local VERSION = "2.0.3"
 local function log(text) pcall(print, "[GameDump] " .. text) end
+local function shortText(value, limit)
+    local text = tostring(value)
+    if #text <= limit then return text end
+    -- 截断 UTF-8 文本时回退到字符边界，避免 JSONEncode 接到半个中文字符。
+    while limit > 0 do
+        local nextByte = text:byte(limit + 1)
+        if nextByte < 128 or nextByte >= 192 then break end
+        limit = limit - 1
+    end
+    return text:sub(1, limit)
+end
 local function consoleText(value, limit)
-    return (tostring(value):gsub("[%c]", " "):sub(1, limit or 180))
+    return shortText((tostring(value):gsub("[%c]", " ")), limit or 180)
 end
 local environment = (type(getgenv) == "function" and getgenv()) or _G
 if environment.__GAMEDUMP_RUNNING then
@@ -80,12 +91,13 @@ end
 
 local startedAt = os.clock()
 local sliceStart, operations, yieldCount, maxSliceSeconds = startedAt, 0, 0, 0
+-- force 仅强制检查预算；文件调用很快时无需每次都额外等待一帧。
 local function checkpoint(force)
     operations = operations + 1
     if not force and operations < CONFIG.checkpointInterval then return end
     operations = 0
     local elapsed = os.clock() - sliceStart
-    if force or elapsed >= CONFIG.timeBudgetMs / 1000 then
+    if elapsed >= CONFIG.timeBudgetMs / 1000 then
         maxSliceSeconds = math.max(maxSliceSeconds, elapsed)
         waitForFrame()
         yieldCount = yieldCount + 1
@@ -225,7 +237,7 @@ local function updateProgress(phase, nodes, scripts, force, currentNodeId)
     lastProgressAt = os.clock()
 end
 local errorCount, errorRecords, suppressedErrors = 0, 0, 0
-local errorKinds, writers = {}, {}
+local errorKinds, errorSamples, writers = {}, {}, {}
 local lastConsoleProgressAt = 0
 local function printProgress(kind, force, nodeTrigger, detail)
     local now = os.clock()
@@ -273,6 +285,15 @@ end
 local function recordError(stage, nodeId, message, property)
     errorCount = errorCount + 1
     errorKinds[stage] = (errorKinds[stage] or 0) + 1
+    local messageText = shortText(message, 1024)
+    -- 每类保留三个样例，独立于 JSONL 上限；扫描错误不能挤掉后续脚本失败诊断。
+    local samples = errorSamples[stage]
+    if not samples then samples = {}; errorSamples[stage] = samples end
+    local record
+    if #samples < 3 or errorRecords < CONFIG.maxErrorRecords then
+        record = {stage = stage, nodeId = nodeId, message = messageText, property = property}
+        if #samples < 3 then samples[#samples + 1] = record end
+    end
     -- 控制台最多展示前三条样例；总数与分类始终在结束时汇总，独立于磁盘记录上限。
     if errorCount <= 3 then
         log("错误样例 | " .. stage .. " | 节点 " .. tostring(nodeId)
@@ -285,7 +306,6 @@ local function recordError(stage, nodeId, message, property)
         suppressedErrors = suppressedErrors + 1
         return
     end
-    local record = {stage = stage, nodeId = nodeId, message = tostring(message):sub(1, 1024), property = property}
     errorWriter:append(json(record) .. "\n")
     errorRecords = errorRecords + 1
 end
@@ -420,10 +440,13 @@ complete 不代表服务器全部内容：仅包含客户端当时可见且未�
 ## 文件与读取顺序
 1. `manifest.json`：格式版本、运行 ID、状态、文件相对路径、实际配置和能力。
 2. `reports/summary.json`：节点/脚本计数、截断、属性覆盖、错误数、计时和让出次数。
-3. `scene/map.json`：机器解析的主数据；`scene/tree.txt` 仅为人类概览，深层缩进有上限。
+3. `scene/map.json`：机器解析的主数据；`scene/tree.txt` 用 ┏、┣━、┗━、┃ 显示结构，
+   深层缩进有上限，超过上限用 ... 标记；原始名称保持 JSON 转义，一节点一行。
 4. `scripts/index.json`：JSON 数组，每项含脚本节点、原始名称分段、状态与相对文件路径。
 5. `reports/errors.jsonl`：每行一个 JSON 错误，含 stage/nodeId/property/message；超过上限的数量
-   在 `summary.suppressedErrors` 中。日志为空也应检查能力和属性覆盖。
+   在 `summary.suppressedErrors` 中。2.0.3 的 `summary.errorSamples` 另外按 stage 各保留最多三条
+   样例，不受 maxErrorRecords 限制（设为 0 时也保留）；样例与 JSONL 可重叠，不是额外错误数。
+   脚本失败完整原因还保存在索引的 error 中，不能只凭 JSONL 为空判断没有错误。
 6. `scripts/*.luau` 是文本源码；`*.luac` 是原始二进制字节码，不可按 UTF-8 阅读或直接当源码执行。
    可选 `scripts/bundle.txt` 只含文本，索引仍是权威来源；零脚本时索引为 `[]`。
 
@@ -464,6 +487,9 @@ status=source / decompiled / bytecode / failed / unavailable。
 sourceMethod 表示来源，bytes 为实际写入的字节数。索引失败项不伪造空源码。
 2.0.1 会拒绝反编译接口返回的短纯注释失败诊断（如 -- failed to get script bytecode），
 然后尝试字节码；失败时 file=null、status=failed，错误消息在 errors.jsonl。
+2.0.3 的 failed / unavailable 项还包含 error={stage,message}，独立于日志条数上限：
+script_capture 保留 Source、反编译和字节码尝试的失败原因；script_write 保留写文件失败原因。
+每条原因有长度上限，截断时保留完整 UTF-8 字符；成功项不附 error，失败项仍不生成伪源码。
 这不意味着服务端 Script 或受保护 CoreScript 的内容一定能从客户端获取。
 
 ## Python 解码示例
@@ -488,7 +514,8 @@ for n in data["nodes"]:
 consoleIntervalSeconds 可设为 1..60；progressInterval 保留节点数触发，最多每秒额外输出一次，
 设为 0 仅关闭节点数触发，时间进度和阶段汇总仍保留。脚本进度显示已处理/总数，
 成功包括源码与字节码，失败和不可获取分别计数；反编译失败后字节码成功只算一次成功。
-控制台仅展示前三条采集错误样例，结束给出分类总数；磁盘记录仍受 maxErrorRecords 限制。
+控制台仅展示前三条采集错误样例，结束给出分类总数；磁盘逐条记录仍受 maxErrorRecords 限制，
+summary.errorSamples 和脚本索引 error 独立保留诊断。
 若出现致命失败，控制台打印失败阶段、已处理数量、耗时、原因与残留目录。
 日志只在脚本重新获得执行权后更新；原生调用阻塞时不能保证每 2 秒有输出。
 
@@ -497,7 +524,8 @@ consoleIntervalSeconds 可设为 1..60；progressInterval 保留节点数触发�
 扫描中约每 2 秒发布一次，并在开始反编译/字节码调用前记录节点。scripts 是已处理脚本数。
 执行器被强制停止或游戏退出时，脚本无法补写 finished 状态；running 只是最后一次写入状态，
 结合更新时间与当前游戏进程判断，不要直接当作完成。流式场景 JSON 在闭合前不能解析。
-默认每 32 个检查点判断一次 4ms 预算，在文件调用后和脚本处理间让出执行权。
+默认每 32 个检查点判断一次 4ms 预算。2.0.3 在文件调用后和脚本处理间立即检查预算，
+达到预算才让出执行权；快速调用共享同一时间片，避免每次文件操作都额外等待一帧。
 原生 GetChildren、字符串编码、文件写入、反编译和字节码调用无法中途抢占；
 summary 的 maxSliceMs 包含这些调用，只是观测值，不是保证的帧耗时上限。
 若执行器反编译卡住，设置 decompileScripts=false；可再设置 captureScripts=false 仅导场景。
@@ -523,7 +551,7 @@ local function decompileDiagnostic(text)
                 or lower:find("decompilation failed", 1, true) then diagnostic = true end
         end
     end
-    return commentOnly and diagnostic and text:sub(1, 256) or nil
+    return commentOnly and diagnostic and shortText(text, 256) or nil
 end
 
 local function run()
@@ -565,10 +593,11 @@ local function run()
     end
     mapWriter:append('{"schemaVersion":2,"placeId":' .. encodeNumber(game.PlaceId)
         .. ',"jobId":' .. encodeString(tostring(game.JobId)) .. ',"nodes":[')
-    treeWriter:append("GameDump v2 | nodeId [ClassName] name (JSON-escaped)\n")
+    treeWriter:append("┏ GameDump v2 | nodeId [ClassName] name (JSON-escaped)\n")
     indexWriter:append("[")
     local nodeCount, maxDepth, truncated, firstNode = 0, 0, false, true
     local sourceContainers, histogram, path = {}, {}, {}
+    local treeIndents = {[0] = ""}
     local rootOk, roots = pcall(function() return game:GetChildren() end)
     if not rootOk then error("无法枚举服务：" .. tostring(roots), 0) end
     local services = {}
@@ -582,7 +611,7 @@ local function run()
     local scanStartedAt = os.clock()
     updateProgress("scanning", 0, 0, true)
     printProgress("scan", true)
-    for _, service in ipairs(services) do
+    for serviceIndex, service in ipairs(services) do
         if truncated then break end
         -- 栈保存祖先的子数组与游标，不给每个待处理兄弟分配 frame 和完整路径。
         local stack = {{children = {service.instance}, next = 1, parentId = 0, depth = 0}}
@@ -629,7 +658,7 @@ local function run()
                             else
                                 recordError("property", nodeId, value, entry.name)
                                 if isMissingProperty(value, entry.name) then
-                                    entry.disabled, entry.reason = true, tostring(value):sub(1, 512)
+                                    entry.disabled, entry.reason = true, shortText(value, 512)
                                 end
                             end
                         end
@@ -666,8 +695,16 @@ local function run()
                     if CONFIG.emitPaths then record = record .. ',"pathSegments":' .. json(segments) end
                     mapWriter:append((firstNode and "" or ",") .. record .. "}")
                     firstNode = false
-                    treeWriter:append(string.rep("  ", math.min(frame.depth, CONFIG.treeMaxIndent))
-                        .. (frame.depth > CONFIG.treeMaxIndent and "... " or "") .. nodeId .. " [" .. className .. "] " .. encodeString(name) .. "\n")
+                    local lastSibling
+                    if frame.depth == 0 then lastSibling = serviceIndex == #services
+                    else lastSibling = frame.next > #frame.children end
+                    local treeIndent = treeIndents[math.min(frame.depth, CONFIG.treeMaxIndent)]
+                    if frame.depth < CONFIG.treeMaxIndent then
+                        treeIndents[frame.depth + 1] = treeIndent .. (lastSibling and "   " or "┃  ")
+                    end
+                    treeWriter:append(treeIndent
+                        .. (frame.depth > CONFIG.treeMaxIndent and "... " or "")
+                        .. (lastSibling and "┗━ " or "┣━ ") .. nodeId .. " [" .. className .. "] " .. encodeString(name) .. "\n")
                     nodeCount, maxDepth = nodeId, math.max(maxDepth, frame.depth)
                     updateProgress("scanning", nodeCount, 0, false, nodeId)
                     histogram[className] = (histogram[className] or 0) + 1
@@ -710,8 +747,12 @@ local function run()
         local scriptStartedAt = os.clock()
         local content, method, extension
         local attempts = {}
+        local sourceFailure
         local readOk, raw = pcall(function() return source.instance.Source end)
-        if readOk and type(raw) == "string" and #raw > 0 then content, method = raw, "source" end
+        if readOk and type(raw) == "string" and #raw > 0 then content, method = raw, "source"
+        elseif not readOk then sourceFailure = "source: " .. shortText(raw, 512)
+        elseif type(raw) ~= "string" then sourceFailure = "source: 未返回文本 (" .. type(raw) .. ")"
+        else sourceFailure = "source: 返回空文本" end
         if not content and CONFIG.decompileScripts and capabilities.decompile then
             updateProgress("decompile", nodeCount, position - 1, true, source.nodeId)
             printProgress("scripts", false, false, "准备反编译节点 " .. source.nodeId)
@@ -719,7 +760,7 @@ local function run()
             checkpoint(true)
             local diagnostic
             if ok then diagnostic = decompileDiagnostic(result)
-            else diagnostic = tostring(result):sub(1, 256) end
+            else diagnostic = shortText(result, 256) end
             if not diagnostic then content, method = result, "decompiled"
             else attempts[#attempts + 1] = "decompile: " .. diagnostic end
         end
@@ -733,7 +774,7 @@ local function run()
             local ok, result = pcall(capabilities.bytecode, source.instance)
             checkpoint(true)
             if ok and type(result) == "string" and #result > 0 then content, method, extension = result, "bytecode", ".luac"
-            else attempts[#attempts + 1] = "bytecode: " .. tostring(result):sub(1, 256) end
+            else attempts[#attempts + 1] = "bytecode: " .. shortText(result, 256) end
         end
         local item = {nodeId = source.nodeId, pathSegments = source.pathSegments,
             className = source.className, status = "unavailable", bytes = 0}
@@ -754,14 +795,19 @@ local function run()
             else
                 item.status = "failed"
                 failedScripts = failedScripts + 1
-                recordError("script_write", source.nodeId, failure)
+                item.error = {stage = "script_write", message = shortText(failure, 2048)}
+                recordError(item.error.stage, source.nodeId, item.error.message)
             end
         else
             if #attempts > 0 then
                 item.status = "failed"
                 failedScripts = failedScripts + 1
             else unavailableScripts = unavailableScripts + 1 end
-            recordError("script_capture", source.nodeId, #attempts > 0 and table.concat(attempts, "; ") or "Source 不可读且没有启用可用的源码/字节码接口")
+            local reason = #attempts > 0 and table.concat(attempts, "; ")
+                or "没有启用可用的反编译/字节码接口"
+            if sourceFailure then reason = sourceFailure .. "; " .. reason end
+            item.error = {stage = "script_capture", message = shortText(reason, 2048)}
+            recordError(item.error.stage, source.nodeId, item.error.message)
         end
         -- 显式 null，避免 JSONEncode 将 nil 键省略。
         local encodedItem = json(item)
@@ -797,7 +843,7 @@ local function run()
         scriptCount = #sourceContainers, writtenScripts = writtenScripts, failedScripts = failedScripts,
         unavailableScripts = unavailableScripts, bytecodeScripts = bytecodeScripts,
         errorCount = errorCount, errorRecords = errorRecords, suppressedErrors = suppressedErrors,
-        errorKinds = errorKinds, propertyCoverage = propertyCoverage, classHistogram = histogram,
+        errorKinds = errorKinds, errorSamples = errorSamples, propertyCoverage = propertyCoverage, classHistogram = histogram,
         skippedPropertyReads = skippedPropertyReads,
         timings = {scanSeconds = scanSeconds, scriptsSeconds = os.clock() - scriptsStartedAt,
             elapsedSeconds = os.clock() - startedAt, yieldCount = yieldCount,
@@ -837,7 +883,7 @@ if not ok then
         .. " | 导出未完成，请查看 manifest.json 的状态；残留场景文件可能不完整")
     -- 致命写入错误不继续拼接场景；尽力发布失败标记，原错误始终保留在控制台。
     if manifest and outputDir then
-        manifest.status, manifest.failure = "failed", tostring(failure):sub(1, 2048)
+        manifest.status, manifest.failure = "failed", shortText(failure, 2048)
         manifest.finishedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")
         if manifest.progress then manifest.progress.updatedAt = manifest.finishedAt end
         -- 尽力落盘已记录错误；失败不能覆盖最初的致命错误。

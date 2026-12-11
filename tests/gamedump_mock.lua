@@ -32,6 +32,7 @@ local function jsonEncode(value)
     if kind == "nil" then return "null" end
     if kind == "boolean" or kind == "number" then return tostring(value) end
     if kind == "string" then
+        if utf8 then assert(utf8.len(value), "JSON string contains invalid UTF-8") end
         return '"' .. value:gsub('[%z\1-\31\\"]', function(char)
             local escapes = { ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b',
                 ['\f'] = '\\f', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
@@ -353,6 +354,7 @@ local function makeMock(options)
         isfile = function(path) return files[normalize(path)] ~= nil end,
         getgenv = function() return env end,
         task = { wait = function(seconds)
+            if options.onWait then options.onWait() end
             yieldCount = yieldCount + 1
             clockValue = clockValue + math.max(tonumber(seconds) or 0, 0.001)
             return 0.001
@@ -988,8 +990,8 @@ case("print lifecycle reports mixed script outcomes and intermediate counts", fu
     runTarget(mock)
     local root = assert(findRunRoots(mock)[1])
     local _, summary = verifyCoreTree(root, mock, mock.serviceCount() + 5)
-    assert(readJson(mock, root .. "/manifest.json").toolVersion == "2.0.2", "manifest version must match startup")
-    expectConsole(mock, "启动 | GameDump v2.0.2")
+    assert(readJson(mock, root .. "/manifest.json").toolVersion == "2.0.3", "manifest version must match startup")
+    expectConsole(mock, "启动 | GameDump v2.0.3")
     expectConsole(mock, "配置 | 时间预算")
     expectConsole(mock, "采集 | 属性=")
     expectConsole(mock, "接口 | 属性列表=")
@@ -1112,7 +1114,7 @@ case("print explains missing capabilities duplicate runs and initialization fail
     local missing = makeMock()
     missing.env.appendfile = nil
     runTarget(missing)
-    expectConsole(missing, "未启动 | GameDump v2.0.2")
+    expectConsole(missing, "未启动 | GameDump v2.0.3")
     assert(#missing.warnEvents == 0 and #findRunRoots(missing) == 0)
     local duplicate = makeMock()
     duplicate.env.__GAMEDUMP_RUNNING = true
@@ -1137,6 +1139,215 @@ case("throwing print cannot interrupt export or leave run guard set", function()
     verifyCoreTree(root, mock, mock.serviceCount())
     assert(readJson(mock, root .. "/manifest.json").status == "complete")
     assert(not mock.env.__GAMEDUMP_RUNNING)
+end)
+
+case("script diagnostics survive a saturated property error log", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function(instance)
+            return instance.ClassName == "FaultyPart" and { "Throw" } or { "Name" }
+        end,
+        sourceProvider = function(instance)
+            if instance.Name == "WriteFails" then return "return true" end
+            error("Source is protected", 0)
+        end,
+        decompileProvider = function() return "-- failed to get script bytecode" end,
+        bytecodeProvider = function() error("bytecode extraction failed", 0) end,
+        writeFailures = function(path) return path:find("_WriteFails.luau", 1, true) ~= nil end,
+    })
+    for i = 1, 1010 do
+        mock.services.Workspace:AddChild(mock.makeInstance("Faulty" .. i, "FaultyPart", {}, nil, {
+            Throw = function() error("transient property failure", 0) end,
+        }))
+    end
+    for i = 1, 5 do mock.services.Workspace:AddChild(mock.makeInstance("CaptureFails" .. i, "ModuleScript")) end
+    mock.services.Workspace:AddChild(mock.makeInstance("WriteFails", "LocalScript"))
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    local _, summary, items = verifyCoreTree(root, mock, mock.serviceCount() + 1016)
+    local records = jsonLines(mock.files[root .. "/reports/errors.jsonl"])
+    assert(#records == 1000 and summary.errorRecords == 1000 and summary.suppressedErrors == 16)
+    for _, record in ipairs(records) do assert(record.stage == "property") end
+    assert(summary.errorCount == 1016 and summary.failedScripts == 6)
+    assert(#summary.errorSamples.property == 3 and #summary.errorSamples.script_capture == 3
+        and #summary.errorSamples.script_write == 1, "each stage needs independent bounded samples")
+    for _, item in ipairs(items) do
+        assert(item.status == "failed" and item.file == false and item.bytes == 0)
+        assert(type(item.error) == "table", "failed index must retain diagnosis beyond JSONL limit")
+        if item.error.stage == "script_capture" then
+            for _, reason in ipairs({"source: Source is protected", "decompile:", "bytecode: bytecode extraction failed"}) do
+                assert(item.error.message:find(reason, 1, true), "capture lost method reason: " .. reason)
+            end
+        else
+            assert(item.error.stage == "script_write" and item.error.message:find("injected write failure", 1, true))
+        end
+    end
+    writeScenarioOutput("diagnostics-saturated", mock)
+end)
+
+case("zero JSONL limit retains unavailable script reasons and stage samples", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function() error("protected " .. string.rep("x", 5000), 0) end,
+    })
+    for i = 1, 6 do mock.services.Workspace:AddChild(mock.makeInstance("Unavailable" .. i, "Script")) end
+    mock.setConfig({ maxErrorRecords = 0 })
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    local _, summary, items = verifyCoreTree(root, mock, mock.serviceCount() + 6)
+    assert(mock.files[root .. "/reports/errors.jsonl"] == "" and summary.errorRecords == 0)
+    assert(summary.errorCount == 6 and summary.suppressedErrors == 6 and summary.unavailableScripts == 6)
+    assert(#summary.errorSamples.script_capture == 3)
+    for _, item in ipairs(items) do
+        assert(item.status == "unavailable" and item.file == false and item.error.stage == "script_capture")
+        assert(item.error.message:find("source: protected", 1, true) and #item.error.message <= 2048)
+    end
+    writeScenarioOutput("diagnostics-zero-limit", mock)
+end)
+
+case("empty raw source and recovered bytecode do not acquire failure metadata", function()
+    local mock = makeMock({
+        propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function(instance)
+            if instance.Name == "EmptySource" then return "" end
+            error("Source protected", 0)
+        end,
+        bytecodeProvider = function() return "\0RECOVERED" end,
+    })
+    mock.services.Workspace:AddChild(mock.makeInstance("EmptySource", "ModuleScript"))
+    mock.services.Workspace:AddChild(mock.makeInstance("Recovered", "LocalScript"))
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    local _, summary, items = verifyCoreTree(root, mock, mock.serviceCount() + 2)
+    assert(items[1].status == "source" and items[1].bytes == 0 and items[2].status == "bytecode")
+    assert(not items[1].error and not items[2].error and summary.errorCount == 0)
+    writeScenarioOutput("diagnostics-recovered", mock)
+end)
+
+case("tree connectors preserve nested sibling structure and escaped names", function()
+    local mock = makeMock({propertiesMode = "array", propertyProvider = function() return { "Name" } end})
+    mock.services.Workspace:AddChild(mock.makeInstance("Branch", "Folder", {}, {
+        mock.makeInstance("Leaf\nquoted\"", "Part"), mock.makeInstance("LastLeaf", "Part"),
+    }))
+    mock.services.Workspace:AddChild(mock.makeInstance("Tail", "Folder", {}, {mock.makeInstance("OnlyLeaf", "Part")}))
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    local map = verifyCoreTree(root, mock, mock.serviceCount() + 5)
+    local tree = mock.files[root .. "/scene/tree.txt"]
+    local function line(prefix, name)
+        local node = nodeNamed(map, name)
+        return prefix .. node.id .. " [" .. map.dict.c[node.c + 1] .. "] " .. jsonEncode(name) .. "\n"
+    end
+    assert(tree:sub(1, #"┏ GameDump") == "┏ GameDump")
+    assert(tree:find(line("┗━ ", "Workspace"), 1, true), "last service needs an end connector")
+    assert(tree:find(line("   ┣━ ", "Branch"), 1, true))
+    assert(tree:find(line("   ┃  ┣━ ", "Leaf\nquoted\""), 1, true))
+    assert(tree:find(line("   ┃  ┗━ ", "LastLeaf"), 1, true))
+    assert(tree:find(line("   ┗━ ", "Tail"), 1, true))
+    assert(tree:find(line("      ┗━ ", "OnlyLeaf"), 1, true))
+    local lines = 0
+    for _ in tree:gmatch("\n") do lines = lines + 1 end
+    assert(lines == #map.nodes + 1, "embedded newlines must not split a tree row")
+    writeScenarioOutput("tree-connectors", mock)
+end)
+
+case("tree indent cap preserves every deep node with a continuation marker", function()
+    for _, cap in ipairs({0, 2}) do
+        local mock = makeMock({propertiesMode = "array", propertyProvider = function() return { "Name" } end})
+        local cursor = mock.services.Workspace
+        for depth = 1, 100 do
+            cursor = cursor:AddChild(mock.makeInstance("Deep" .. depth, "Folder"))
+        end
+        mock.setConfig({treeMaxIndent = cap, captureScripts = false})
+        runTarget(mock)
+        local root = assert(findRunRoots(mock)[1])
+        local map = verifyCoreTree(root, mock, mock.serviceCount() + 100)
+        local tree = mock.files[root .. "/scene/tree.txt"]
+        assert(tree:find("... ┗━ " .. nodeNamed(map, "Deep100").id, 1, true))
+        local lines = 0
+        for row in tree:gmatch("([^\n]+)\n") do
+            lines = lines + 1
+            assert(#row < 180, "depth cap must bound visual indentation")
+        end
+        assert(lines == #map.nodes + 1)
+    end
+end)
+
+case("fast file calls batch within budget while slow native calls still yield", function()
+    local mock
+    mock = makeMock({
+        clockStep = 0, propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function() mock.advanceClock(0.0005); return "return true" end,
+        onWrite = function(path)
+            if path:match("%.luau$") then mock.advanceClock(0.0005) end
+        end,
+    })
+    for i = 1, 120 do mock.services.Workspace:AddChild(mock.makeInstance("Fast" .. i, "LocalScript")) end
+    mock.setConfig({timeBudgetMs = 4})
+    runTarget(mock)
+    local root = assert(findRunRoots(mock)[1])
+    local _, summary = verifyCoreTree(root, mock, mock.serviceCount() + 120)
+    assert(summary.writtenScripts == 120 and summary.timings.yieldCount >= 20
+        and summary.timings.yieldCount <= 35, "fast calls must share slices without a frame wait per file")
+    writeScenarioOutput("budget-batched-files", mock)
+    local slow, nativePending
+    slow = makeMock({
+        clockStep = 0, propertiesMode = "array", propertyProvider = function() return { "Name" } end,
+        sourceProvider = function() error("protected", 0) end,
+        decompileProvider = function()
+            slow.advanceClock(0.050)
+            nativePending = true
+            return "return true"
+        end,
+        onWait = function() nativePending = false end,
+        onWrite = function(path)
+            if path:match("%.luau$") then
+                assert(not nativePending, "must yield after slow decompile before writing the script")
+            end
+        end,
+    })
+    for i = 1, 4 do slow.services.Workspace:AddChild(slow.makeInstance("SlowNative" .. i, "ModuleScript")) end
+    runTarget(slow)
+    local slowRoot = assert(findRunRoots(slow)[1])
+    local _, slowSummary = verifyCoreTree(slowRoot, slow, slow.serviceCount() + 4)
+    assert(slowSummary.writtenScripts == 4 and slowSummary.failedScripts == 0,
+        "every slow capture must yield before its successful write")
+    assert(slowSummary.timings.yieldCount == 4 and slowSummary.timings.maxSliceMs >= 49.9,
+        "over-budget native calls must yield immediately after returning")
+end)
+
+case("long Chinese diagnostics preserve UTF-8 in index summary coverage and failure manifest", function()
+    for _, limit in ipairs({0, 1000}) do
+        local mock = makeMock({
+            propertiesMode = "array", propertyProvider = function(instance)
+                return instance.ClassName == "ChinesePart" and { "Missing" } or { "Name" }
+            end,
+            sourceProvider = function() error(string.rep("中", 171), 0) end,
+            decompileProvider = function() error(string.rep("文", 100), 0) end,
+            bytecodeProvider = function() error(string.rep("字", 100), 0) end,
+        })
+        mock.services.Workspace:AddChild(mock.makeInstance("中文属性", "ChinesePart", {}, nil, {
+            Missing = function() error("Missing is not a valid member of " .. string.rep("属", 500), 0) end,
+        }))
+        mock.services.Workspace:AddChild(mock.makeInstance("中文脚本", "ModuleScript"))
+        mock.setConfig({ maxErrorRecords = limit })
+        runTarget(mock)
+        local root = assert(findRunRoots(mock)[1])
+        local _, summary, items = verifyCoreTree(root, mock, mock.serviceCount() + 2)
+        assert(summary.failedScripts == 1 and summary.errorCount == 2)
+        assert(items[1].error.message:find("source: " .. string.rep("中", 170) .. "; decompile:", 1, true),
+            "512-byte limit must preserve 170 complete Chinese characters")
+        assert(#summary.errorSamples.property[1].message <= 1024)
+        assert(#unavailableProperty(summary, "ChinesePart", "Missing").reason <= 512)
+        assert(readJson(mock, root .. "/manifest.json").status == "partial")
+        writeScenarioOutput("utf8-diagnostics-" .. limit, mock)
+    end
+    local fatal = makeMock()
+    fatal.env.game.GetChildren = function() error(string.rep("错", 800), 0) end
+    runTarget(fatal)
+    local root = assert(findRunRoots(fatal)[1])
+    local manifest = readJson(fatal, root .. "/manifest.json")
+    assert(manifest.status == "failed" and type(manifest.failure) == "string" and #manifest.failure <= 2048)
+    writeScenarioOutput("utf8-fatal", fatal)
 end)
 
 io.write(string.format("\n%d/%d mock regression scenarios passed.\n", totalAssertions, totalAssertions + #failures))
