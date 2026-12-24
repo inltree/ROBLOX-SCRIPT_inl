@@ -148,6 +148,26 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 
 ---
 
+### 像素僵尸竞技场 (Pixel Zombie Arena) · 隐藏更新预览
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena_Hidden_Preview.luau"))()
+```
+
+**脚本简介:** 本地客户端提前预览 23-12 隐藏更新内容：Season 4 Wolf Moon、Wolf Crate、狼星蛋、Werewolf / Voidweaver、Nyx 公会 Boss 与 Void 公会商店、Save the Sheep! 牧场、ShelterDecor 庇护所装饰、圣诞礼塔与节日箱；支持时间线切换、打开原版隐藏界面、DevPanel 辅助和直接调用地图共享源码模块。
+
+**界面:** MiniBlock 12.3.18.2，自动从 GitHub 网络拉取。
+
+**更新记录:**
+
+> 2026-12-24 - 新增隐藏更新内容预览脚本，MiniBlock 改由 GitHub 网络拉取
+
+**使用方法:** 在营地执行；点击「一键显示全部（12/25 虚空周+圣诞礼塔）」或展开时间线 / 原版界面 / 数据预览 / 地图共享源码调用
+
+**注意事项:** 仅影响本地客户端显示与模块调用；购买、开箱发奖、进入未开放副本等仍由服务端校验
+
+---
+
 ### 像素僵尸竞技场 (Pixel Zombie Arena) · 塔
 
 ```lua
