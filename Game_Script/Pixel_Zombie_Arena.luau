@@ -8,10 +8,10 @@
     · 捕捉服务端下发 TowerWarp / TowerBest / TowerGift / TowerLost 与客户端上传
       TowerLand / TowerCheckpoint / TowerPath / TowerLeave / ClientState，持续校对服务端状态
     · 逐步确认 TowerLand 与 ClientState 落地状态，补充移动平台落点
-    · MiniBlock 多镜像重试，网络失败回退本地
+    · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.4.1"
+local VERSION = "2.4.2"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +28,7 @@ local CONFIG = {
     calmInterval = 0.5, -- 清理雪球与风的间隔
     targetStep = 0, -- 目标楼层，0 = 塔顶
     calm = true, -- 屏蔽雪球与风
+    suppressHaptics = true, -- 屏蔽游戏震动（碎冰平台/里程碑奖励）
 }
 
 local STATE = {
@@ -77,11 +78,6 @@ local CONFIG_NAME = "PixelZombie_" .. tostring(game.PlaceId)
 local MENU_ID = "pixel-zombie-arena-tower"
 local MINIBLOCK_URL =
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
-local MINIBLOCK_URLS = {
-    MINIBLOCK_URL,
-    "https://cdn.jsdelivr.net/gh/inltree/ROBLOX-SCRIPT_inl@main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
-    "https://fastly.jsdelivr.net/gh/inltree/ROBLOX-SCRIPT_inl@main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
-}
 local MINIBLOCK_LOCAL = { "MiniBlock/MiniBlock.lua", "MiniBlock/loader/MiniBlock.lua" }
 
 local MiniBlock
@@ -136,21 +132,18 @@ end
 
 local function loadMiniBlock()
     if type(game.HttpGet) == "function" then
-        for _, url in ipairs(MINIBLOCK_URLS) do
-            for attempt = 1, 2 do
-                local ok, source = pcall(function()
-                    local sep = url:find("?", 1, true) and "&" or "?"
-                    return game:HttpGet(url .. sep .. "t=" .. tostring(os.time()))
-                end)
-                if ok then
-                    local library = runChunk(source, "MiniBlock.luau")
-                    if library then
-                        return library
-                    end
+        for attempt = 1, 2 do
+            local ok, source = pcall(function()
+                return game:HttpGet(MINIBLOCK_URL)
+            end)
+            if ok then
+                local library = runChunk(source, "MiniBlock.luau")
+                if library then
+                    return library
                 end
-                if attempt == 1 and type(task) == "table" and type(task.wait) == "function" then
-                    task.wait(0.2)
-                end
+            end
+            if attempt == 1 and type(task) == "table" and type(task.wait) == "function" then
+                task.wait(0.2)
             end
         end
     end
@@ -202,7 +195,17 @@ end
 local Shared = findChild(ReplicatedStorage, "Shared")
 local TowerMap = requireModule(Shared, "TowerMap")
 local Platformer = requireModule(Shared, "Platformer")
-local Tower = requireModule(findChild(findChild(LocalPlayer, "PlayerScripts"), "Client"), "Tower")
+local Client = findChild(findChild(LocalPlayer, "PlayerScripts"), "Client")
+local Tower = requireModule(Client, "Tower")
+local Haptics = requireModule(Client, "Haptics")
+local originalHapticsPlay = Haptics and Haptics.play
+
+local function applyHaptics()
+    if Haptics and type(originalHapticsPlay) == "function" then
+        Haptics.play = CONFIG.suppressHaptics and function() end or originalHapticsPlay
+    end
+end
+applyHaptics()
 
 if not TowerMap then
     log("TowerMap 未加载，传送功能不可用")
@@ -1324,6 +1327,11 @@ local function buildUi()
             setCalm(STATE.tower, CONFIG.calm)
             log("屏蔽雪球与风: " .. tostring(CONFIG.calm))
         end),
+        toggleItem("屏蔽震动", "lucide:vibrate-off", CONFIG.suppressHaptics, function(value)
+            CONFIG.suppressHaptics = value == true
+            applyHaptics()
+            log("屏蔽震动: " .. tostring(CONFIG.suppressHaptics))
+        end),
         {
             Name = "目标楼层",
             Type = "input",
@@ -1428,6 +1436,9 @@ local function cleanup()
         end
     end
     STATE.wrapped = {}
+    if Haptics and type(originalHapticsPlay) == "function" then
+        Haptics.play = originalHapticsPlay
+    end
     setCalm(STATE.tower, false)
 
     if STATE.menu and type(STATE.menu.Destroy) == "function" then
@@ -1484,6 +1495,10 @@ local api = {
     calm = function(value)
         CONFIG.calm = value ~= false
         setCalm(STATE.tower, CONFIG.calm)
+    end,
+    vibration = function(value)
+        CONFIG.suppressHaptics = value ~= false
+        applyHaptics()
     end,
     step = function(value)
         local tower, target = STATE.tower, tonumber(value)
