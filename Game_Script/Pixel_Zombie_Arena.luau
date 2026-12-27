@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.5.3"
+local VERSION = "2.6.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -203,7 +203,6 @@ end
 local Shared = findChild(ReplicatedStorage, "Shared")
 local TowerMap = requireModule(Shared, "TowerMap")
 local Platformer = requireModule(Shared, "Platformer")
-local TowerChunks = requireModule(findChild(Shared, "Defs"), "TowerChunks")
 local Client = findChild(findChild(LocalPlayer, "PlayerScripts"), "Client")
 local Tower = requireModule(Client, "Tower")
 local Haptics = requireModule(Client, "Haptics")
@@ -639,73 +638,6 @@ local function recordUpload(kind, data)
     end
 end
 
-local requestRemote, clientStateRemote
-do
-    local netOk, netModule = pcall(require, findChild(Shared, "Net"))
-    if netOk and type(netModule) == "table" and type(netModule.get) == "function" then
-        pcall(function()
-            local req = netModule.get("Request")
-            requestRemote = type(req) == "table" and (req.remote or req) or req
-        end)
-        pcall(function()
-            clientStateRemote = netModule.get("ClientState")
-        end)
-    end
-end
-
-local originalNamecall
-local function captureUpload(self, ...)
-    if not self then
-        return
-    end
-    if self == requestRemote then
-        local command = ...
-        local payload = select(2, ...)
-        if command == "TowerLand" and type(payload) == "table" then
-            recordUpload("TowerLand", {
-                x = payload.x, y = payload.y, row = payload.row, seq = payload.seq,
-            })
-        elseif command == "TowerCheckpoint" then
-            recordUpload("TowerCheckpoint", { step = payload })
-        elseif command == "TowerPath" then
-            recordUpload("TowerPath", {
-                points = type(payload) == "table" and #payload or 0,
-            })
-        elseif command == "TowerLeave" then
-            recordUpload("TowerLeave", {})
-        else
-            recordUpload(tostring(command), {})
-        end
-    elseif self == clientStateRemote then
-        local x, y, _, grounded, row, seq = ...
-        recordUpload("ClientState", {
-            x = x, y = y, grounded = grounded, row = row, seq = seq,
-        })
-    end
-end
-
-local function installUploadHook()
-    if originalNamecall or type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
-        return
-    end
-    local ok, result = pcall(function()
-        return hookmetamethod(game, "__namecall", function(self, ...)
-            if getnamecallmethod() == "FireServer" and (self == requestRemote or self == clientStateRemote) then
-                pcall(captureUpload, self, ...)
-            end
-            return originalNamecall(self, ...)
-        end)
-    end)
-    if ok then
-        originalNamecall = result
-        STATE.uploads.capture = true
-    end
-end
-
-local function hookTowerUploads(_)
-    installUploadHook()
-end
-
 local function waitLostSettle(timeout)
     local point = STATE.server
     if not (point and point.lostSince) then
@@ -738,9 +670,6 @@ local function landAt(step, token)
         if not teleportStep(tower, step) then
             return false
         end
-        local uploads = STATE.uploads
-        local beforeLand = uploads.landCount
-        local beforeSeq = uploads.clientSeq
         waitFor(function()
             local body = STATE.tower and STATE.tower.body
             return body ~= nil and body.grounded == true
@@ -753,29 +682,6 @@ local function landAt(step, token)
             task.wait(0.05)
         end
         if currentStep(tower) == step then
-            if tower.stacked ~= false and uploads.capture then
-                local landedUpload = waitFor(function()
-                    local land = uploads.land
-                    return uploads.landCount > beforeLand and land ~= nil
-                        and type(land.x) == "number" and type(land.y) == "number"
-                        and math.abs(land.x - spotX) <= 2
-                        and math.abs(land.y - spotY) <= 2
-                end, 0.5, 0.02)
-                local sentState = waitFor(function()
-                    local client = uploads.client
-                    return uploads.clientSeq > beforeSeq and client ~= nil
-                        and client.grounded == true
-                end, 0.25, 0.02)
-                if not landedUpload or not sentState then
-                    uploads.missed = uploads.missed + 1
-                    uploads.unconfirmed = step
-                    log(("第 %d 层上传未确认（Land=%s 状态=%s）"):format(
-                        step, tostring(landedUpload), tostring(sentState)
-                    ))
-                    return false
-                end
-                uploads.unconfirmed = nil
-            end
             return true
         end
         task.wait(0.03)
@@ -966,30 +872,19 @@ local function runBoundsAt(map, col, row)
 end
 
 local function simMapFor(tower)
-    if STATE.simTower == tower and STATE.simMap then
-        return STATE.simMap
-    end
-    local def, params = rawget(tower, "def"), rawget(tower, "params") or {}
-    if not def then
-        return nil
-    end
-    local map
-    if rawget(tower, "stacked") == false then
-        local ok, result = pcall(Platformer.compile, def)
-        if ok then
-            map = result
-        end
-    else
-        local ok, result = pcall(TowerMap.build, def, TowerChunks, params)
-        if ok then
-            map = result
-        end
-    end
+    local map = rawget(tower, "map")
     if type(map) ~= "table" then
         return nil
     end
-    STATE.simMap, STATE.simTower = map, tower
-    return map
+    local cached = rawget(tower, "__pxSimMap")
+    if cached then
+        return cached
+    end
+    local view = setmetatable({ crumble = {} }, { __index = map })
+    view.touchCrumble = function() end
+    view.isGone = function() return false end
+    rawset(tower, "__pxSimMap", view)
+    return view
 end
 
 local function cloneBody(body, map)
@@ -1105,7 +1000,9 @@ local function searchPlan(tower, st)
     end
     local params = rawget(tower, "params") or {}
     local startX, startY = body.x, body.y
-    pcall(TowerMap.ensure, map, rowOfY(startY) - 40)
+    if rawget(tower, "stacked") ~= false then
+        pcall(TowerMap.ensure, map, rowOfY(startY) - 40)
+    end
     if (st.fails or 0) >= 3 then
         local dir = ((st.fails or 0) % 2 == 0) and 1 or -1
         st.fails = 0
@@ -1533,20 +1430,6 @@ hookedUpdate = function(self, dt)
         end
     end
     STATE.tower = self
-    if not STATE.uiBuilt and buildUi then
-        local now = os.clock()
-        if now >= (STATE.uiRetryAt or 0) then
-            STATE.uiRetryAt = now + 1
-            local uiOk, uiErr = pcall(buildUi)
-            if uiOk then
-                STATE.uiBuilt = true
-            elseif not STATE.uiErrLogged then
-                STATE.uiErrLogged = true
-                log("界面加载失败: " .. tostring(uiErr))
-            end
-        end
-    end
-    hookTowerUploads(self)
     if STATE.boardReadFor ~= self then
         STATE.boardReadFor = self
         pcall(readLeaderboards, self)
@@ -1906,7 +1789,10 @@ buildUi = function()
     end)
 end
 
--- 界面延迟到游戏主线程（首次 Tower.update）创建，避免执行器线程缺少 Instance capability
+local uiOk, uiErr = pcall(buildUi)
+if not uiOk then
+    log("界面加载失败: " .. tostring(uiErr))
+end
 
 --==========================================================================
 -- 清理与外部接口
@@ -1928,11 +1814,6 @@ local function cleanup()
     end
     if hookedRequestLeave and Tower.requestLeave == hookedRequestLeave then
         Tower.requestLeave = originalRequestLeave
-    end
-    if originalNamecall and type(hookmetamethod) == "function" then
-        pcall(function()
-            hookmetamethod(game, "__namecall", originalNamecall)
-        end)
     end
     STATE.wrapped = {}
     uninstallMoveInput(STATE.tower)
