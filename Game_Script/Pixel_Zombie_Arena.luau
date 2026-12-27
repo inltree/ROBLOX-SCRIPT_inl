@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.5.0"
+local VERSION = "2.5.1"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -72,9 +72,11 @@ local STATE = {
         peers = 0,
     },
     wrapped = {},
+    uiBuilt = false,
 }
 
 local originalOnEvent
+local buildUi
 
 local CONFIG_NAME = "PixelZombie_" .. tostring(game.PlaceId)
 local MENU_ID = "pixel-zombie-arena-tower"
@@ -1541,6 +1543,14 @@ hookedUpdate = function(self, dt)
             setCalm(self, true)
         end
     end
+    if not STATE.uiBuilt and buildUi then
+        STATE.uiBuilt = true
+        local uiOk, uiErr = pcall(buildUi)
+        if not uiOk then
+            STATE.uiBuilt = false
+            log("界面加载失败: " .. tostring(uiErr))
+        end
+    end
     if type(originalUpdate) ~= "function" then
         return
     end
@@ -1791,7 +1801,7 @@ local function leaveTower()
     notify("已请求离开")
 end
 
-local function buildUi()
+buildUi = function()
     if not MiniBlock then
         return
     end
@@ -1887,8 +1897,10 @@ local function buildUi()
 end
 
 local uiOk, uiErr = pcall(buildUi)
-if not uiOk then
-    log("界面加载失败: " .. tostring(uiErr))
+if uiOk then
+    STATE.uiBuilt = true
+else
+    STATE.uiReadyPending = true
 end
 
 --==========================================================================

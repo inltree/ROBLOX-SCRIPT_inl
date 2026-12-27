@@ -191,6 +191,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-28 - 服务端 TowerWarp 纠正时立即回退到服务端位置并停止，手动同步按钮强制回退服务端坐标
 > 2026-12-28 - 按源码保留 TowerLost 自动回 TowerPath，不再拦截或替换远程对象；改用只读 namecall 捕捉上传
 > 2026-12-28 - 默认改为真实按键移动（Platformer 物理正常速度跳跃），替代逐格瞬移；瞬移仅保留给手动传送
+> 2026-12-28 - 界面创建失败时自动在游戏主线程重试，修复缺少 Instance/Plugin capability 报错
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示本地/服务端/偏差/上传/状态
 
