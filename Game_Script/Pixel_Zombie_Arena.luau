@@ -5,7 +5,7 @@
     直接逐帧平移 body 到下一层平台，由游戏原逻辑发送 ClientState / TowerLand。
 ]]
 
-local VERSION = "3.0.0"
+local VERSION = "3.1.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +16,8 @@ local CONFIG = {
     targetStep = 0, -- 目标楼层，0 = 塔顶
     calm = true, -- 屏蔽雪球与风
     suppressHaptics = true, -- 屏蔽游戏震动
+    serverTimeout = 6, -- 长时间未收到服务端数据则回退
+    serverGrace = 2, -- 超过服务端最佳后等待新成绩的宽限
 }
 
 local STATE = {
@@ -30,6 +32,9 @@ local STATE = {
     runId = 0,
     lastCalm = 0,
     leaderboards = {},
+    personalBest = {},
+    lastServerAt = 0,
+    abortReason = nil,
 }
 
 local originalOnEvent
@@ -219,6 +224,42 @@ local function towerTop(tower)
     return math.max(best, board)
 end
 
+local ensureServer, stopClimb, spotForStep
+
+local function boardKeyOf(tower)
+    local def = tower and tower.def
+    return (def and def.hard) and "towerHard" or "tower"
+end
+
+local function readBoardData(tower, data, boardName)
+    if type(data) ~= "table" or type(data.list) ~= "table" then
+        return
+    end
+    boardName = boardName or boardKeyOf(tower)
+    local maxStep, mine = 0, 0
+    for _, row in ipairs(data.list) do
+        if type(row) == "table" then
+            local value = tonumber(row.value) or 0
+            maxStep = math.max(maxStep, value)
+            if row.id == LocalPlayer.UserId or row.userId == LocalPlayer.UserId then
+                mine = math.max(mine, value)
+            end
+        end
+    end
+    if maxStep > 0 then
+        STATE.leaderboards[boardName] = math.max(STATE.leaderboards[boardName] or 0, maxStep)
+    end
+    if mine > 0 then
+        STATE.personalBest[boardName] = math.max(STATE.personalBest[boardName] or 0, mine)
+        local point = ensureServer(tower)
+        if point then
+            point.best = math.max(tonumber(point.best) or 0, mine)
+            point.personalBest = STATE.personalBest[boardName]
+        end
+    end
+    STATE.lastServerAt = os.clock()
+end
+
 local function readLeaderboards(tower)
     local boards = tower and tower.lobby and tower.lobby.boards
     if type(boards) ~= "table" then
@@ -229,18 +270,60 @@ local function readLeaderboards(tower)
         if type(data) == "table" and type(data.list) == "table" then
             local boardName = type(data.board) == "string" and data.board or tostring(key):match("^([^:]+)")
             if boardName == "tower" or boardName == "towerHard" then
-                local maxStep = 0
-                for _, row in ipairs(data.list) do
-                    if type(row) == "table" then
-                        maxStep = math.max(maxStep, tonumber(row.value) or 0)
-                    end
-                end
-                if maxStep > 0 then
-                    STATE.leaderboards[boardName] = math.max(STATE.leaderboards[boardName] or 0, maxStep)
-                end
+                readBoardData(tower, data, boardName)
             end
         end
     end
+end
+
+local function serverBest(tower)
+    local key = boardKeyOf(tower)
+    local best = tonumber(tower and tower.best) or 0
+    local point = STATE.server
+    if point and point.tower == tower then
+        best = math.max(best, tonumber(point.best) or 0)
+    end
+    best = math.max(best, tonumber(STATE.personalBest[key]) or 0)
+    return best
+end
+
+local function requestBoard(tower)
+    local lobby = tower and tower.lobby
+    if lobby and type(lobby.requestLeaderboard) == "function" then
+        pcall(lobby.requestLeaderboard, lobby, boardKeyOf(tower))
+    end
+end
+
+local function rollbackTo(tower, target, reason)
+    target = math.max(0, math.floor(tonumber(target) or 0))
+    stopClimb()
+    if STATE.smooth then
+        STATE.smooth.active = false
+    end
+    local body = tower and tower.body
+    if body then
+        local okSpot, x, y = pcall(spotForStep, tower, target)
+        if okSpot and type(x) == "number" and type(y) == "number" then
+            body.x, body.y = x, y
+            body.vx, body.vy = 0, 0
+            body.grounded = true
+            body.surfaceRow, body.mover = nil, nil
+            body.stunUntil, body.windX = 0, 0
+        end
+        tower.step = target
+    end
+    STATE.abortReason = reason
+    log(reason)
+    notify(reason, false)
+end
+
+local function rollbackTarget(tower)
+    local localStep = currentStep(tower)
+    local best = serverBest(tower)
+    if best > 0 and best < localStep then
+        return best
+    end
+    return math.max(0, localStep - 1)
 end
 
 local function clearWind(tower)
@@ -336,7 +419,7 @@ local function compiledSpots(tower)
     return spots
 end
 
-local function spotForStep(tower, step)
+spotForStep = function(tower, step)
     if not (tower and tower.map) then
         return nil
     end
@@ -386,7 +469,7 @@ local function stepSequence(tower, from, top)
     return list
 end
 
-local function ensureServer(tower)
+ensureServer = function(tower)
     if not (tower and tower.stacked ~= false) then
         return nil
     end
@@ -420,7 +503,7 @@ local function uninstallZeroInput(tower)
     rawset(tower, "__pxOrigReadInput", nil)
 end
 
-local function stopClimb()
+stopClimb = function()
     STATE.runId = STATE.runId + 1
     STATE.running = false
     STATE.paused = false
@@ -462,6 +545,10 @@ local function smoothClimb(limit)
     STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
     setCalm(tower, CONFIG.calm)
     installZeroInput(tower)
+    STATE.lastServerAt = os.clock()
+    STATE.abortReason = nil
+    pcall(readLeaderboards, tower)
+    requestBoard(tower)
     local from = math.max(0, currentStep(tower))
     local steps = stepSequence(tower, from, top)
     log(("开始平滑移动 %d → %d（%d 层）"):format(from, top, #steps))
@@ -485,6 +572,18 @@ local function smoothClimb(limit)
             if not (tower and tower.body) then
                 return
             end
+            if STATE.abortReason then
+                notify(STATE.abortReason, false)
+                return
+            end
+            local localStep = currentStep(tower)
+            local best = serverBest(tower)
+            local age = os.clock() - (STATE.lastServerAt or 0)
+            if age >= CONFIG.serverTimeout or (best > 0 and localStep > best + 1 and age >= CONFIG.serverGrace) then
+                local target = rollbackTarget(tower)
+                rollbackTo(tower, target, ("服务端数据未更新，已回退到 %d 层"):format(target))
+                return
+            end
             local okSpot, targetX, targetY = pcall(spotForStep, tower, step)
             if okSpot and type(targetX) == "number" and type(targetY) == "number" then
                 local body = tower.body
@@ -499,17 +598,18 @@ local function smoothClimb(limit)
                     t0 = os.clock(), dur = duration,
                 }
                 while STATE.smooth.active and STATE.running and STATE.runId == runId do
-                    if STATE.paused then
-                        STATE.smooth.active = false
-                        break
-                    end
                     task.wait()
                 end
-                if STATE.running and STATE.runId == runId and not STATE.paused then
+                if STATE.running and STATE.runId == runId then
                     waitFor(function()
                         local t = STATE.tower
                         return t ~= nil and t.body ~= nil and currentStep(t) == step
                     end, 0.35, 0.02)
+                end
+            end
+            if STATE.paused and STATE.running and STATE.runId == runId then
+                while STATE.paused and STATE.running and STATE.runId == runId do
+                    task.wait(0.1)
                 end
             end
             task.wait(0.02)
@@ -759,16 +859,18 @@ if type(originalOnEvent) == "function" then
                     warpAt = os.clock(),
                 }
                 STATE.warpSeq = STATE.warpSeq + 1
+                STATE.lastServerAt = os.clock()
                 if STATE.running then
-                    STATE.paused = true
-                    if STATE.smooth then
-                        STATE.smooth.active = false
-                    end
+                    stopClimb()
+                    notify(("服务端纠正到 %s 层，已回退"):format(
+                        tostring(STATE.server.step or 0)
+                    ), false)
                 end
                 log(("服务端纠正 step=%s x=%s y=%s"):format(
                     tostring(STATE.server.step), tostring(STATE.server.x), tostring(STATE.server.y)
                 ))
             elseif name == "TowerBest" and point then
+                STATE.lastServerAt = os.clock()
                 point.best = math.max(tonumber(point.best) or 0, tonumber(payload.best) or 0)
                 if point.best > (tonumber(point.step) or 0) then
                     point.step = math.min(currentStep(self), point.best)
@@ -776,14 +878,26 @@ if type(originalOnEvent) == "function" then
                 end
                 log(("服务端 best=%d"):format(point.best))
             elseif name == "TowerGift" and point then
+                STATE.lastServerAt = os.clock()
                 log(("服务端奖励 step=%s"):format(tostring(payload.step)))
             elseif name == "TowerLost" then
+                STATE.lastServerAt = os.clock()
                 log(("服务端请求补路径 since=%s"):format(tostring(payload.since)))
             end
         end
         return originalOnEvent(self, name, payload)
     end
     Tower.onEvent = hookedOnEvent
+end
+
+local originalSetBoardData = Tower.setBoardData
+local hookedSetBoardData
+if type(originalSetBoardData) == "function" then
+    hookedSetBoardData = function(self, data, boardId)
+        pcall(readBoardData, self, data, boardId)
+        return originalSetBoardData(self, data, boardId)
+    end
+    Tower.setBoardData = hookedSetBoardData
 end
 
 local function cleanup()
@@ -794,6 +908,9 @@ local function cleanup()
     end
     if hookedOnEvent and Tower.onEvent == hookedOnEvent then
         Tower.onEvent = originalOnEvent
+    end
+    if hookedSetBoardData and Tower.setBoardData == hookedSetBoardData then
+        Tower.setBoardData = originalSetBoardData
     end
     uninstallZeroInput(STATE.tower)
     setCalm(STATE.tower, false)
@@ -818,6 +935,10 @@ local api = {
     tower = function() return STATE.tower end,
     body = function() return STATE.tower and STATE.tower.body end,
     server = function() return STATE.server end,
+    personalBest = function()
+        local tower = STATE.tower
+        return tower and STATE.personalBest[boardKeyOf(tower)] or nil
+    end,
     go = function(step)
         stopClimb()
         task.spawn(smoothClimb, tonumber(step))
