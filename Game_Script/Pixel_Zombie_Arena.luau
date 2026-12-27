@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.5.2"
+local VERSION = "2.5.3"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,6 +63,7 @@ local STATE = {
         clientSeq = 0,
         clientAt = 0,
         missed = 0,
+        capture = false,
     },
     events = {
         warp = 0,
@@ -135,6 +136,9 @@ local function runChunk(source, label)
 end
 
 local function loadMiniBlock()
+    if env and type(env.MiniBlock) == "table" and type(env.MiniBlock.Menu) == "function" then
+        return env.MiniBlock
+    end
     if type(game.HttpGet) == "function" then
         for attempt = 1, 2 do
             local ok, source = pcall(function()
@@ -694,6 +698,7 @@ local function installUploadHook()
     end)
     if ok then
         originalNamecall = result
+        STATE.uploads.capture = true
     end
 end
 
@@ -748,7 +753,7 @@ local function landAt(step, token)
             task.wait(0.05)
         end
         if currentStep(tower) == step then
-            if tower.stacked ~= false then
+            if tower.stacked ~= false and uploads.capture then
                 local landedUpload = waitFor(function()
                     local land = uploads.land
                     return uploads.landCount > beforeLand and land ~= nil
@@ -1528,6 +1533,19 @@ hookedUpdate = function(self, dt)
         end
     end
     STATE.tower = self
+    if not STATE.uiBuilt and buildUi then
+        local now = os.clock()
+        if now >= (STATE.uiRetryAt or 0) then
+            STATE.uiRetryAt = now + 1
+            local uiOk, uiErr = pcall(buildUi)
+            if uiOk then
+                STATE.uiBuilt = true
+            elseif not STATE.uiErrLogged then
+                STATE.uiErrLogged = true
+                log("界面加载失败: " .. tostring(uiErr))
+            end
+        end
+    end
     hookTowerUploads(self)
     if STATE.boardReadFor ~= self then
         STATE.boardReadFor = self
@@ -1541,19 +1559,6 @@ hookedUpdate = function(self, dt)
         if now - STATE.lastCalm >= CONFIG.calmInterval then
             STATE.lastCalm = now
             setCalm(self, true)
-        end
-    end
-    if not STATE.uiBuilt and buildUi then
-        local now = os.clock()
-        if now >= (STATE.uiRetryAt or 0) then
-            STATE.uiRetryAt = now + 1
-            local uiOk, uiErr = pcall(buildUi)
-            if uiOk then
-                STATE.uiBuilt = true
-            elseif not STATE.uiErrLogged then
-                STATE.uiErrLogged = true
-                log("界面加载失败: " .. tostring(uiErr))
-            end
         end
     end
     if type(originalUpdate) ~= "function" then
