@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.6.0"
+local VERSION = "2.7.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,7 +30,8 @@ local CONFIG = {
     calm = true, -- 屏蔽雪球与风
     suppressHaptics = true, -- 屏蔽游戏震动（碎冰平台/里程碑奖励）
     stopOnServerWarp = true, -- 服务端纠正时回退并停止，避免再次冲过服务端
-    realMove = true, -- 真实输入移动，按正常物理速度爬塔
+    smoothMove = true, -- 顺滑平移移动
+    smoothSpeed = 240, -- 平移速度 px/s（接近正常跑速）
 }
 
 local STATE = {
@@ -812,352 +813,31 @@ end
 
 
 --==========================================================================
--- 真实移动：模拟正常按键跳跃（角色物理与服务端同步）
+-- 顺滑平移：按正常速度逐帧移动 body，最终落地由游戏原逻辑上传 TowerLand
 --==========================================================================
-local STEP = tonumber(Platformer and Platformer.STEP) or (1 / 120)
-local MOVE_CFG = {
-    maxSimSteps = 220,
-    simBudget = 0.012,
-    fallLimit = 5 * TILE,
-    maxAirTime = 2.6,
-    lookUpRows = 6,
-    preOpts = { 0, 8, 16, 24, 40, 60 },
-    switchOpts = { 10, 18, 28, 40 },
-}
-
-local function isSolidCell(char)
-    if char == nil then
-        return false
-    end
-    return SOLID[char] == true or THIN[char] == true
+local function zeroInput()
+    return { x = 0, down = false, jumpHeld = false, jumpPressed = false }
 end
 
-local function colOfX(x)
-    return math.floor(x / TILE) + 1
-end
-
-local function rowOfY(y)
-    return math.floor(y / TILE) + 1
-end
-
-local function cellAtMap(map, col, row)
-    local ok, value = pcall(Platformer.cell, map, col, row)
-    return ok and value or "."
-end
-
-local function mapColsOf(map)
-    if type(map.cols) == "number" then
-        return map.cols
-    end
-    if map.cells and map.cells[1] then
-        return #map.cells[1]
-    end
-    return 200
-end
-
-local function runBoundsAt(map, col, row)
-    if not isSolidCell(cellAtMap(map, col, row)) then
-        return nil
-    end
-    local cols = mapColsOf(map)
-    local left = col
-    while left > 1 and isSolidCell(cellAtMap(map, left - 1, row)) do
-        left = left - 1
-    end
-    local right = col
-    while right < cols and isSolidCell(cellAtMap(map, right + 1, row)) do
-        right = right + 1
-    end
-    return left, right
-end
-
-local function simMapFor(tower)
-    local map = rawget(tower, "map")
-    if type(map) ~= "table" then
-        return nil
-    end
-    local cached = rawget(tower, "__pxSimMap")
-    if cached then
-        return cached
-    end
-    local view = setmetatable({ crumble = {} }, { __index = map })
-    view.touchCrumble = function() end
-    view.isGone = function() return false end
-    rawset(tower, "__pxSimMap", view)
-    return view
-end
-
-local function cloneBody(body, map)
-    local ok, clone = pcall(Platformer.newBody, map, body.time)
-    if not ok or type(clone) ~= "table" then
-        return nil
-    end
-    for key, value in pairs(body) do
-        local kind = type(value)
-        if kind == "number" or kind == "boolean" or kind == "string" then
-            clone[key] = value
-        end
-    end
-    return clone
-end
-
-local function runPolicy(body, map, params, preDir, preSteps, dirA, switchStep, dirB)
-    local clone = cloneBody(body, map)
-    if not clone then
-        return nil, false
-    end
-    local input = { x = 0, down = false, jumpHeld = false, jumpPressed = false }
-    for _ = 1, preSteps do
-        input.x = preDir
-        input.jumpPressed, input.jumpHeld = false, false
-        Platformer.step(clone, input, map, params, STEP)
-    end
-    for i = 1, MOVE_CFG.maxSimSteps do
-        input.jumpPressed = i == 1
-        input.jumpHeld = (i <= 2) or ((clone.vy or 0) > 0)
-        input.x = i <= switchStep and dirA or dirB
-        Platformer.step(clone, input, map, params, STEP)
-        if i > 4 and clone.grounded then
-            return clone, true
-        end
-        if clone.y > body.y + MOVE_CFG.fallLimit then
-            return clone, false
-        end
-    end
-    return clone, false
-end
-
-local function scoreLanding(map, startX, startY, body)
-    if not body or not body.grounded then
-        return 0
-    end
-    local up = (startY - body.y) / TILE
-    if up < 0.75 then
-        return 0
-    end
-    local score = up * 40 - math.abs(body.x - startX) * 1.5
-    local col, row = colOfX(body.x), rowOfY(body.y)
-    for r = row - 1, row + 2 do
-        if isSolidCell(cellAtMap(map, col, r)) and not isSolidCell(cellAtMap(map, col, r - 1)) then
-            local left, right = runBoundsAt(map, col, r)
-            if left then
-                local lx, rx = (left - 1) * TILE, right * TILE
-                local margin = math.min(body.x - lx, rx - body.x)
-                if margin > 0 then
-                    score = score + math.min(margin, 3 * TILE) / TILE * 6
-                end
-            end
-            break
-        end
-    end
-    return score
-end
-
-local function preferDirection(map, x, y)
-    local row, cols = rowOfY(y), mapColsOf(map)
-    for r = row - 1, row - MOVE_CFG.lookUpRows, -1 do
-        local bestX, bestD, bestEdge = nil, nil, nil
-        local c = 1
-        while c <= cols do
-            if not isSolidCell(cellAtMap(map, c, r)) then
-                c = c + 1
-            else
-                local left = c
-                while c < cols and isSolidCell(cellAtMap(map, c + 1, r)) do
-                    c = c + 1
-                end
-                local lx, rx = (left - 1) * TILE, c * TILE
-                local cx = (lx + rx) / 2
-                local dist = math.abs(cx - x)
-                if bestD == nil or dist < bestD then
-                    bestD, bestX = dist, cx
-                    if x < lx then
-                        bestEdge = lx - x
-                    elseif x > rx then
-                        bestEdge = x - rx
-                    else
-                        bestEdge = 0
-                    end
-                end
-                c = c + 1
-            end
-        end
-        if bestX then
-            local gap = bestEdge / TILE
-            if math.abs(bestX - x) < 0.5 * TILE then
-                return 0, gap
-            end
-            return bestX > x and 1 or -1, gap
-        end
-    end
-    return 0, 0
-end
-
-local function searchPlan(tower, st)
-    local body, map = rawget(tower, "body"), simMapFor(tower)
-    if not (body and map) then
-        return nil
-    end
-    local params = rawget(tower, "params") or {}
-    local startX, startY = body.x, body.y
-    if rawget(tower, "stacked") ~= false then
-        pcall(TowerMap.ensure, map, rowOfY(startY) - 40)
-    end
-    if (st.fails or 0) >= 3 then
-        local dir = ((st.fails or 0) % 2 == 0) and 1 or -1
-        st.fails = 0
-        return { state = "runup", preDir = dir, preSteps = 0, dirA = dir, switchStep = 99, dirB = dir }
-    end
-    local prefDir, prefDist = preferDirection(map, startX, startY)
-    local order = prefDir < 0 and { -1, 1 } or { 1, -1 }
-    local preOpts = {}
-    for i, value in ipairs(MOVE_CFG.preOpts) do
-        preOpts[i] = value
-    end
-    local walkSpeed = params.run or 200
-    local est = math.min(80, (prefDist or 0) / (walkSpeed * STEP))
-    table.sort(preOpts, function(a, b)
-        return math.abs(a - est) < math.abs(b - est)
-    end)
-    local best, bestScore, t0 = nil, 0, os.clock()
-    local stop = false
-    for _, preSteps in ipairs(preOpts) do
-        local preDirs = preSteps == 0 and { 0 } or order
-        for _, preDir in ipairs(preDirs) do
-            for _, dirA in ipairs(order) do
-                if preSteps == 0 or dirA == preDir then
-                    for _, sw in ipairs(MOVE_CFG.switchOpts) do
-                        for _, keep in ipairs({ 1, 0 }) do
-                            local dirB = keep == 1 and dirA or 0
-                            local landedBody, landed = runPolicy(body, map, params, preDir, preSteps, dirA, sw, dirB)
-                            if landed then
-                                local score = scoreLanding(map, startX, startY, landedBody)
-                                if score > bestScore then
-                                    bestScore = score
-                                    best = { state = "runup", preDir = preDir, preSteps = preSteps,
-                                        dirA = dirA, switchStep = sw, dirB = dirB, score = score }
-                                end
-                            end
-                            if os.clock() - t0 > MOVE_CFG.simBudget then
-                                stop = true
-                                break
-                            end
-                        end
-                        if stop then break end
-                    end
-                end
-                if stop then break end
-            end
-            if stop then break end
-        end
-        if stop then break end
-    end
-    if not best then
-        local dir = prefDir ~= 0 and prefDir or 1
-        return { state = "runup", preDir = dir, preSteps = 20, dirA = dir, switchStep = 18, dirB = 0 }
-    end
-    return best
-end
-
-local function finishPlan(tower, st, plan)
-    local body = tower.body
-    local up = body and plan.startY and ((plan.startY - body.y) / TILE) or 0
-    st.plan = nil
-    st.fails = up > 0.75 and 0 or ((st.fails or 0) + 1)
-end
-
-local function moveInput(tower, st)
-    local out = { x = 0, down = false, jumpHeld = false, jumpPressed = false }
-    local body = rawget(tower, "body")
-    if not body or rawget(tower, "leaving") or STATE.paused or not STATE.running then
-        st.plan = nil
-        return out
-    end
-    local lobby = rawget(tower, "lobby")
-    if lobby and type(lobby.getOpenMenu) == "function" then
-        local ok, menu = pcall(lobby.getOpenMenu, lobby)
-        if ok and menu ~= nil then
-            st.plan = nil
-            return out
-        end
-    end
-    local now, plan = os.clock(), st.plan
-    if not plan then
-        if body.grounded then
-            plan = searchPlan(tower, st)
-            if plan then
-                plan.t0, plan.startX, plan.startY = now, body.x, body.y
-                st.plan = plan
-            end
-        end
-        return out
-    end
-    if plan.state == "runup" then
-        if not body.grounded then
-            plan.state, plan.t0 = "air", now
-        elseif now - plan.t0 >= plan.preSteps * STEP then
-            plan.state, plan.jumpAt = "jump", now
-            out.jumpPressed, out.jumpHeld = true, true
-            return out
-        else
-            out.x = plan.preDir
-            return out
-        end
-    end
-    if plan.state == "jump" then
-        out.jumpPressed, out.jumpHeld, out.x = true, true, plan.dirA
-        if not body.grounded then
-            plan.state, plan.t0 = "air", now
-        elseif now - (plan.jumpAt or now) > 0.25 then
-            st.plan = nil
-            st.fails = (st.fails or 0) + 1
-        end
-        return out
-    end
-    local elapsed = now - (plan.t0 or now)
-    out.x = elapsed / STEP < plan.switchStep and plan.dirA or plan.dirB
-    out.jumpHeld = (body.vy or 0) > 0
-    if body.grounded and elapsed > 0.12 then
-        finishPlan(tower, st, plan)
-    elseif elapsed > MOVE_CFG.maxAirTime then
-        st.plan = nil
-        st.fails = (st.fails or 0) + 1
-    end
-    return out
-end
-
-local function installMoveInput(tower)
-    if not tower or rawget(tower, "__pxMoveInstalled") then
+local function installZeroInput(tower)
+    if not tower or rawget(tower, "__pxZeroInput") then
         return
     end
-    local state = { plan = nil, fails = 0 }
-    rawset(tower, "__pxMoveState", state)
-    rawset(tower, "__pxMoveInstalled", true)
     rawset(tower, "__pxOrigReadInput", rawget(tower, "readInput"))
-    tower.readInput = function(self)
-        local current = rawget(self, "__pxMoveState")
-        if not current then
-            return { x = 0, down = false, jumpHeld = false, jumpPressed = false }
-        end
-        local ok, result = pcall(moveInput, self, current)
-        if ok and type(result) == "table" then
-            return result
-        end
-        return { x = 0, down = false, jumpHeld = false, jumpPressed = false }
-    end
+    rawset(tower, "__pxZeroInput", true)
+    tower.readInput = zeroInput
 end
 
-local function uninstallMoveInput(tower)
-    if not tower or not rawget(tower, "__pxMoveInstalled") then
+local function uninstallZeroInput(tower)
+    if not tower or not rawget(tower, "__pxZeroInput") then
         return
     end
-    rawset(tower, "__pxMoveInstalled", nil)
-    rawset(tower, "__pxMoveState", nil)
+    rawset(tower, "__pxZeroInput", nil)
     rawset(tower, "readInput", rawget(tower, "__pxOrigReadInput"))
     rawset(tower, "__pxOrigReadInput", nil)
 end
 
-local function realMoveClimb(limit)
+local function smoothClimb(limit)
     if STATE.running then
         return
     end
@@ -1183,30 +863,78 @@ local function realMoveClimb(limit)
     STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
     STATE.abortReason = nil
     setCalm(tower, CONFIG.calm)
-    installMoveInput(tower)
-    log(("开始移动 %d → %d"):format(currentStep(tower), top))
+    installZeroInput(tower)
+    local from = math.max(0, currentStep(tower))
+    local steps = stepSequence(tower, from, top)
+    log(("开始平滑移动 %d → %d（%d 层）"):format(from, top, #steps))
     local ok, err = xpcall(function()
-        while STATE.running and STATE.runId == runId do
-            local active = STATE.tower
-            if active and active ~= tower then
-                uninstallMoveInput(tower)
-                tower = active
-                installMoveInput(tower)
+        for _, step in ipairs(steps) do
+            if not STATE.running or STATE.runId ~= runId then
+                return
             end
             if STATE.abortReason then
                 notify(STATE.abortReason, false)
                 return
             end
-            if currentStep(tower) >= top then
-                break
+            while STATE.paused and STATE.running and STATE.runId == runId do
+                task.wait(0.1)
             end
-            task.wait(0.1)
+            if not STATE.running or STATE.runId ~= runId then
+                return
+            end
+            local active = STATE.tower
+            if active and active ~= tower then
+                uninstallZeroInput(tower)
+                tower = active
+                installZeroInput(tower)
+            end
+            if not (tower and tower.body) then
+                return
+            end
+            local okSpot, targetX, targetY = pcall(spotForStep, tower, step)
+            if okSpot and type(targetX) == "number" and type(targetY) == "number" then
+                local body = tower.body
+                local startX, startY = body.x, body.y
+                local dist = math.sqrt((targetX - startX)^2 + (targetY - startY)^2)
+                local duration = math.max(0.18, dist / (CONFIG.smoothSpeed or 240))
+                STATE.smooth = {
+                    active = true,
+                    tower = tower,
+                    x1 = startX, y1 = startY,
+                    x2 = targetX, y2 = targetY,
+                    t0 = os.clock(), dur = duration,
+                }
+                while STATE.smooth.active and STATE.running and STATE.runId == runId do
+                    if STATE.paused then
+                        STATE.smooth.active = false
+                        break
+                    end
+                    task.wait()
+                end
+                if STATE.running and STATE.runId == runId and not STATE.paused then
+                    waitFor(function()
+                        local t = STATE.tower
+                        return t ~= nil and t.body ~= nil and t.body.grounded == true
+                    end, 0.35, 0.02)
+                end
+            end
+            task.wait(0.04)
+            if step % 25 == 0 then
+                log(("step=%d 本地=%d 服务端=%d"):format(step, currentStep(STATE.tower), serverStep()))
+            end
         end
         if STATE.running and STATE.runId == runId and not STATE.abortReason then
             notify(("完成：本地 %d 层"):format(currentStep(STATE.tower or tower)))
         end
     end, debug.traceback)
-    uninstallMoveInput(STATE.tower or tower)
+    STATE.smooth = nil
+    local current = STATE.tower or tower
+    if current and current.body then
+        current.body.vx, current.body.vy = 0, 0
+    end
+    if current then
+        uninstallZeroInput(current)
+    end
     STATE.busy = false
     if STATE.runId == runId then
         STATE.running, STATE.paused = false, false
@@ -1340,8 +1068,8 @@ local function teleportClimb(limit)
 end
 
 local function climb(limit)
-    if CONFIG.realMove then
-        return realMoveClimb(limit)
+    if CONFIG.smoothMove then
+        return smoothClimb(limit)
     end
     return teleportClimb(limit)
 end
@@ -1442,6 +1170,25 @@ hookedUpdate = function(self, dt)
         if now - STATE.lastCalm >= CONFIG.calmInterval then
             STATE.lastCalm = now
             setCalm(self, true)
+        end
+    end
+    local smooth = STATE.smooth
+    if smooth and smooth.active and smooth.tower == self and self.body then
+        local body = self.body
+        local alpha = math.clamp((os.clock() - smooth.t0) / smooth.dur, 0, 1)
+        local k = alpha * alpha * (3 - 2 * alpha)
+        body.x = smooth.x1 + (smooth.x2 - smooth.x1) * k
+        body.y = smooth.y1 + (smooth.y2 - smooth.y1) * k
+        body.vx, body.vy = 0, 0
+        body.jumping, body.pushed = false, false
+        body.stunUntil, body.windX = 0, 0
+        body.surfaceRow, body.mover = nil, nil
+        if alpha >= 1 then
+            body.x, body.y = smooth.x2, smooth.y2
+            body.grounded = true
+            smooth.active = false
+        else
+            body.grounded = false
         end
     end
     if type(originalUpdate) ~= "function" then
@@ -1816,7 +1563,8 @@ local function cleanup()
         Tower.requestLeave = originalRequestLeave
     end
     STATE.wrapped = {}
-    uninstallMoveInput(STATE.tower)
+    STATE.smooth = nil
+    uninstallZeroInput(STATE.tower)
     if Haptics and type(originalHapticsPlay) == "function" then
         Haptics.play = originalHapticsPlay
     end
