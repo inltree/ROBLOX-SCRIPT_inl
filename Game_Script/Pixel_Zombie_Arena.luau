@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.5.1"
+local VERSION = "2.5.2"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1544,11 +1544,16 @@ hookedUpdate = function(self, dt)
         end
     end
     if not STATE.uiBuilt and buildUi then
-        STATE.uiBuilt = true
-        local uiOk, uiErr = pcall(buildUi)
-        if not uiOk then
-            STATE.uiBuilt = false
-            log("界面加载失败: " .. tostring(uiErr))
+        local now = os.clock()
+        if now >= (STATE.uiRetryAt or 0) then
+            STATE.uiRetryAt = now + 1
+            local uiOk, uiErr = pcall(buildUi)
+            if uiOk then
+                STATE.uiBuilt = true
+            elseif not STATE.uiErrLogged then
+                STATE.uiErrLogged = true
+                log("界面加载失败: " .. tostring(uiErr))
+            end
         end
     end
     if type(originalUpdate) ~= "function" then
@@ -1896,12 +1901,7 @@ buildUi = function()
     end)
 end
 
-local uiOk, uiErr = pcall(buildUi)
-if uiOk then
-    STATE.uiBuilt = true
-else
-    STATE.uiReadyPending = true
-end
+-- 界面延迟到游戏主线程（首次 Tower.update）创建，避免执行器线程缺少 Instance capability
 
 --==========================================================================
 -- 清理与外部接口
