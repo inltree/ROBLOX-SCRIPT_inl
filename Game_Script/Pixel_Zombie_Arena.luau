@@ -707,7 +707,14 @@ local function landAt(step, token)
             return false
         end
         local tower = STATE.tower
-        if not (tower and tower.body) or not teleportStep(tower, step) then
+        if not (tower and tower.body and tower.map) then
+            return false
+        end
+        local okSpot, spotX, spotY = pcall(spotForStep, tower, step)
+        if not okSpot or type(spotX) ~= "number" or type(spotY) ~= "number" then
+            return false
+        end
+        if not teleportStep(tower, step) then
             return false
         end
         local uploads = STATE.uploads
@@ -727,8 +734,11 @@ local function landAt(step, token)
         if currentStep(tower) == step then
             if tower.stacked ~= false then
                 local landedUpload = waitFor(function()
-                    return uploads.landCount > beforeLand
-                        and (uploads.landStep == nil or uploads.landStep == step)
+                    local land = uploads.land
+                    return uploads.landCount > beforeLand and land ~= nil
+                        and type(land.x) == "number" and type(land.y) == "number"
+                        and math.abs(land.x - spotX) <= 2
+                        and math.abs(land.y - spotY) <= 2
                 end, 0.5, 0.02)
                 local sentState = waitFor(function()
                     local client = uploads.client
@@ -1052,8 +1062,20 @@ end
 local originalUpdate = Tower.update
 local hookedUpdate
 hookedUpdate = function(self, dt)
-    if STATE.tower ~= self and STATE.server and STATE.server.tower ~= self then
+    if STATE.tower ~= self then
         STATE.server = nil
+        if self and self.stacked ~= false then
+            STATE.server = {
+                tower = self,
+                step = currentStep(self),
+                x = self.body and self.body.x or 0,
+                y = self.body and self.body.y or 0,
+                best = tonumber(self.best) or 0,
+                gifts = {},
+                giftMask = tonumber(self.gifts) or 0,
+                init = true,
+            }
+        end
     end
     STATE.tower = self
     hookTowerUploads(self)
@@ -1098,6 +1120,7 @@ if type(originalOnEvent) == "function" then
                     y = tonumber(payload.y),
                     best = point and point.best,
                     gifts = point and point.gifts,
+                    giftMask = point and point.giftMask,
                     at = os.clock(),
                     warpAt = os.clock(),
                 }
@@ -1110,12 +1133,18 @@ if type(originalOnEvent) == "function" then
                 ))
             elseif name == "TowerBest" and point then
                 point.best = math.max(tonumber(point.best) or 0, tonumber(payload.best) or 0)
+                if point.best > (tonumber(point.step) or 0) then
+                    point.step = math.min(currentStep(self), point.best)
+                end
                 STATE.events.best = STATE.events.best + 1
                 log(("服务端 best=%d"):format(point.best))
             elseif name == "TowerGift" and point then
                 local step = tonumber(payload.step)
                 point.gifts = point.gifts or {}
                 point.gifts[step or 0] = true
+                if step and step > (tonumber(point.step) or 0) then
+                    point.step = step
+                end
                 STATE.events.gift = STATE.events.gift + 1
                 log(("服务端奖励 step=%s"):format(tostring(step)))
             elseif name == "TowerLost" and point then
