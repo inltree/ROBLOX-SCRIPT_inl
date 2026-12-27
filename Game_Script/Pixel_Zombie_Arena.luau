@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.4.5"
+local VERSION = "2.4.6"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -631,59 +631,70 @@ local function recordUpload(kind, data)
     end
 end
 
-local function wrapRemote(tower, field, kind)
-    local real = rawget(tower, field)
-    local marker = "__px" .. field
-    if not real or rawget(tower, marker) then
-        return
+local requestRemote, clientStateRemote
+do
+    local netOk, netModule = pcall(require, findChild(Shared, "Net"))
+    if netOk and type(netModule) == "table" and type(netModule.get) == "function" then
+        pcall(function()
+            local req = netModule.get("Request")
+            requestRemote = type(req) == "table" and (req.remote or req) or req
+        end)
+        pcall(function()
+            clientStateRemote = netModule.get("ClientState")
+        end)
     end
-    local proxy = {
-        FireServer = function(_, ...)
-            if kind == "Request" then
-                local command = ...
-                local payload = select(2, ...)
-                if command == "TowerLand" and type(payload) == "table" then
-                    recordUpload("TowerLand", {
-                        x = payload.x,
-                        y = payload.y,
-                        row = payload.row,
-                        seq = payload.seq,
-                    })
-                elseif command == "TowerCheckpoint" then
-                    recordUpload("TowerCheckpoint", { step = payload })
-                elseif command == "TowerPath" then
-                    recordUpload("TowerPath", {
-                        points = type(payload) == "table" and #payload or 0,
-                    })
-                elseif command == "TowerLeave" then
-                    recordUpload("TowerLeave", {})
-                else
-                    recordUpload(tostring(command), {})
-                end
-            else
-                local x, y, _, grounded, row, seq = ...
-                recordUpload("ClientState", {
-                    x = x,
-                    y = y,
-                    grounded = grounded,
-                    row = row,
-                    seq = seq,
-                })
-            end
-            return real:FireServer(...)
-        end,
-    }
-    rawset(tower, field, proxy)
-    rawset(tower, marker, real)
-    table.insert(STATE.wrapped, { tower = tower, field = field, real = real, proxy = proxy })
 end
 
-local function hookTowerUploads(tower)
-    if not tower then
+local originalNamecall
+local function captureUpload(self, ...)
+    if not self then
         return
     end
-    wrapRemote(tower, "request", "Request")
-    wrapRemote(tower, "clientState", "ClientState")
+    if self == requestRemote then
+        local command = ...
+        local payload = select(2, ...)
+        if command == "TowerLand" and type(payload) == "table" then
+            recordUpload("TowerLand", {
+                x = payload.x, y = payload.y, row = payload.row, seq = payload.seq,
+            })
+        elseif command == "TowerCheckpoint" then
+            recordUpload("TowerCheckpoint", { step = payload })
+        elseif command == "TowerPath" then
+            recordUpload("TowerPath", {
+                points = type(payload) == "table" and #payload or 0,
+            })
+        elseif command == "TowerLeave" then
+            recordUpload("TowerLeave", {})
+        else
+            recordUpload(tostring(command), {})
+        end
+    elseif self == clientStateRemote then
+        local x, y, _, grounded, row, seq = ...
+        recordUpload("ClientState", {
+            x = x, y = y, grounded = grounded, row = row, seq = seq,
+        })
+    end
+end
+
+local function installUploadHook()
+    if originalNamecall or type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
+        return
+    end
+    local ok, result = pcall(function()
+        return hookmetamethod(game, "__namecall", function(self, ...)
+            if getnamecallmethod() == "FireServer" and (self == requestRemote or self == clientStateRemote) then
+                pcall(captureUpload, self, ...)
+            end
+            return originalNamecall(self, ...)
+        end)
+    end)
+    if ok then
+        originalNamecall = result
+    end
+end
+
+local function hookTowerUploads(_)
+    installUploadHook()
 end
 
 local function waitLostSettle(timeout)
@@ -1173,11 +1184,6 @@ if type(originalOnEvent) == "function" then
                 STATE.events.lost = STATE.events.lost + 1
                 STATE.lostSeq = STATE.lostSeq + 1
                 log(("服务端请求补路径 since=%s"):format(tostring(payload.since)))
-                if STATE.running and CONFIG.stopOnServerWarp then
-                    STATE.abortReason = ("服务端要求补路径，已回退到 %s 层并停止"):format(
-                        tostring(point.step or currentStep(self))
-                    )
-                end
             elseif name == "TowerPeers" then
                 STATE.events.peers = STATE.events.peers + 1
             end
@@ -1482,12 +1488,10 @@ local function cleanup()
     if hookedRequestLeave and Tower.requestLeave == hookedRequestLeave then
         Tower.requestLeave = originalRequestLeave
     end
-    for _, item in ipairs(STATE.wrapped) do
-        local tower = item.tower
-        if tower and rawget(tower, item.field) == item.proxy then
-            rawset(tower, item.field, item.real)
-            rawset(tower, "__" .. "px" .. item.field, nil)
-        end
+    if originalNamecall and type(hookmetamethod) == "function" then
+        pcall(function()
+            hookmetamethod(game, "__namecall", originalNamecall)
+        end)
     end
     STATE.wrapped = {}
     if Haptics and type(originalHapticsPlay) == "function" then
