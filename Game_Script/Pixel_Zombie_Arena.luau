@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.4.3"
+local VERSION = "2.4.4"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +29,7 @@ local CONFIG = {
     targetStep = 0, -- 目标楼层，0 = 塔顶
     calm = true, -- 屏蔽雪球与风
     suppressHaptics = true, -- 屏蔽游戏震动（碎冰平台/里程碑奖励）
+    stopOnServerWarp = true, -- 服务端纠正时回退并停止，避免再次冲过服务端
 }
 
 local STATE = {
@@ -928,6 +929,10 @@ local function climb(limit)
     local ok, err = xpcall(function()
         local attempts = 0
         while STATE.running and STATE.runId == runId and attempts < CONFIG.serverRetries do
+            if STATE.abortReason then
+                notify(STATE.abortReason, false)
+                return
+            end
             attempts = attempts + 1
             local token = STATE.warpSeq
             landed = landed + runSegment(from, top, token, runId)
@@ -1126,6 +1131,11 @@ if type(originalOnEvent) == "function" then
                 }
                 STATE.events.warp = STATE.events.warp + 1
                 STATE.warpSeq = STATE.warpSeq + 1
+                if STATE.running and CONFIG.stopOnServerWarp then
+                    STATE.abortReason = ("服务端纠正到 %s 层，已回退并停止"):format(
+                        tostring(STATE.server.step or 0)
+                    )
+                end
                 log(("服务端数据 step=%s x=%s y=%s"):format(
                     tostring(STATE.server.step),
                     tostring(STATE.server.x),
@@ -1309,8 +1319,9 @@ local function syncToServer()
     end
     stopClimb()
     waitIdle(1)
-    if STATE.server and type(STATE.server.step) == "number" and serverFresh(STATE.server, 2)
-        and serverMismatch(tower) then
+    if STATE.server and type(STATE.server.step) == "number"
+        and (serverMismatch(tower) or STATE.server.step ~= currentStep(tower))
+        and STATE.server.x ~= nil and STATE.server.y ~= nil then
         notify(warpToServer(tower) and "已同步到服务端位置" or "同步失败", false)
         return
     end
