@@ -174,7 +174,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"))()
 ```
 
-**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；适配 26-12 Jump Playground 行式地图与无尽/困难塔，捕捉服务端 TowerWarp/TowerBest/TowerGift/TowerLost 与客户端上传 TowerLand/ClientState/TowerPath/TowerCheckpoint，按服务端状态校对；MiniBlock 网络优先界面，界面配置按地图保存，关键事件用通知提示。
+**脚本简介:** 纯顺滑平移爬塔（约240px/s逐帧移动到下一层平台，由游戏原逻辑上传 ClientState/TowerLand）；支持 Jump Playground、无尽/困难塔、检查点、屏蔽雪球与风、屏蔽震动；MiniBlock 界面。
 
 **更新记录:**
 

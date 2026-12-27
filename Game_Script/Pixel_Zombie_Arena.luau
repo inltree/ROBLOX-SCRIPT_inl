@@ -1,37 +1,21 @@
 --!nocheck
 --[[
-    Pixel Zombie Arena · 塔模式自动爬塔
-    依赖 Client.Tower 与 Shared.TowerMap / Platformer；界面使用 MiniBlock，GitHub 优先，失败回退本地。
-
-    2026-12-28
-    · 适配 26-12：Jump Playground 行式地图、无尽/困难塔，兼容 Platformer.stickX 输入改动
-    · 捕捉服务端下发 TowerWarp / TowerBest / TowerGift / TowerLost 与客户端上传
-      TowerLand / TowerCheckpoint / TowerPath / TowerLeave / ClientState，持续校对服务端状态
-    · 逐步确认 TowerLand 与 ClientState 落地状态，补充移动平台落点
-    · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
+    Pixel Zombie Arena · 塔模式顺滑平移
+    依赖 Client.Tower 与 Shared.TowerMap / Platformer；界面使用 MiniBlock。
+    直接逐帧平移 body 到下一层平台，由游戏原逻辑发送 ClientState / TowerLand。
 ]]
 
-local VERSION = "2.7.0"
+local VERSION = "3.0.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
 local CONFIG = {
-    dropOffset = 8, -- 传送时先抬到平台上方多少 px，再自由落体
-    stepDelay = 0.14, -- 每格之间的停顿
-    landTimeout = 0.35, -- 单次落地等待上限
-    landRetries = 2, -- 同一层最多尝试次数
-    rewardTimeout = 1.2, -- 里程碑奖励等待上限
-    settleDelay = 1.5, -- 收尾等待
-    serverRetries = 6, -- 被服务端纠正后的重来次数
-    calmInterval = 0.5, -- 清理雪球与风的间隔
+    speed = 240, -- 平移速度 px/s（接近正常跑速）
     targetStep = 0, -- 目标楼层，0 = 塔顶
     calm = true, -- 屏蔽雪球与风
-    suppressHaptics = true, -- 屏蔽游戏震动（碎冰平台/里程碑奖励）
-    stopOnServerWarp = true, -- 服务端纠正时回退并停止，避免再次冲过服务端
-    smoothMove = true, -- 顺滑平移移动
-    smoothSpeed = 240, -- 平移速度 px/s（接近正常跑速）
+    suppressHaptics = true, -- 屏蔽游戏震动
 }
 
 local STATE = {
@@ -40,41 +24,12 @@ local STATE = {
     running = false,
     paused = false,
     busy = false,
-    infiniteJump = false,
+    smooth = nil,
     server = nil,
     warpSeq = 0,
-    lostSeq = 0,
     runId = 0,
-    errorLogged = false,
     lastCalm = 0,
     leaderboards = {},
-    abortReason = nil,
-    uploads = {
-        count = 0,
-        last = nil,
-        land = nil,
-        path = nil,
-        checkpoint = nil,
-        leave = nil,
-        client = nil,
-        landAt = 0,
-        landCount = 0,
-        landRow = nil,
-        landStep = nil,
-        clientSeq = 0,
-        clientAt = 0,
-        missed = 0,
-        capture = false,
-    },
-    events = {
-        warp = 0,
-        best = 0,
-        gift = 0,
-        lost = 0,
-        peers = 0,
-    },
-    wrapped = {},
-    uiBuilt = false,
 }
 
 local originalOnEvent
@@ -88,9 +43,6 @@ local MINIBLOCK_LOCAL = { "MiniBlock/MiniBlock.lua", "MiniBlock/loader/MiniBlock
 
 local MiniBlock
 
---==========================================================================
--- 输出
---==========================================================================
 local function log(message)
     print(("[塔] %s"):format(message))
 end
@@ -104,9 +56,6 @@ local function notify(message, success)
     end
 end
 
---==========================================================================
--- 重入清理：先收掉旧实例，再加载 MiniBlock
---==========================================================================
 local env
 do
     local ok, value = pcall(function()
@@ -121,9 +70,6 @@ if env.__TowerXState then
     env.__TowerXState = nil
 end
 
---==========================================================================
--- MiniBlock
---==========================================================================
 local function runChunk(source, label)
     if type(source) ~= "string" or source == "" or type(loadstring) ~= "function" then
         return nil
@@ -141,18 +87,13 @@ local function loadMiniBlock()
         return env.MiniBlock
     end
     if type(game.HttpGet) == "function" then
-        for attempt = 1, 2 do
-            local ok, source = pcall(function()
-                return game:HttpGet(MINIBLOCK_URL)
-            end)
-            if ok then
-                local library = runChunk(source, "MiniBlock.luau")
-                if library then
-                    return library
-                end
-            end
-            if attempt == 1 and type(task) == "table" and type(task.wait) == "function" then
-                task.wait(0.2)
+        local ok, source = pcall(function()
+            return game:HttpGet(MINIBLOCK_URL)
+        end)
+        if ok then
+            local library = runChunk(source, "MiniBlock.luau")
+            if library then
+                return library
             end
         end
     end
@@ -175,9 +116,6 @@ if not MiniBlock then
     log("MiniBlock 加载失败，塔脚本无界面运行")
 end
 
---==========================================================================
--- 游戏模块
---==========================================================================
 local function findChild(parent, name, timeout)
     if not parent then
         return nil
@@ -216,29 +154,17 @@ local function applyHaptics()
 end
 applyHaptics()
 
-if not TowerMap then
-    log("TowerMap 未加载，传送功能不可用")
-end
 if not Tower then
     notify("找不到 Client.Tower，请进塔后重试", false)
     return
 end
 
---==========================================================================
--- 状态与落点
---==========================================================================
-local TILE = tonumber(Platformer and Platformer.TILE) or 20
+local TILE = tonumber(Platformer and Platformer.TILE) or 33.333333333333336
 local THIN = (Platformer and Platformer.THIN) or {
-    ["="] = true,
-    ["~"] = true,
-    ["_"] = true,
-    ["x"] = true,
-    ["^"] = true,
+    ["="] = true, ["~"] = true, ["_"] = true, ["x"] = true, ["^"] = true,
 }
 local SOLID = (Platformer and Platformer.SOLID) or {
-    ["#"] = true,
-    ["<"] = true,
-    [">"] = true,
+    ["#"] = true, ["<"] = true, [">"] = true,
 }
 
 local function currentStep(tower)
@@ -271,66 +197,37 @@ local function milestones(tower)
     return type(def) == "table" and def.milestones or nil
 end
 
-local function milestoneBit(tower, step)
-    if type(bit32) ~= "table" then
-        return nil
-    end
-    for index, milestone in ipairs(milestones(tower) or {}) do
-        if tonumber(milestone.step) == step then
-            return bit32.lshift(1, index - 1)
-        end
-    end
-    return nil
-end
-
-local function hasReward(tower, step)
-    local bit = milestoneBit(tower, step)
-    return bit == nil or bit32.band(tonumber(tower.gifts) or 0, bit) ~= 0
-end
-
 local function towerTop(tower)
     local def = tower and tower.def
     if type(def) ~= "table" then
         return 0
     end
-
-    -- 无尽塔没有真正的顶：topStep 只代表奖励终点，不能当硬上限
     local best = tonumber(def.topStep) or 0
     for _, milestone in ipairs(def.milestones or {}) do
         best = math.max(best, tonumber(milestone.step) or 0)
     end
-
-    -- 行式塔用游戏计算的终点层，取不到时再按行数推断
     local goalStep = tonumber(tower and tower.topRows) or 0
     if goalStep <= 0 and type(def.rows) == "table" and #def.rows > 2 then
         goalStep = #def.rows - 2
     end
-    if goalStep > 0 then
-        best = math.max(best, goalStep)
-    end
-
-    best = math.max(best, tonumber(tower.best) or 0)
+    best = math.max(best, goalStep, tonumber(tower.best) or 0)
     local boardKey = def.hard and "towerHard" or "tower"
     local board = tonumber(STATE.leaderboards[boardKey]) or 0
     if board <= 0 then
         board = tonumber(STATE.leaderboards[boardKey == "tower" and "towerHard" or "tower"]) or 0
     end
-    best = math.max(best, board)
-    return best
+    return math.max(best, board)
 end
 
--- 脚本中途执行时排行榜可能已经加载，直接从 Lobby.boards 补读一次
 local function readLeaderboards(tower)
-    local lobby = tower and tower.lobby
-    local boards = lobby and lobby.boards
+    local boards = tower and tower.lobby and tower.lobby.boards
     if type(boards) ~= "table" then
         return
     end
     for key, entry in pairs(boards) do
         local data = type(entry) == "table" and entry.data
         if type(data) == "table" and type(data.list) == "table" then
-            local boardName = type(data.board) == "string" and data.board
-                or tostring(key):match("^([^:]+)")
+            local boardName = type(data.board) == "string" and data.board or tostring(key):match("^([^:]+)")
             if boardName == "tower" or boardName == "towerHard" then
                 local maxStep = 0
                 for _, row in ipairs(data.list) do
@@ -339,44 +236,37 @@ local function readLeaderboards(tower)
                     end
                 end
                 if maxStep > 0 then
-                    STATE.leaderboards[boardName] =
-                        math.max(STATE.leaderboards[boardName] or 0, maxStep)
+                    STATE.leaderboards[boardName] = math.max(STATE.leaderboards[boardName] or 0, maxStep)
                 end
             end
         end
     end
 end
 
---==========================================================================
--- 雪球与风
---==========================================================================
 local function clearWind(tower)
     local wind = tower.map and tower.map.wind
-    if type(wind) ~= "table" then
-        return
-    end
-    for index = #wind, 1, -1 do
-        wind[index] = nil
+    if type(wind) == "table" then
+        for i = #wind, 1, -1 do
+            wind[i] = nil
+        end
     end
 end
 
 local function clearSnowballs(tower)
     local snowballs = tower.snowballs
-    if type(snowballs) ~= "table" then
-        return
-    end
-    for index = #snowballs, 1, -1 do
-        local snowball = snowballs[index]
-        if type(snowball) == "table" and snowball.view then
-            pcall(function()
-                snowball.view:Destroy()
-            end)
+    if type(snowballs) == "table" then
+        for i = #snowballs, 1, -1 do
+            local ball = snowballs[i]
+            if type(ball) == "table" and ball.view then
+                pcall(function()
+                    ball.view:Destroy()
+                end)
+            end
+            snowballs[i] = nil
         end
-        snowballs[index] = nil
     end
 end
 
--- 精灵不能删：updateElves 会按 chunk 的 elfFrom/elfTo 下标反查，置空就 nil.y
 local function setCalm(tower, enabled)
     if not tower then
         return
@@ -396,15 +286,6 @@ local function setCalm(tower, enabled)
     end
 end
 
-local function resetBody(body, x, y)
-    body.x, body.y = x, y
-    body.vx, body.vy = 0, 0
-    body.grounded, body.jumping, body.pushed = false, false, false
-    body.stunUntil, body.windX = 0, 0
-    body.surfaceRow, body.mover = nil, nil
-end
-
--- 行式地图（Jump Playground）：按平台行生成 step -> 落点，代替只支持无尽塔的 stepSpot
 local function compiledSpots(tower)
     local map = tower and tower.map
     if not (map and type(map.cells) == "table") then
@@ -505,100 +386,6 @@ local function stepSequence(tower, from, top)
     return list
 end
 
-local function teleportStep(tower, step)
-    if not (tower and tower.map and tower.body) then
-        return false
-    end
-    local ok, x, y = pcall(spotForStep, tower, step)
-    if not ok or type(x) ~= "number" or type(y) ~= "number" then
-        return false
-    end
-    resetBody(tower.body, x, y - CONFIG.dropOffset)
-    return true
-end
-
-local function applyServerWarp(tower, bumpSeq)
-    local point = STATE.server
-    if not (point and tower and tower.body) then
-        return false
-    end
-    if point.tower and point.tower ~= tower then
-        return false
-    end
-
-    -- 优先交给游戏自己的 TowerWarp 处理：同步 body/step/camera/hud
-    if type(originalOnEvent) == "function"
-        and type(point.x) == "number"
-        and type(point.y) == "number" then
-        local ok = pcall(originalOnEvent, tower, "TowerWarp", point)
-        if ok then
-            if bumpSeq then
-                STATE.warpSeq = STATE.warpSeq + 1
-            end
-            return true
-        end
-    end
-
-    -- 游戏处理失败时退回手动写入
-    if type(point.x) == "number" and type(point.y) == "number" then
-        resetBody(tower.body, point.x, point.y)
-        if type(point.step) == "number" then
-            tower.step = point.step
-        end
-        if bumpSeq then
-            STATE.warpSeq = STATE.warpSeq + 1
-        end
-        return true
-    end
-    local step = tonumber(point.step)
-    if step then
-        local ok = teleportStep(tower, math.floor(step))
-        if ok and bumpSeq then
-            STATE.warpSeq = STATE.warpSeq + 1
-        end
-        return ok
-    end
-    return false
-end
-
-local function serverMismatch(tower)
-    local point = STATE.server
-    if not (point and tower) or tower.stacked == false then
-        return false
-    end
-    if point.tower and point.tower ~= tower then
-        return false
-    end
-    local target = tonumber(point.step)
-    if target and math.abs(currentStep(tower) - math.floor(target)) >= 2 then
-        return true
-    end
-    local body = tower.body
-    local fresh = point.warpAt and os.clock() - point.warpAt <= 1.5
-    if fresh and body and type(point.x) == "number" and type(body.x) == "number"
-        and math.abs(body.x - point.x) > 48 then
-        return true
-    end
-    if fresh and body and type(point.y) == "number" and type(body.y) == "number"
-        and math.abs(body.y - point.y) > 48 then
-        return true
-    end
-    return false
-end
-
-local function serverFresh(point, window)
-    return point ~= nil
-        and type(point.warpAt) == "number"
-        and os.clock() - point.warpAt <= (window or 2)
-end
-
-local function warpToServer(tower)
-    return applyServerWarp(tower, false)
-end
-
---==========================================================================
--- 服务端同步捕捉：接收事件与客户端上传
---==========================================================================
 local function ensureServer(tower)
     if not (tower and tower.stacked ~= false) then
         return nil
@@ -611,210 +398,6 @@ local function ensureServer(tower)
     return point
 end
 
-local function recordUpload(kind, data)
-    local uploads = STATE.uploads
-    uploads.count = uploads.count + 1
-    uploads.at = os.clock()
-    data = data or {}
-    data.kind = kind
-    uploads.last = data
-    if kind == "TowerLand" then
-        uploads.land = data
-        uploads.landAt = os.clock()
-        uploads.landCount = uploads.landCount + 1
-        uploads.landRow = tonumber(data.row)
-        local tower = STATE.tower
-        local rowStep = tower and tower.map and tower.map.rowStep
-        uploads.landStep = rowStep and tonumber(rowStep[uploads.landRow]) or nil
-    elseif kind == "TowerPath" then
-        uploads.path = data
-    elseif kind == "TowerCheckpoint" then
-        uploads.checkpoint = data
-    elseif kind == "TowerLeave" then
-        uploads.leave = data
-    elseif kind == "ClientState" then
-        uploads.client = data
-        uploads.clientSeq = tonumber(data.seq) or uploads.clientSeq
-        uploads.clientAt = os.clock()
-    end
-end
-
-local function waitLostSettle(timeout)
-    local point = STATE.server
-    if not (point and point.lostSince) then
-        return true
-    end
-    waitFor(function()
-        local current = STATE.server
-        return not (current and current.lostSince)
-    end, timeout or 0.6, 0.05)
-    local current = STATE.server
-    if current and current.lostSince then
-        current.lostSince = nil
-    end
-    return false
-end
-
-local function landAt(step, token)
-    for _ = 1, CONFIG.landRetries do
-        if token and STATE.warpSeq ~= token then
-            return false
-        end
-        local tower = STATE.tower
-        if not (tower and tower.body and tower.map) then
-            return false
-        end
-        local okSpot, spotX, spotY = pcall(spotForStep, tower, step)
-        if not okSpot or type(spotX) ~= "number" or type(spotY) ~= "number" then
-            return false
-        end
-        if not teleportStep(tower, step) then
-            return false
-        end
-        waitFor(function()
-            local body = STATE.tower and STATE.tower.body
-            return body ~= nil and body.grounded == true
-        end, CONFIG.landTimeout, 0.03)
-        if token and STATE.warpSeq ~= token then
-            return false
-        end
-        tower = STATE.tower
-        if tower and tower.body and tower.body.surface == "^" then
-            task.wait(0.05)
-        end
-        if currentStep(tower) == step then
-            return true
-        end
-        task.wait(0.03)
-    end
-    return currentStep(STATE.tower) == step
-end
-
---==========================================================================
--- 爬升
---==========================================================================
-local function stopClimb()
-    STATE.runId = STATE.runId + 1
-    STATE.running = false
-    STATE.paused = false
-end
-
--- 等上一轮爬塔退出，避免两轮同时传送
-local function waitIdle(timeout)
-    local deadline = os.clock() + (timeout or 1)
-    while STATE.busy and os.clock() < deadline do
-        task.wait(0.05)
-    end
-end
-
-local function waitWhilePaused(runId)
-    while STATE.paused and STATE.running and STATE.runId == runId do
-        task.wait(0.1)
-    end
-    return STATE.running and STATE.runId == runId
-end
-
-local function runSegment(from, top, token, runId)
-    local landed, missed = 0, 0
-    local towerAtStart = STATE.tower
-    local steps = stepSequence(towerAtStart, from, top)
-    for _, step in ipairs(steps) do
-        if not waitWhilePaused(runId) or STATE.warpSeq ~= token then
-            break
-        end
-        local tower = STATE.tower
-        if not (tower and tower.body) then
-            break
-        end
-        if tower.stacked ~= false and STATE.server and STATE.server.lostSince then
-            waitLostSettle(0.6)
-            if STATE.warpSeq ~= token then
-                break
-            end
-            tower = STATE.tower
-            if not (tower and tower.body) then
-                break
-            end
-        end
-        if serverFresh(STATE.server, 1.5) and serverMismatch(tower) then
-            log(("服务端校验 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
-            applyServerWarp(tower, true)
-            break
-        end
-        if landAt(step, token) then
-            landed = landed + 1
-            if STATE.warpSeq ~= token then
-                break
-            end
-            if serverFresh(STATE.server, 1.5) and serverMismatch(tower) then
-                log(("服务端校验 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
-                applyServerWarp(tower, true)
-                break
-            end
-            if milestoneBit(tower, step) then
-                local received = waitFor(function()
-                    return hasReward(tower, step)
-                end, CONFIG.rewardTimeout, 0.1)
-                log(received and ("第 %d 层奖励已到"):format(step)
-                    or ("第 %d 层奖励未到，收尾补领"):format(step))
-            end
-        else
-            if STATE.warpSeq ~= token then
-                break
-            end
-            if STATE.uploads.unconfirmed == step then
-                STATE.abortReason = ("第 %d 层未确认上传，已停止"):format(step)
-                log(STATE.abortReason)
-                break
-            end
-            missed = missed + 1
-            if missed <= 5 or missed % 25 == 0 then
-                log(("第 %s 层没落住（本地 %d）"):format(tostring(step), currentStep(tower)))
-            end
-        end
-        if type(step) == "number" and step % 25 == 0 then
-            log(("step=%d 本地=%d 服务端=%d 漏=%d"):format(step, currentStep(tower), serverStep(), missed))
-        end
-        task.wait(CONFIG.stepDelay)
-    end
-    return landed, missed
-end
-
-local function claimRewards(tower, reached, runId)
-    if not (tower and type(bit32) == "table") then
-        return 0
-    end
-    local recovered = 0
-    for _, milestone in ipairs(milestones(tower) or {}) do
-        if STATE.runId ~= runId then
-            break
-        end
-        local step = tonumber(milestone.step)
-        local bit = step and milestoneBit(tower, step)
-        if bit and step <= reached and bit32.band(tonumber(tower.gifts) or 0, bit) == 0 then
-            log(("补领第 %d 层奖励"):format(step))
-            landAt(step)
-            if waitFor(function()
-                return bit32.band(tonumber(tower.gifts) or 0, bit) ~= 0
-            end, CONFIG.rewardTimeout, 0.1) then
-                recovered = recovered + 1
-            end
-        end
-    end
-
-    -- 补领会往下走，收尾回到本次到达的最高层
-    local knownTop = towerTop(tower)
-    local destination = knownTop > 0 and math.min(reached, knownTop) or reached
-    if STATE.runId == runId and destination > currentStep(STATE.tower) then
-        landAt(destination)
-    end
-    return recovered
-end
-
-
---==========================================================================
--- 顺滑平移：按正常速度逐帧移动 body，最终落地由游戏原逻辑上传 TowerLand
---==========================================================================
 local function zeroInput()
     return { x = 0, down = false, jumpHeld = false, jumpPressed = false }
 end
@@ -837,6 +420,22 @@ local function uninstallZeroInput(tower)
     rawset(tower, "__pxOrigReadInput", nil)
 end
 
+local function stopClimb()
+    STATE.runId = STATE.runId + 1
+    STATE.running = false
+    STATE.paused = false
+    if STATE.smooth then
+        STATE.smooth.active = false
+    end
+end
+
+local function waitIdle(timeout)
+    local deadline = os.clock() + (timeout or 1)
+    while STATE.busy and os.clock() < deadline do
+        task.wait(0.05)
+    end
+end
+
 local function smoothClimb(limit)
     if STATE.running then
         return
@@ -856,12 +455,11 @@ local function smoothClimb(limit)
         top = towerTop(tower)
     end
     if top <= 0 then
-        notify("无法确定塔顶，请先记录排行榜", false)
+        notify("无法确定塔顶", false)
         return
     end
     local runId = STATE.runId + 1
     STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
-    STATE.abortReason = nil
     setCalm(tower, CONFIG.calm)
     installZeroInput(tower)
     local from = math.max(0, currentStep(tower))
@@ -870,10 +468,6 @@ local function smoothClimb(limit)
     local ok, err = xpcall(function()
         for _, step in ipairs(steps) do
             if not STATE.running or STATE.runId ~= runId then
-                return
-            end
-            if STATE.abortReason then
-                notify(STATE.abortReason, false)
                 return
             end
             while STATE.paused and STATE.running and STATE.runId == runId do
@@ -895,8 +489,8 @@ local function smoothClimb(limit)
             if okSpot and type(targetX) == "number" and type(targetY) == "number" then
                 local body = tower.body
                 local startX, startY = body.x, body.y
-                local dist = math.sqrt((targetX - startX)^2 + (targetY - startY)^2)
-                local duration = math.max(0.18, dist / (CONFIG.smoothSpeed or 240))
+                local dist = math.sqrt((targetX - startX) ^ 2 + (targetY - startY) ^ 2)
+                local duration = math.max(0.18, dist / (CONFIG.speed or 240))
                 STATE.smooth = {
                     active = true,
                     tower = tower,
@@ -914,16 +508,16 @@ local function smoothClimb(limit)
                 if STATE.running and STATE.runId == runId and not STATE.paused then
                     waitFor(function()
                         local t = STATE.tower
-                        return t ~= nil and t.body ~= nil and t.body.grounded == true
+                        return t ~= nil and t.body ~= nil and currentStep(t) == step
                     end, 0.35, 0.02)
                 end
             end
-            task.wait(0.04)
+            task.wait(0.02)
             if step % 25 == 0 then
                 log(("step=%d 本地=%d 服务端=%d"):format(step, currentStep(STATE.tower), serverStep()))
             end
         end
-        if STATE.running and STATE.runId == runId and not STATE.abortReason then
+        if STATE.running and STATE.runId == runId then
             notify(("完成：本地 %d 层"):format(currentStep(STATE.tower or tower)))
         end
     end, debug.traceback)
@@ -944,169 +538,24 @@ local function smoothClimb(limit)
     end
 end
 
-local function teleportClimb(limit)
-    if STATE.running then
-        return
-    end
-    waitIdle(1)
-    if STATE.busy then
-        notify("上一轮还在收尾，请稍后再试", false)
-        return
-    end
-    local tower = STATE.tower
-    if not (tower and tower.body) then
-        notify("还没进塔", false)
-        return
-    end
-    if not (TowerMap or (tower.stacked == false and compiledSpots(tower))) then
-        notify("落点数据未加载，无法传送", false)
-        return
-    end
-
-    local top = tonumber(limit) or CONFIG.targetStep or 0
-    if top <= 0 then
-        top = towerTop(tower)
-    end
-    if top <= 0 then
-        notify("无法确定塔顶，请先记录排行榜", false)
-        return
-    end
-
-    local runId = STATE.runId + 1
-    STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
-    STATE.abortReason = nil
-    setCalm(tower, CONFIG.calm)
-    if serverFresh(STATE.server, 2) and serverMismatch(tower) then
-        log(("开局对齐 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
-        warpToServer(tower)
-        task.wait(CONFIG.landTimeout)
-    end
-    local from = math.max(0, currentStep(tower))
-    local bestBefore, giftsBefore = tonumber(tower.best) or 0, tonumber(tower.gifts) or 0
-    log(("开始 %d → %d%s"):format(from, top, tower.def and tower.def.hard and "（困难塔）" or ""))
-
-    local landed, recovered = 0, 0
-    local ok, err = xpcall(function()
-        local attempts = 0
-        while STATE.running and STATE.runId == runId and attempts < CONFIG.serverRetries do
-            if STATE.abortReason then
-                if STATE.server and (STATE.server.step ~= nil or STATE.server.x ~= nil) then
-                    warpToServer(STATE.tower)
-                    log(("已回退到服务端 %s 层"):format(tostring(serverStep())))
-                end
-                notify(STATE.abortReason, false)
-                return
-            end
-            attempts = attempts + 1
-            local token = STATE.warpSeq
-            landed = landed + runSegment(from, top, token, runId)
-            if STATE.abortReason then
-                if STATE.server and (STATE.server.step ~= nil or STATE.server.x ~= nil) then
-                    warpToServer(STATE.tower)
-                    log(("已回退到服务端 %s 层"):format(tostring(serverStep())))
-                end
-                notify(STATE.abortReason, false)
-                return
-            end
-            if not (STATE.running and STATE.runId == runId) then
-                return
-            end
-            if STATE.warpSeq == token then
-                break
-            end
-            local corrected = serverStep()
-            notify(("服务端纠正到 %d 层，继续"):format(corrected), false)
-            task.wait(0.25)
-            from = math.max(currentStep(STATE.tower), corrected)
-            if from >= top then
-                break
-            end
-        end
-
-        local active = STATE.tower or tower
-        if active and serverFresh(STATE.server, 2) and type(STATE.server.step) == "number"
-            and currentStep(active) ~= serverStep() then
-            log(("对齐：本地 %d → 服务端 %d"):format(currentStep(active), serverStep()))
-            warpToServer(active)
-            task.wait(CONFIG.landTimeout + CONFIG.stepDelay)
-        end
-        if STATE.runId ~= runId then
-            return
-        end
-        task.wait(CONFIG.settleDelay)
-        if STATE.runId ~= runId then
-            return
-        end
-
-        active = STATE.tower or active
-        recovered = claimRewards(active, top, runId)
-        if STATE.runId ~= runId then
-            return
-        end
-        notify(("完成：%d 格 · 本地 %d 层%s"):format(
-            landed,
-            currentStep(active),
-            recovered > 0 and (" · 补领 %d"):format(recovered) or ""
-        ))
-        if active then
-            log(("best %d → %d · gifts %d → %d"):format(
-                bestBefore,
-                tonumber(active.best) or 0,
-                giftsBefore,
-                tonumber(active.gifts) or 0
-            ))
-        end
-    end, debug.traceback)
-
-    STATE.busy = false
-    if STATE.runId == runId then
-        STATE.running, STATE.paused = false, false
-    end
-    if not ok and STATE.runId == runId then
-        notify("爬塔中断：" .. tostring(err):match("^[^\r\n]*"), false)
-    end
-end
-
-local function climb(limit)
-    if CONFIG.smoothMove then
-        return smoothClimb(limit)
-    end
-    return teleportClimb(limit)
-end
-
 local function toggle()
     if not STATE.running then
-        task.spawn(climb)
+        task.spawn(smoothClimb)
         return
     end
     STATE.paused = not STATE.paused
     log(STATE.paused and "已暂停" or "继续")
 end
 
-local function jumpTo(step)
+local function slideTo(step)
     local target = tonumber(step)
-    local tower = STATE.tower
-    if not (tower and tower.body) then
-        notify("还没进塔", false)
-        return false
-    end
     if not target or target <= 0 then
         notify("目标楼层无效", false)
         return false
     end
-    if not (TowerMap or (tower.stacked == false and compiledSpots(tower))) then
-        notify("落点数据未加载，无法传送", false)
-        return false
-    end
     stopClimb()
     waitIdle(1)
-    setCalm(tower, CONFIG.calm)
-    if not teleportStep(tower, math.floor(target)) then
-        notify(("第 %d 层不存在"):format(target), false)
-        return false
-    end
-    task.wait(0.5)
-    notify(("已传送到 %d 层（本地 %d）"):format(target, currentStep(STATE.tower)))
+    task.spawn(smoothClimb, math.floor(target))
     return true
 end
 
@@ -1122,26 +571,117 @@ local function nextCheckpoint()
     return found
 end
 
---==========================================================================
--- Tower hook
---==========================================================================
-local function applyInfiniteJump(tower)
-    local body = tower and tower.body
-    if not body or body.grounded then
+local function statusText()
+    if STATE.paused then
+        return "暂停"
+    end
+    if STATE.running then
+        return "平移"
+    end
+    return "待机"
+end
+
+local function button(name, icon, callback)
+    return { Name = name, Type = "button", Icon = icon, Callback = callback }
+end
+
+local function toggleItem(name, icon, value, callback)
+    return { Name = name, Type = "toggle", Icon = icon, Default = value, Status = false, Callback = callback }
+end
+
+local function leaveTower()
+    stopClimb()
+    local tower = STATE.tower
+    if tower and type(tower.requestLeave) == "function" then
+        pcall(function()
+            tower:requestLeave()
+        end)
+    end
+    notify("已请求离开")
+end
+
+buildUi = function()
+    if not MiniBlock then
         return
     end
-    local params = type(tower.params) == "table" and tower.params or {}
-    local speed = math.sqrt(
-        2 * (tonumber(params.gravity) or 1700) * (tonumber(params.jumpHeight) or 100)
-    )
-    if (tonumber(body.vy) or 0) > -speed * 0.5 then
-        body.vy = -speed
+    pcall(function()
+        MiniBlock:UseConfig(CONFIG_NAME)
+    end)
+    local menu = MiniBlock:Menu("塔", {
+        button("开始 / 暂停", "lucide:play", toggle),
+        button("停止", "lucide:pause", function()
+            stopClimb()
+            notify("已停止")
+        end),
+        toggleItem("屏蔽雪球与风", "lucide:shield", CONFIG.calm, function(value)
+            CONFIG.calm = value == true
+            setCalm(STATE.tower, CONFIG.calm)
+        end),
+        toggleItem("屏蔽震动", "lucide:vibrate-off", CONFIG.suppressHaptics, function(value)
+            CONFIG.suppressHaptics = value == true
+            applyHaptics()
+        end),
+        {
+            Name = "目标楼层",
+            Type = "input",
+            Icon = "lucide:map",
+            Placeholder = "0 = 塔顶",
+            Default = tostring(CONFIG.targetStep),
+            Callback = function(value)
+                CONFIG.targetStep = math.max(0, math.floor(tonumber(value) or 0))
+            end,
+        },
+        button("平滑到目标", "lucide:arrow-right", function()
+            if CONFIG.targetStep <= 0 then
+                notify("请先输入目标楼层", false)
+                return
+            end
+            slideTo(CONFIG.targetStep)
+        end),
+        button("下一个检查点", "lucide:chevron-right", function()
+            local checkpoint = nextCheckpoint()
+            if checkpoint then
+                slideTo(checkpoint)
+            else
+                notify("没有更上层的检查点", false)
+            end
+        end),
+        button("直接到顶", "lucide:rocket", function()
+            stopClimb()
+            task.spawn(smoothClimb, 0)
+        end),
+        button("离开塔", "lucide:logout", leaveTower),
+    }, { Id = MENU_ID, Icon = "lucide:gamepad" })
+    if not menu then
+        return
     end
+    STATE.menu = menu
+    menu:Toggle()
+    pcall(function()
+        MiniBlock:SetToggleStatus({
+            Time = false,
+            Uptime = false,
+            Errors = false,
+            Fields = {
+                { Name = "本地", Get = function()
+                    local tower = STATE.tower
+                    return tower and tostring(currentStep(tower)) or "-"
+                end },
+                { Name = "服务端", Get = function()
+                    return STATE.server and tostring(STATE.server.step or "-") or "-"
+                end },
+                { Name = "塔顶", Get = function()
+                    local top = towerTop(STATE.tower)
+                    return top > 0 and tostring(top) or "-"
+                end },
+                { Name = "状态", Get = statusText },
+            },
+        }, false)
+    end)
 end
 
 local originalUpdate = Tower.update
-local hookedUpdate
-hookedUpdate = function(self, dt)
+local hookedUpdate = function(self, dt)
     if STATE.tower ~= self then
         STATE.server = nil
         if self and self.stacked ~= false then
@@ -1153,7 +693,6 @@ hookedUpdate = function(self, dt)
                 best = tonumber(self.best) or 0,
                 gifts = {},
                 giftMask = tonumber(self.gifts) or 0,
-                init = true,
             }
         end
     end
@@ -1162,12 +701,9 @@ hookedUpdate = function(self, dt)
         STATE.boardReadFor = self
         pcall(readLeaderboards, self)
     end
-    if STATE.infiniteJump then
-        applyInfiniteJump(self)
-    end
     if CONFIG.calm then
         local now = os.clock()
-        if now - STATE.lastCalm >= CONFIG.calmInterval then
+        if now - STATE.lastCalm >= 0.5 then
             STATE.lastCalm = now
             setCalm(self, true)
         end
@@ -1194,11 +730,12 @@ hookedUpdate = function(self, dt)
     if type(originalUpdate) ~= "function" then
         return
     end
-    -- 游戏 update 出错不向外抛，只记一次堆栈
     local ok, err = xpcall(originalUpdate, debug.traceback, self, dt)
-    if not ok and not STATE.errorLogged then
-        STATE.errorLogged = true
-        notify("Tower.update 报错：" .. tostring(err):match("^[^\r\n]*"), false)
+    if not ok then
+        if not STATE.errorLogged then
+            STATE.errorLogged = true
+            notify("Tower.update 报错：" .. tostring(err):match("^[^\r\n]*"), false)
+        end
     end
 end
 Tower.update = hookedUpdate
@@ -1219,20 +756,17 @@ if type(originalOnEvent) == "function" then
                     best = point and point.best,
                     gifts = point and point.gifts,
                     giftMask = point and point.giftMask,
-                    at = os.clock(),
                     warpAt = os.clock(),
                 }
-                STATE.events.warp = STATE.events.warp + 1
                 STATE.warpSeq = STATE.warpSeq + 1
-                if STATE.running and CONFIG.stopOnServerWarp then
-                    STATE.abortReason = ("服务端纠正到 %s 层，已回退并停止"):format(
-                        tostring(STATE.server.step or 0)
-                    )
+                if STATE.running then
+                    STATE.paused = true
+                    if STATE.smooth then
+                        STATE.smooth.active = false
+                    end
                 end
-                log(("服务端数据 step=%s x=%s y=%s"):format(
-                    tostring(STATE.server.step),
-                    tostring(STATE.server.x),
-                    tostring(STATE.server.y)
+                log(("服务端纠正 step=%s x=%s y=%s"):format(
+                    tostring(STATE.server.step), tostring(STATE.server.x), tostring(STATE.server.y)
                 ))
             elseif name == "TowerBest" and point then
                 point.best = math.max(tonumber(point.best) or 0, tonumber(payload.best) or 0)
@@ -1240,26 +774,11 @@ if type(originalOnEvent) == "function" then
                     point.step = math.min(currentStep(self), point.best)
                     point.x, point.y = nil, nil
                 end
-                STATE.events.best = STATE.events.best + 1
                 log(("服务端 best=%d"):format(point.best))
             elseif name == "TowerGift" and point then
-                local step = tonumber(payload.step)
-                point.gifts = point.gifts or {}
-                point.gifts[step or 0] = true
-                if step and step > (tonumber(point.step) or 0) then
-                    point.step = step
-                    point.x, point.y = nil, nil
-                end
-                STATE.events.gift = STATE.events.gift + 1
-                log(("服务端奖励 step=%s"):format(tostring(step)))
-            elseif name == "TowerLost" and point then
-                point.lostSince = tonumber(payload.since) or 0
-                point.lostAt = os.clock()
-                STATE.events.lost = STATE.events.lost + 1
-                STATE.lostSeq = STATE.lostSeq + 1
+                log(("服务端奖励 step=%s"):format(tostring(payload.step)))
+            elseif name == "TowerLost" then
                 log(("服务端请求补路径 since=%s"):format(tostring(payload.since)))
-            elseif name == "TowerPeers" then
-                STATE.events.peers = STATE.events.peers + 1
             end
         end
         return originalOnEvent(self, name, payload)
@@ -1267,283 +786,6 @@ if type(originalOnEvent) == "function" then
     Tower.onEvent = hookedOnEvent
 end
 
-local originalGoCheckpoint = Tower.goCheckpoint
-local hookedGoCheckpoint
-if type(originalGoCheckpoint) == "function" then
-    hookedGoCheckpoint = function(self, step)
-        recordUpload("TowerCheckpoint", { step = step })
-        return originalGoCheckpoint(self, step)
-    end
-    Tower.goCheckpoint = hookedGoCheckpoint
-end
-
-local originalRequestLeave = Tower.requestLeave
-local hookedRequestLeave
-if type(originalRequestLeave) == "function" then
-    hookedRequestLeave = function(self, ...)
-        recordUpload("TowerLeave", {})
-        return originalRequestLeave(self, ...)
-    end
-    Tower.requestLeave = hookedRequestLeave
-end
-
--- 排行榜数据：用真实最高层辅助判断塔顶
-local originalSetBoardData = Tower.setBoardData
-local hookedSetBoardData
-if type(originalSetBoardData) == "function" then
-    hookedSetBoardData = function(self, data, boardId)
-        if type(data) == "table" and type(data.list) == "table" then
-            local maxStep = 0
-            for _, entry in ipairs(data.list) do
-                if type(entry) == "table" then
-                    maxStep = math.max(maxStep, tonumber(entry.value) or 0)
-                end
-            end
-            if maxStep > 0 then
-                local key = boardId or (self.def and self.def.hard and "towerHard" or "tower")
-                STATE.leaderboards[key] = math.max(STATE.leaderboards[key] or 0, maxStep)
-                log(("排行榜最高 %d（%s）"):format(maxStep, tostring(key)))
-            end
-        end
-        return originalSetBoardData(self, data, boardId)
-    end
-    Tower.setBoardData = hookedSetBoardData
-end
-
---==========================================================================
--- 界面
---==========================================================================
-local function statusText()
-    if STATE.paused then
-        return "暂停"
-    end
-    if STATE.running then
-        if STATE.server and STATE.server.lostSince then
-            return "同步"
-        end
-        if serverMismatch(STATE.tower) then
-            return "校验"
-        end
-        return "运行"
-    end
-    return STATE.infiniteJump and "跳" or "待机"
-end
-
-local function uploadText()
-    local uploads = STATE.uploads
-    local tower = STATE.tower
-    if tower and tower.stacked == false then
-        return "本地"
-    end
-    if uploads.unconfirmed then
-        return ("漏传#%d"):format(uploads.unconfirmed)
-    end
-    local last = uploads.last
-    if not last then
-        return "-"
-    end
-    local seq = tonumber(last.seq)
-    return seq and ("%s#%d"):format(last.kind, seq) or tostring(last.kind)
-end
-
-local function button(name, icon, callback)
-    return { Name = name, Type = "button", Icon = icon, Callback = callback }
-end
-
-local function toggleItem(name, icon, value, callback)
-    return { Name = name, Type = "toggle", Icon = icon, Default = value, Status = false, Callback = callback }
-end
-
-local function stopAction()
-    stopClimb()
-    notify("已停止")
-end
-
-local function teleportToTarget()
-    if CONFIG.targetStep <= 0 then
-        notify("请先输入目标楼层", false)
-        return
-    end
-    jumpTo(CONFIG.targetStep)
-end
-
-local function teleportToCheckpoint()
-    local checkpoint = nextCheckpoint()
-    if checkpoint then
-        jumpTo(checkpoint)
-    else
-        notify("没有更上层的检查点", false)
-    end
-end
-
-local function climbToTop()
-    stopClimb()
-    task.spawn(climb, 0)
-end
-
-local function requestServerCheck(tower)
-    local request = tower and tower.request
-    if not (request and type(request.FireServer) == "function") then
-        return false
-    end
-    local current = currentStep(tower)
-    local checkpoint = 0
-    for _, milestone in ipairs(milestones(tower) or {}) do
-        local step = tonumber(milestone.step)
-        if step and step <= current and step > checkpoint then
-            checkpoint = step
-        end
-    end
-    if checkpoint <= 0 then
-        return false
-    end
-    return pcall(function()
-        request:FireServer("TowerCheckpoint", checkpoint)
-    end)
-end
-
-local function syncToServer()
-    local tower = STATE.tower
-    if not tower then
-        notify("还没进塔", false)
-        return
-    end
-    if tower.stacked == false then
-        notify("普通塔无服务端同步", false)
-        return
-    end
-    stopClimb()
-    waitIdle(1)
-    if STATE.server and type(STATE.server.step) == "number"
-        and (serverMismatch(tower) or STATE.server.step ~= currentStep(tower)) then
-        notify(warpToServer(tower) and "已同步到服务端位置" or "同步失败", false)
-        return
-    end
-    local requested = requestServerCheck(tower)
-    if requested then
-        notify("已请求服务端校验", true)
-    elseif STATE.server and type(STATE.server.step) == "number" then
-        notify("本地与服务端一致", true)
-    else
-        notify("没有可用检查点", false)
-    end
-end
-
-local function leaveTower()
-    stopClimb()
-    local tower = STATE.tower
-    if not (tower and type(tower.requestLeave) == "function") then
-        return
-    end
-    pcall(function()
-        tower:requestLeave()
-    end)
-    notify("已请求离开")
-end
-
-buildUi = function()
-    if not MiniBlock then
-        return
-    end
-    pcall(function()
-        MiniBlock:UseConfig(CONFIG_NAME)
-    end)
-
-    local menu = MiniBlock:Menu("塔", {
-        button("开始 / 暂停", "lucide:play", toggle),
-        button("停止", "lucide:pause", stopAction),
-        toggleItem("无限跳", "lucide:zap", STATE.infiniteJump, function(value)
-            STATE.infiniteJump = value == true
-            log("无限跳: " .. tostring(STATE.infiniteJump))
-        end),
-        toggleItem("屏蔽雪球与风", "lucide:shield", CONFIG.calm, function(value)
-            CONFIG.calm = value == true
-            setCalm(STATE.tower, CONFIG.calm)
-            log("屏蔽雪球与风: " .. tostring(CONFIG.calm))
-        end),
-        toggleItem("屏蔽震动", "lucide:vibrate-off", CONFIG.suppressHaptics, function(value)
-            CONFIG.suppressHaptics = value == true
-            applyHaptics()
-            log("屏蔽震动: " .. tostring(CONFIG.suppressHaptics))
-        end),
-        {
-            Name = "目标楼层",
-            Type = "input",
-            Icon = "lucide:map",
-            Placeholder = "0 = 塔顶",
-            Default = tostring(CONFIG.targetStep),
-            Callback = function(value)
-                CONFIG.targetStep = math.max(0, math.floor(tonumber(value) or 0))
-                log(("目标楼层: %d"):format(CONFIG.targetStep))
-            end,
-        },
-        button("传送到目标", "lucide:arrow-right", teleportToTarget),
-        button("下一个检查点", "lucide:chevron-right", teleportToCheckpoint),
-        button("直接到顶", "lucide:rocket", climbToTop),
-        button("同步服务端", "lucide:refresh", syncToServer),
-        button("离开塔", "lucide:logout", leaveTower),
-    }, { Id = MENU_ID, Icon = "lucide:gamepad" })
-
-    if not menu then
-        log("菜单创建失败")
-        return
-    end
-    STATE.menu = menu
-    menu:Toggle()
-
-    pcall(function()
-        MiniBlock:SetToggleStatus({
-            Time = false,
-            Uptime = false,
-            Errors = false,
-            Fields = {
-                {
-                    Name = "本地",
-                    Get = function()
-                        local tower = STATE.tower
-                        return tower and tostring(currentStep(tower)) or "-"
-                    end,
-                },
-                {
-                    Name = "服务端",
-                    Get = function()
-                        if not STATE.server then
-                            return "-"
-                        end
-                        return tostring(STATE.server.step or "-")
-                    end,
-                },
-                {
-                    Name = "偏差",
-                    Get = function()
-                        if not (STATE.server and STATE.tower) then
-                            return "-"
-                        end
-                        return tostring(currentStep(STATE.tower) - serverStep())
-                    end,
-                },
-                {
-                    Name = "塔顶",
-                    Get = function()
-                        local top = towerTop(STATE.tower)
-                        return top > 0 and tostring(top) or "-"
-                    end,
-                },
-                { Name = "上传", Get = uploadText },
-                { Name = "状态", Get = statusText },
-            },
-        }, false)
-    end)
-end
-
-local uiOk, uiErr = pcall(buildUi)
-if not uiOk then
-    log("界面加载失败: " .. tostring(uiErr))
-end
-
---==========================================================================
--- 清理与外部接口
---==========================================================================
 local function cleanup()
     stopClimb()
     waitIdle(1)
@@ -1553,23 +795,11 @@ local function cleanup()
     if hookedOnEvent and Tower.onEvent == hookedOnEvent then
         Tower.onEvent = originalOnEvent
     end
-    if hookedSetBoardData and Tower.setBoardData == hookedSetBoardData then
-        Tower.setBoardData = originalSetBoardData
-    end
-    if hookedGoCheckpoint and Tower.goCheckpoint == hookedGoCheckpoint then
-        Tower.goCheckpoint = originalGoCheckpoint
-    end
-    if hookedRequestLeave and Tower.requestLeave == hookedRequestLeave then
-        Tower.requestLeave = originalRequestLeave
-    end
-    STATE.wrapped = {}
-    STATE.smooth = nil
     uninstallZeroInput(STATE.tower)
+    setCalm(STATE.tower, false)
     if Haptics and type(originalHapticsPlay) == "function" then
         Haptics.play = originalHapticsPlay
     end
-    setCalm(STATE.tower, false)
-
     if STATE.menu and type(STATE.menu.Destroy) == "function" then
         pcall(function()
             STATE.menu:Destroy()
@@ -1585,42 +815,23 @@ end
 local api = {
     version = VERSION,
     config = CONFIG,
-    tower = function()
-        return STATE.tower
-    end,
-    body = function()
-        return STATE.tower and STATE.tower.body
-    end,
-    server = function()
-        return STATE.server
-    end,
-    uploads = function()
-        return STATE.uploads
-    end,
-    events = function()
-        return STATE.events
-    end,
+    tower = function() return STATE.tower end,
+    body = function() return STATE.tower and STATE.tower.body end,
+    server = function() return STATE.server end,
     go = function(step)
         stopClimb()
-        task.spawn(climb, tonumber(step))
+        task.spawn(smoothClimb, tonumber(step))
     end,
-    jumpTo = jumpTo,
+    jumpTo = slideTo,
     nextCheckpoint = nextCheckpoint,
     setTarget = function(value)
         CONFIG.targetStep = math.max(0, math.floor(tonumber(value) or 0))
     end,
     pause = function()
-        if STATE.running then
-            STATE.paused = true
-        end
+        if STATE.running then STATE.paused = true end
     end,
-    resume = function()
-        STATE.paused = false
-    end,
+    resume = function() STATE.paused = false end,
     stop = stopClimb,
-    jump = function(value)
-        STATE.infiniteJump = value ~= false
-    end,
     calm = function(value)
         CONFIG.calm = value ~= false
         setCalm(STATE.tower, CONFIG.calm)
@@ -1629,22 +840,7 @@ local api = {
         CONFIG.suppressHaptics = value ~= false
         applyHaptics()
     end,
-    step = function(value)
-        local tower, target = STATE.tower, tonumber(value)
-        return tower ~= nil and target ~= nil and teleportStep(tower, math.floor(target))
-    end,
-    sync = function()
-        local tower = STATE.tower
-        return tower ~= nil and warpToServer(tower)
-    end,
-    leave = function()
-        local tower = STATE.tower
-        if tower and type(tower.requestLeave) == "function" then
-            pcall(function()
-                tower:requestLeave()
-            end)
-        end
-    end,
+    leave = leaveTower,
     stat = function()
         local tower = STATE.tower
         return tower and tower.best, tower and tower.gifts, tower and tower.step
@@ -1654,4 +850,9 @@ local api = {
 env.TowerX = api
 env.__TowerXState = { stop = stopClimb, cleanup = cleanup }
 
-log(("就绪 v%s · %s"):format(VERSION, TowerMap and "传送可用" or "缺少 TowerMap"))
+local uiOk, uiErr = pcall(buildUi)
+if not uiOk then
+    log("界面加载失败: " .. tostring(uiErr))
+end
+
+log(("就绪 v%s"):format(VERSION))
