@@ -3,14 +3,15 @@
     Pixel Zombie Arena · 塔模式自动爬塔
     依赖 Client.Tower 与 Shared.TowerMap / Platformer；界面使用 MiniBlock，GitHub 优先，失败回退本地。
 
-    2026-12-26
+    2026-12-28
     · 适配 26-12：Jump Playground 行式地图、无尽/困难塔，兼容 Platformer.stickX 输入改动
     · 捕捉服务端下发 TowerWarp / TowerBest / TowerGift / TowerLost 与客户端上传
       TowerLand / TowerCheckpoint / TowerPath / TowerLeave / ClientState，持续校对服务端状态
-    · MiniBlock 改为 GitHub 网络优先加载，移除旧版单事件捕获逻辑
+    · 逐步确认 TowerLand 与 ClientState 落地状态，补充移动平台落点
+    · MiniBlock 多镜像重试，网络失败回退本地
 ]]
 
-local VERSION = "2.4.0"
+local VERSION = "2.4.1"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -76,6 +77,11 @@ local CONFIG_NAME = "PixelZombie_" .. tostring(game.PlaceId)
 local MENU_ID = "pixel-zombie-arena-tower"
 local MINIBLOCK_URL =
     "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau"
+local MINIBLOCK_URLS = {
+    MINIBLOCK_URL,
+    "https://cdn.jsdelivr.net/gh/inltree/ROBLOX-SCRIPT_inl@main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
+    "https://fastly.jsdelivr.net/gh/inltree/ROBLOX-SCRIPT_inl@main/Script_UI_Library/MiniBlock/loader/MiniBlock.luau",
+}
 local MINIBLOCK_LOCAL = { "MiniBlock/MiniBlock.lua", "MiniBlock/loader/MiniBlock.lua" }
 
 local MiniBlock
@@ -130,13 +136,21 @@ end
 
 local function loadMiniBlock()
     if type(game.HttpGet) == "function" then
-        local ok, source = pcall(function()
-            return game:HttpGet(MINIBLOCK_URL)
-        end)
-        if ok then
-            local library = runChunk(source, "MiniBlock.luau")
-            if library then
-                return library
+        for _, url in ipairs(MINIBLOCK_URLS) do
+            for attempt = 1, 2 do
+                local ok, source = pcall(function()
+                    local sep = url:find("?", 1, true) and "&" or "?"
+                    return game:HttpGet(url .. sep .. "t=" .. tostring(os.time()))
+                end)
+                if ok then
+                    local library = runChunk(source, "MiniBlock.luau")
+                    if library then
+                        return library
+                    end
+                end
+                if attempt == 1 and type(task) == "table" and type(task.wait) == "function" then
+                    task.wait(0.2)
+                end
             end
         end
     end
@@ -415,6 +429,16 @@ local function compiledSpots(tower)
             end
         end
     end
+    for index, mover in ipairs(map.movers or {}) do
+        local row = tonumber(mover.row)
+        if row then
+            local y = (row - 1) * TILE
+            local step = math.floor((startY - y) / TILE + 0.5)
+            if step > 0 and spots[step] == nil then
+                spots[step] = { y = y, row = row, mover = index }
+            end
+        end
+    end
     rawset(tower, "__pxSpots", spots)
     return spots
 end
@@ -432,6 +456,17 @@ local function spotForStep(tower, step)
     local spots = compiledSpots(tower)
     local spot = spots and spots[step]
     if spot then
+        if spot.mover and Platformer and type(Platformer.moverAt) == "function"
+            and tower.body and type(tower.map.movers) == "table" then
+            local mover = tower.map.movers[spot.mover]
+            local ok, x = pcall(Platformer.moverAt, mover, (tonumber(tower.body.time) or 0) + 0.12)
+            if ok and type(x) == "number" and type(mover.width) == "number" then
+                return x + mover.width * TILE / 2, spot.y
+            end
+        end
+        if type(spot.x) ~= "number" then
+            return nil
+        end
         return spot.x, spot.y
     end
     return nil
@@ -693,7 +728,9 @@ local function landAt(step, token)
                         and (uploads.landStep == nil or uploads.landStep == step)
                 end, 0.5, 0.02)
                 local sentState = waitFor(function()
-                    return uploads.clientSeq > beforeSeq
+                    local client = uploads.client
+                    return uploads.clientSeq > beforeSeq and client ~= nil
+                        and client.grounded == true
                 end, 0.25, 0.02)
                 if not landedUpload or not sentState then
                     uploads.missed = uploads.missed + 1
@@ -893,6 +930,7 @@ local function climb(limit)
             end
             local corrected = serverStep()
             notify(("服务端纠正到 %d 层，继续"):format(corrected), false)
+            task.wait(0.25)
             from = math.max(currentStep(STATE.tower), corrected)
             if from >= top then
                 break
@@ -1156,6 +1194,10 @@ end
 
 local function uploadText()
     local uploads = STATE.uploads
+    local tower = STATE.tower
+    if tower and tower.stacked == false then
+        return "本地"
+    end
     if uploads.unconfirmed then
         return ("漏传#%d"):format(uploads.unconfirmed)
     end

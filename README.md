@@ -185,6 +185,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-08 - 修正塔顶误读其它排行榜，仅使用 tower/towerHard 数据
 > 2026-12-08 - 按无尽跑酷处理，topStep 不再作为硬上限
 > 2026-12-28 - 适配 26-12：Jump Playground 行式地图、Platformer.stickX 输入改动；捕捉服务端下发与客户端上传并持续校对；MiniBlock 改为 GitHub 网络优先
+> 2026-12-28 - 逐步确认 TowerLand/ClientState 落地状态，补充移动平台落点与多镜像重试
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示本地/服务端/偏差/上传/状态
 
