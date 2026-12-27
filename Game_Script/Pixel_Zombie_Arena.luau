@@ -1,15 +1,16 @@
 --!nocheck
 --[[
     Pixel Zombie Arena · 塔模式自动爬塔
-    依赖 Client.Tower 与 Shared.TowerMap；界面使用 MiniBlock，本地优先，缺失时回退 GitHub。
+    依赖 Client.Tower 与 Shared.TowerMap / Platformer；界面使用 MiniBlock，GitHub 优先，失败回退本地。
 
-    2026-12-08
-    · 适配 MiniBlock 12.3.18：通知代替剪贴板，菜单固定 Id，共享实例只销毁自己的菜单
-    · 修复完成格数虚高、补领只处理第一层、重入竞态和重生后仍持有旧 tower
-    · 整理状态、工具函数与菜单构建，移除未使用的服务与死代码
+    2026-12-26
+    · 适配 26-12：Jump Playground 行式地图、无尽/困难塔，兼容 Platformer.stickX 输入改动
+    · 捕捉服务端下发 TowerWarp / TowerBest / TowerGift / TowerLost 与客户端上传
+      TowerLand / TowerCheckpoint / TowerPath / TowerLeave / ClientState，持续校对服务端状态
+    · MiniBlock 改为 GitHub 网络优先加载，移除旧版单事件捕获逻辑
 ]]
 
-local VERSION = "2.3.0"
+local VERSION = "2.4.0"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,10 +38,36 @@ local STATE = {
     infiniteJump = false,
     server = nil,
     warpSeq = 0,
+    lostSeq = 0,
     runId = 0,
     errorLogged = false,
     lastCalm = 0,
     leaderboards = {},
+    abortReason = nil,
+    uploads = {
+        count = 0,
+        last = nil,
+        land = nil,
+        path = nil,
+        checkpoint = nil,
+        leave = nil,
+        client = nil,
+        landAt = 0,
+        landCount = 0,
+        landRow = nil,
+        landStep = nil,
+        clientSeq = 0,
+        clientAt = 0,
+        missed = 0,
+    },
+    events = {
+        warp = 0,
+        best = 0,
+        gift = 0,
+        lost = 0,
+        peers = 0,
+    },
+    wrapped = {},
 }
 
 local originalOnEvent
@@ -102,6 +129,17 @@ local function runChunk(source, label)
 end
 
 local function loadMiniBlock()
+    if type(game.HttpGet) == "function" then
+        local ok, source = pcall(function()
+            return game:HttpGet(MINIBLOCK_URL)
+        end)
+        if ok then
+            local library = runChunk(source, "MiniBlock.luau")
+            if library then
+                return library
+            end
+        end
+    end
     if type(readfile) == "function" then
         for _, path in ipairs(MINIBLOCK_LOCAL) do
             local ok, source = pcall(readfile, path)
@@ -111,14 +149,6 @@ local function loadMiniBlock()
                     return library
                 end
             end
-        end
-    end
-    if type(game.HttpGet) == "function" then
-        local ok, source = pcall(function()
-            return game:HttpGet(MINIBLOCK_URL)
-        end)
-        if ok then
-            return runChunk(source, "MiniBlock.luau")
         end
     end
     return nil
@@ -155,7 +185,9 @@ local function requireModule(parent, name)
     return ok and type(value) == "table" and value or nil
 end
 
-local TowerMap = requireModule(findChild(ReplicatedStorage, "Shared"), "TowerMap")
+local Shared = findChild(ReplicatedStorage, "Shared")
+local TowerMap = requireModule(Shared, "TowerMap")
+local Platformer = requireModule(Shared, "Platformer")
 local Tower = requireModule(findChild(findChild(LocalPlayer, "PlayerScripts"), "Client"), "Tower")
 
 if not TowerMap then
@@ -169,7 +201,27 @@ end
 --==========================================================================
 -- 状态与落点
 --==========================================================================
+local TILE = tonumber(Platformer and Platformer.TILE) or 20
+local THIN = (Platformer and Platformer.THIN) or {
+    ["="] = true,
+    ["~"] = true,
+    ["_"] = true,
+    ["x"] = true,
+    ["^"] = true,
+}
+local SOLID = (Platformer and Platformer.SOLID) or {
+    ["#"] = true,
+    ["<"] = true,
+    [">"] = true,
+}
+
 local function currentStep(tower)
+    if tower and tower.stacked == false then
+        local map, body = tower.map, tower.body
+        if map and body and type(map.startY) == "number" and type(body.y) == "number" then
+            return math.max(0, math.floor((map.startY - body.y) / TILE + 0.5))
+        end
+    end
     return math.floor(tonumber(tower and tower.step) or 0)
 end
 
@@ -222,9 +274,13 @@ local function towerTop(tower)
         best = math.max(best, tonumber(milestone.step) or 0)
     end
 
-    -- 行式塔没有 topStep：顶部两行是边界/装饰，可站层约为 #rows-2
-    if type(def.rows) == "table" and #def.rows > 2 then
-        best = math.max(best, #def.rows - 2)
+    -- 行式塔用游戏计算的终点层，取不到时再按行数推断
+    local goalStep = tonumber(tower and tower.topRows) or 0
+    if goalStep <= 0 and type(def.rows) == "table" and #def.rows > 2 then
+        goalStep = #def.rows - 2
+    end
+    if goalStep > 0 then
+        best = math.max(best, goalStep)
     end
 
     best = math.max(best, tonumber(tower.best) or 0)
@@ -322,11 +378,91 @@ local function resetBody(body, x, y)
     body.surfaceRow, body.mover = nil, nil
 end
 
+-- 行式地图（Jump Playground）：按平台行生成 step -> 落点，代替只支持无尽塔的 stepSpot
+local function compiledSpots(tower)
+    local map = tower and tower.map
+    if not (map and type(map.cells) == "table") then
+        return nil
+    end
+    local cached = rawget(tower, "__pxSpots")
+    if cached then
+        return cached
+    end
+    local spots = {}
+    local rows = tonumber(map.rows) or #map.cells
+    local cols = tonumber(map.cols) or #(map.cells[1] or {})
+    local startY = tonumber(map.startY) or 0
+    for row = 1, rows do
+        local cells = map.cells[row]
+        if type(cells) == "table" then
+            local col = 2
+            while col <= cols - 1 do
+                local char = cells[col]
+                if char ~= "." and char ~= "#" and (THIN[char] or SOLID[char]) then
+                    local left = col
+                    while col + 1 <= cols - 1 and cells[col + 1] == char do
+                        col = col + 1
+                    end
+                    local right = col
+                    local x = (left - 1 + right) / 2 * TILE
+                    local y = (row - 1) * TILE
+                    local step = math.floor((startY - y) / TILE + 0.5)
+                    if step > 0 and spots[step] == nil then
+                        spots[step] = { x = x, y = y, row = row }
+                    end
+                end
+                col = col + 1
+            end
+        end
+    end
+    rawset(tower, "__pxSpots", spots)
+    return spots
+end
+
+local function spotForStep(tower, step)
+    if not (tower and tower.map) then
+        return nil
+    end
+    if tower.stacked ~= false and TowerMap and type(TowerMap.stepSpot) == "function" then
+        local ok, x, y = pcall(TowerMap.stepSpot, tower.map, step)
+        if ok and type(x) == "number" and type(y) == "number" then
+            return x, y
+        end
+    end
+    local spots = compiledSpots(tower)
+    local spot = spots and spots[step]
+    if spot then
+        return spot.x, spot.y
+    end
+    return nil
+end
+
+local function stepSequence(tower, from, top)
+    local list = {}
+    if tower and tower.stacked == false then
+        local spots = compiledSpots(tower)
+        if spots then
+            for step in pairs(spots) do
+                local value = tonumber(step)
+                if value and value > from and value <= top then
+                    list[#list + 1] = value
+                end
+            end
+            table.sort(list)
+            return list
+        end
+    end
+    for step = from + 1, top do
+        list[#list + 1] = step
+    end
+    return list
+end
+
 local function teleportStep(tower, step)
-    if not (TowerMap and tower and tower.map and tower.body) then
+    if not (tower and tower.map and tower.body) then
         return false
     end
-    local ok, x, y = pcall(TowerMap.stepSpot, tower.map, step)
+    local ok, x, y = pcall(spotForStep, tower, step)
     if not ok or type(x) ~= "number" or type(y) ~= "number" then
         return false
     end
@@ -380,7 +516,7 @@ end
 
 local function serverMismatch(tower)
     local point = STATE.server
-    if not (point and tower) then
+    if not (point and tower) or tower.stacked == false then
         return false
     end
     if point.tower and point.tower ~= tower then
@@ -391,36 +527,184 @@ local function serverMismatch(tower)
         return true
     end
     local body = tower.body
-    if body and type(point.x) == "number" and type(body.x) == "number"
+    local fresh = point.warpAt and os.clock() - point.warpAt <= 1.5
+    if fresh and body and type(point.x) == "number" and type(body.x) == "number"
         and math.abs(body.x - point.x) > 48 then
         return true
     end
-    if body and type(point.y) == "number" and type(body.y) == "number"
+    if fresh and body and type(point.y) == "number" and type(body.y) == "number"
         and math.abs(body.y - point.y) > 48 then
         return true
     end
     return false
 end
 
+local function serverFresh(point, window)
+    return point ~= nil
+        and type(point.warpAt) == "number"
+        and os.clock() - point.warpAt <= (window or 2)
+end
+
 local function warpToServer(tower)
     return applyServerWarp(tower, false)
 end
 
-local function landAt(step)
+--==========================================================================
+-- 服务端同步捕捉：接收事件与客户端上传
+--==========================================================================
+local function ensureServer(tower)
+    if not (tower and tower.stacked ~= false) then
+        return nil
+    end
+    local point = STATE.server
+    if not point or point.tower ~= tower then
+        point = { tower = tower }
+        STATE.server = point
+    end
+    return point
+end
+
+local function recordUpload(kind, data)
+    local uploads = STATE.uploads
+    uploads.count = uploads.count + 1
+    uploads.at = os.clock()
+    data = data or {}
+    data.kind = kind
+    uploads.last = data
+    if kind == "TowerLand" then
+        uploads.land = data
+        uploads.landAt = os.clock()
+        uploads.landCount = uploads.landCount + 1
+        uploads.landRow = tonumber(data.row)
+        local tower = STATE.tower
+        local rowStep = tower and tower.map and tower.map.rowStep
+        uploads.landStep = rowStep and tonumber(rowStep[uploads.landRow]) or nil
+    elseif kind == "TowerPath" then
+        uploads.path = data
+    elseif kind == "TowerCheckpoint" then
+        uploads.checkpoint = data
+    elseif kind == "TowerLeave" then
+        uploads.leave = data
+    elseif kind == "ClientState" then
+        uploads.client = data
+        uploads.clientSeq = tonumber(data.seq) or uploads.clientSeq
+        uploads.clientAt = os.clock()
+    end
+end
+
+local function wrapRemote(tower, field, kind)
+    local real = rawget(tower, field)
+    local marker = "__px" .. field
+    if not real or rawget(tower, marker) then
+        return
+    end
+    local proxy = {
+        FireServer = function(_, ...)
+            if kind == "Request" then
+                local command = ...
+                local payload = select(2, ...)
+                if command == "TowerLand" and type(payload) == "table" then
+                    recordUpload("TowerLand", {
+                        x = payload.x,
+                        y = payload.y,
+                        row = payload.row,
+                        seq = payload.seq,
+                    })
+                elseif command == "TowerCheckpoint" then
+                    recordUpload("TowerCheckpoint", { step = payload })
+                elseif command == "TowerPath" then
+                    recordUpload("TowerPath", {
+                        points = type(payload) == "table" and #payload or 0,
+                    })
+                elseif command == "TowerLeave" then
+                    recordUpload("TowerLeave", {})
+                else
+                    recordUpload(tostring(command), {})
+                end
+            else
+                local x, y, _, grounded, row, seq = ...
+                recordUpload("ClientState", {
+                    x = x,
+                    y = y,
+                    grounded = grounded,
+                    row = row,
+                    seq = seq,
+                })
+            end
+            return real:FireServer(...)
+        end,
+    }
+    rawset(tower, field, proxy)
+    rawset(tower, marker, real)
+    table.insert(STATE.wrapped, { tower = tower, field = field, real = real, proxy = proxy })
+end
+
+local function hookTowerUploads(tower)
+    if not tower then
+        return
+    end
+    wrapRemote(tower, "request", "Request")
+    wrapRemote(tower, "clientState", "ClientState")
+end
+
+local function waitLostSettle(timeout)
+    local point = STATE.server
+    if not (point and point.lostSince) then
+        return true
+    end
+    waitFor(function()
+        local current = STATE.server
+        return not (current and current.lostSince)
+    end, timeout or 0.6, 0.05)
+    local current = STATE.server
+    if current and current.lostSince then
+        current.lostSince = nil
+    end
+    return false
+end
+
+local function landAt(step, token)
     for _ = 1, CONFIG.landRetries do
+        if token and STATE.warpSeq ~= token then
+            return false
+        end
         local tower = STATE.tower
         if not (tower and tower.body) or not teleportStep(tower, step) then
             return false
         end
+        local uploads = STATE.uploads
+        local beforeLand = uploads.landCount
+        local beforeSeq = uploads.clientSeq
         waitFor(function()
             local body = STATE.tower and STATE.tower.body
             return body ~= nil and body.grounded == true
         end, CONFIG.landTimeout, 0.03)
+        if token and STATE.warpSeq ~= token then
+            return false
+        end
         tower = STATE.tower
         if tower and tower.body and tower.body.surface == "^" then
             task.wait(0.05)
         end
         if currentStep(tower) == step then
+            if tower.stacked ~= false then
+                local landedUpload = waitFor(function()
+                    return uploads.landCount > beforeLand
+                        and (uploads.landStep == nil or uploads.landStep == step)
+                end, 0.5, 0.02)
+                local sentState = waitFor(function()
+                    return uploads.clientSeq > beforeSeq
+                end, 0.25, 0.02)
+                if not landedUpload or not sentState then
+                    uploads.missed = uploads.missed + 1
+                    uploads.unconfirmed = step
+                    log(("第 %d 层上传未确认（Land=%s 状态=%s）"):format(
+                        step, tostring(landedUpload), tostring(sentState)
+                    ))
+                    return false
+                end
+                uploads.unconfirmed = nil
+            end
             return true
         end
         task.wait(0.03)
@@ -454,7 +738,9 @@ end
 
 local function runSegment(from, top, token, runId)
     local landed, missed = 0, 0
-    for step = from + 1, top do
+    local towerAtStart = STATE.tower
+    local steps = stepSequence(towerAtStart, from, top)
+    for _, step in ipairs(steps) do
         if not waitWhilePaused(runId) or STATE.warpSeq ~= token then
             break
         end
@@ -462,17 +748,27 @@ local function runSegment(from, top, token, runId)
         if not (tower and tower.body) then
             break
         end
-        if serverMismatch(tower) then
+        if tower.stacked ~= false and STATE.server and STATE.server.lostSince then
+            waitLostSettle(0.6)
+            if STATE.warpSeq ~= token then
+                break
+            end
+            tower = STATE.tower
+            if not (tower and tower.body) then
+                break
+            end
+        end
+        if serverFresh(STATE.server, 1.5) and serverMismatch(tower) then
             log(("服务端校验 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
             applyServerWarp(tower, true)
             break
         end
-        if landAt(step) then
+        if landAt(step, token) then
             landed = landed + 1
             if STATE.warpSeq ~= token then
                 break
             end
-            if serverMismatch(tower) then
+            if serverFresh(STATE.server, 1.5) and serverMismatch(tower) then
                 log(("服务端校验 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
                 applyServerWarp(tower, true)
                 break
@@ -485,12 +781,20 @@ local function runSegment(from, top, token, runId)
                     or ("第 %d 层奖励未到，收尾补领"):format(step))
             end
         else
+            if STATE.warpSeq ~= token then
+                break
+            end
+            if STATE.uploads.unconfirmed == step then
+                STATE.abortReason = ("第 %d 层未确认上传，已停止"):format(step)
+                log(STATE.abortReason)
+                break
+            end
             missed = missed + 1
             if missed <= 5 or missed % 25 == 0 then
-                log(("第 %d 层没落住（本地 %d）"):format(step, currentStep(tower)))
+                log(("第 %s 层没落住（本地 %d）"):format(tostring(step), currentStep(tower)))
             end
         end
-        if step % 25 == 0 then
+        if type(step) == "number" and step % 25 == 0 then
             log(("step=%d 本地=%d 服务端=%d 漏=%d"):format(step, currentStep(tower), serverStep(), missed))
         end
         task.wait(CONFIG.stepDelay)
@@ -543,8 +847,8 @@ local function climb(limit)
         notify("还没进塔", false)
         return
     end
-    if not TowerMap then
-        notify("TowerMap 未加载，无法传送", false)
+    if not (TowerMap or (tower.stacked == false and compiledSpots(tower))) then
+        notify("落点数据未加载，无法传送", false)
         return
     end
 
@@ -559,8 +863,9 @@ local function climb(limit)
 
     local runId = STATE.runId + 1
     STATE.runId, STATE.running, STATE.paused, STATE.busy = runId, true, false, true
+    STATE.abortReason = nil
     setCalm(tower, CONFIG.calm)
-    if serverMismatch(tower) then
+    if serverFresh(STATE.server, 2) and serverMismatch(tower) then
         log(("开局对齐 本地=%d 服务端=%d"):format(currentStep(tower), serverStep()))
         warpToServer(tower)
         task.wait(CONFIG.landTimeout)
@@ -576,6 +881,10 @@ local function climb(limit)
             attempts = attempts + 1
             local token = STATE.warpSeq
             landed = landed + runSegment(from, top, token, runId)
+            if STATE.abortReason then
+                notify(STATE.abortReason, false)
+                return
+            end
             if not (STATE.running and STATE.runId == runId) then
                 return
             end
@@ -591,7 +900,8 @@ local function climb(limit)
         end
 
         local active = STATE.tower or tower
-        if active and STATE.server and type(STATE.server.step) == "number" and currentStep(active) ~= serverStep() then
+        if active and serverFresh(STATE.server, 2) and type(STATE.server.step) == "number"
+            and currentStep(active) ~= serverStep() then
             log(("对齐：本地 %d → 服务端 %d"):format(currentStep(active), serverStep()))
             warpToServer(active)
             task.wait(CONFIG.landTimeout + CONFIG.stepDelay)
@@ -653,8 +963,8 @@ local function jumpTo(step)
         notify("目标楼层无效", false)
         return false
     end
-    if not TowerMap then
-        notify("TowerMap 未加载，无法传送", false)
+    if not (TowerMap or (tower.stacked == false and compiledSpots(tower))) then
+        notify("落点数据未加载，无法传送", false)
         return false
     end
     stopClimb()
@@ -705,6 +1015,7 @@ hookedUpdate = function(self, dt)
         STATE.server = nil
     end
     STATE.tower = self
+    hookTowerUploads(self)
     if STATE.boardReadFor ~= self then
         STATE.boardReadFor = self
         pcall(readLeaderboards, self)
@@ -735,23 +1046,70 @@ originalOnEvent = Tower.onEvent
 local hookedOnEvent
 if type(originalOnEvent) == "function" then
     hookedOnEvent = function(self, name, payload)
-        if name == "TowerWarp" and type(payload) == "table" then
-            STATE.server = {
-                tower = self,
-                step = tonumber(payload.step),
-                x = tonumber(payload.x),
-                y = tonumber(payload.y),
-            }
-            STATE.warpSeq = STATE.warpSeq + 1
-            log(("服务端数据 step=%s x=%s y=%s"):format(
-                tostring(STATE.server.step),
-                tostring(STATE.server.x),
-                tostring(STATE.server.y)
-            ))
+        if type(payload) == "table" and type(name) == "string" then
+            local tracked = name == "TowerWarp" or name == "TowerBest" or name == "TowerGift" or name == "TowerLost"
+            local point = tracked and ensureServer(self) or nil
+            if name == "TowerWarp" then
+                STATE.server = {
+                    tower = self,
+                    step = tonumber(payload.step),
+                    x = tonumber(payload.x),
+                    y = tonumber(payload.y),
+                    best = point and point.best,
+                    gifts = point and point.gifts,
+                    at = os.clock(),
+                    warpAt = os.clock(),
+                }
+                STATE.events.warp = STATE.events.warp + 1
+                STATE.warpSeq = STATE.warpSeq + 1
+                log(("服务端数据 step=%s x=%s y=%s"):format(
+                    tostring(STATE.server.step),
+                    tostring(STATE.server.x),
+                    tostring(STATE.server.y)
+                ))
+            elseif name == "TowerBest" and point then
+                point.best = math.max(tonumber(point.best) or 0, tonumber(payload.best) or 0)
+                STATE.events.best = STATE.events.best + 1
+                log(("服务端 best=%d"):format(point.best))
+            elseif name == "TowerGift" and point then
+                local step = tonumber(payload.step)
+                point.gifts = point.gifts or {}
+                point.gifts[step or 0] = true
+                STATE.events.gift = STATE.events.gift + 1
+                log(("服务端奖励 step=%s"):format(tostring(step)))
+            elseif name == "TowerLost" and point then
+                point.lostSince = tonumber(payload.since) or 0
+                point.lostAt = os.clock()
+                STATE.events.lost = STATE.events.lost + 1
+                STATE.lostSeq = STATE.lostSeq + 1
+                log(("服务端请求补路径 since=%s"):format(tostring(payload.since)))
+            elseif name == "TowerPeers" then
+                STATE.events.peers = STATE.events.peers + 1
+            end
         end
         return originalOnEvent(self, name, payload)
     end
     Tower.onEvent = hookedOnEvent
+end
+
+local originalGoCheckpoint = Tower.goCheckpoint
+local hookedGoCheckpoint
+if type(originalGoCheckpoint) == "function" then
+    hookedGoCheckpoint = function(self, step)
+        recordUpload("TowerCheckpoint", { step = step })
+        return originalGoCheckpoint(self, step)
+    end
+    Tower.goCheckpoint = hookedGoCheckpoint
+end
+
+local originalRequestLeave = Tower.requestLeave
+local hookedRequestLeave
+if type(originalRequestLeave) == "function" then
+    hookedRequestLeave = function(self, ...)
+        recordUpload("TowerLeave", {})
+        return originalRequestLeave(self, ...)
+    end
+    Tower.requestLeave = hookedRequestLeave
 end
 
 -- 排行榜数据：用真实最高层辅助判断塔顶
@@ -785,12 +1143,28 @@ local function statusText()
         return "暂停"
     end
     if STATE.running then
+        if STATE.server and STATE.server.lostSince then
+            return "同步"
+        end
         if serverMismatch(STATE.tower) then
             return "校验"
         end
         return "运行"
     end
     return STATE.infiniteJump and "跳" or "待机"
+end
+
+local function uploadText()
+    local uploads = STATE.uploads
+    if uploads.unconfirmed then
+        return ("漏传#%d"):format(uploads.unconfirmed)
+    end
+    local last = uploads.last
+    if not last then
+        return "-"
+    end
+    local seq = tonumber(last.seq)
+    return seq and ("%s#%d"):format(last.kind, seq) or tostring(last.kind)
 end
 
 local function button(name, icon, callback)
@@ -855,14 +1229,25 @@ local function syncToServer()
         notify("还没进塔", false)
         return
     end
+    if tower.stacked == false then
+        notify("普通塔无服务端同步", false)
+        return
+    end
     stopClimb()
     waitIdle(1)
-    if STATE.server then
+    if STATE.server and type(STATE.server.step) == "number" and serverFresh(STATE.server, 2)
+        and serverMismatch(tower) then
         notify(warpToServer(tower) and "已同步到服务端位置" or "同步失败", false)
         return
     end
     local requested = requestServerCheck(tower)
-    notify(requested and "已请求服务端校验" or "没有可用检查点", requested)
+    if requested then
+        notify("已请求服务端校验", true)
+    elseif STATE.server and type(STATE.server.step) == "number" then
+        notify("本地与服务端一致", true)
+    else
+        notify("没有可用检查点", false)
+    end
 end
 
 local function leaveTower()
@@ -960,6 +1345,7 @@ local function buildUi()
                         return top > 0 and tostring(top) or "-"
                     end,
                 },
+                { Name = "上传", Get = uploadText },
                 { Name = "状态", Get = statusText },
             },
         }, false)
@@ -986,6 +1372,20 @@ local function cleanup()
     if hookedSetBoardData and Tower.setBoardData == hookedSetBoardData then
         Tower.setBoardData = originalSetBoardData
     end
+    if hookedGoCheckpoint and Tower.goCheckpoint == hookedGoCheckpoint then
+        Tower.goCheckpoint = originalGoCheckpoint
+    end
+    if hookedRequestLeave and Tower.requestLeave == hookedRequestLeave then
+        Tower.requestLeave = originalRequestLeave
+    end
+    for _, item in ipairs(STATE.wrapped) do
+        local tower = item.tower
+        if tower and rawget(tower, item.field) == item.proxy then
+            rawset(tower, item.field, item.real)
+            rawset(tower, "__" .. "px" .. item.field, nil)
+        end
+    end
+    STATE.wrapped = {}
     setCalm(STATE.tower, false)
 
     if STATE.menu and type(STATE.menu.Destroy) == "function" then
@@ -1011,6 +1411,12 @@ local api = {
     end,
     server = function()
         return STATE.server
+    end,
+    uploads = function()
+        return STATE.uploads
+    end,
+    events = function()
+        return STATE.events
     end,
     go = function(step)
         stopClimb()

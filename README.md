@@ -174,7 +174,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau"))()
 ```
 
-**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；MiniBlock 12.3.18 界面，界面配置按地图保存，关键事件用通知提示。
+**脚本简介:** 自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；适配 26-12 Jump Playground 行式地图与无尽/困难塔，捕捉服务端 TowerWarp/TowerBest/TowerGift/TowerLost 与客户端上传 TowerLand/ClientState/TowerPath/TowerCheckpoint，按服务端状态校对；MiniBlock 网络优先界面，界面配置按地图保存，关键事件用通知提示。
 
 **更新记录:**
 
@@ -184,10 +184,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-08 - 塔顶改用排行榜最高层与地图行数推断，移除 400 兜底
 > 2026-12-08 - 修正塔顶误读其它排行榜，仅使用 tower/towerHard 数据
 > 2026-12-08 - 按无尽跑酷处理，topStep 不再作为硬上限
+> 2026-12-28 - 适配 26-12：Jump Playground 行式地图、Platformer.stickX 输入改动；捕捉服务端下发与客户端上传并持续校对；MiniBlock 改为 GitHub 网络优先
 
-**使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示楼层和状态
+**使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示本地/服务端/偏差/上传/状态
 
-**注意事项:** 传送类操作可能被服务端纠正，脚本收尾会自动对齐；先确认目标楼层再传送
+**注意事项:** 传送类操作可能被服务端纠正，脚本会以 TowerWarp 等下发数据为准并自动对齐；先确认目标楼层再传送
 
 **战斗地图:** PlaceId `134888121143501` 加载 [Pixel_Zombie_Arena_Battle.luau](Game_Script/Pixel_Zombie_Arena_Battle.luau)，提供墙体无碰撞、镜头越过边界跟随；碰撞与位置仍可能被服务端纠正
 

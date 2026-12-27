@@ -136,25 +136,25 @@
         133429828096108
       ],
       "scriptName": "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
-      "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风",
+      "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；适配 26-12 行式地图并捕捉服务端/上传数据校对",
       "author": "inltree",
-      "version": "20261208-6",
-      "updatedAt": "2026-12-08",
-      "update": "按无尽跑酷处理：塔顶取排行榜/个人最佳/里程碑/行数最大值，topStep 不再当硬上限",
+      "version": "20261228-1",
+      "updatedAt": "2026-12-28",
+      "update": "适配 26-12：Jump Playground 行式地图与 Platformer.stickX，捕捉服务端事件/客户端上传并持续校对，MiniBlock 网络优先",
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau",
       "channels": {
         "stable": {
-          "version": "20261208-2",
-          "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题"
+          "version": "20261228-1",
+          "update": "适配 26-12：Jump Playground 行式地图与 Platformer.stickX，捕捉服务端事件/客户端上传并持续校对，MiniBlock 网络优先"
         },
         "test": {
-          "version": "20261208-2",
-          "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题",
+          "version": "20261228-1",
+          "update": "适配 26-12：Jump Playground 行式地图与 Platformer.stickX，捕捉服务端事件/客户端上传并持续校对，MiniBlock 网络优先",
           "note": "暂无独立测试构建，与正式版同步"
         },
         "dev": {
-          "version": "20261208-2",
-          "update": "重构代码并统一 4 空格缩进，适配 MiniBlock 12.3.18，修复完成格数、补领与重入问题",
+          "version": "20261228-1",
+          "update": "适配 26-12：Jump Playground 行式地图与 Platformer.stickX，捕捉服务端事件/客户端上传并持续校对，MiniBlock 网络优先",
           "note": "暂无独立开发构建，与正式版同步"
         }
       },
