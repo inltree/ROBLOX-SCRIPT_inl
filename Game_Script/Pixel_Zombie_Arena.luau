@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.4.4"
+local VERSION = "2.4.5"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -930,6 +930,10 @@ local function climb(limit)
         local attempts = 0
         while STATE.running and STATE.runId == runId and attempts < CONFIG.serverRetries do
             if STATE.abortReason then
+                if STATE.server and STATE.server.x ~= nil and STATE.server.y ~= nil then
+                    warpToServer(STATE.tower)
+                    log(("已回退到服务端 %s 层"):format(tostring(serverStep())))
+                end
                 notify(STATE.abortReason, false)
                 return
             end
@@ -937,6 +941,10 @@ local function climb(limit)
             local token = STATE.warpSeq
             landed = landed + runSegment(from, top, token, runId)
             if STATE.abortReason then
+                if STATE.server and STATE.server.x ~= nil and STATE.server.y ~= nil then
+                    warpToServer(STATE.tower)
+                    log(("已回退到服务端 %s 层"):format(tostring(serverStep())))
+                end
                 notify(STATE.abortReason, false)
                 return
             end
@@ -1163,6 +1171,11 @@ if type(originalOnEvent) == "function" then
                 STATE.events.lost = STATE.events.lost + 1
                 STATE.lostSeq = STATE.lostSeq + 1
                 log(("服务端请求补路径 since=%s"):format(tostring(payload.since)))
+                if STATE.running and CONFIG.stopOnServerWarp then
+                    STATE.abortReason = ("服务端要求补路径，已回退到 %s 层并停止"):format(
+                        tostring(point.step or currentStep(self))
+                    )
+                end
             elseif name == "TowerPeers" then
                 STATE.events.peers = STATE.events.peers + 1
             end

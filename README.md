@@ -189,6 +189,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT
 > 2026-12-28 - 新增屏蔽游戏震动（碎冰平台 crack / 里程碑 notify），MiniBlock 仅保留 GitHub 重试
 > 2026-12-28 - 进入塔时读取服务端初始 step/best/gifts，按落点坐标严格确认每层 TowerLand，TowerBest/Gift 确认服务端进度
 > 2026-12-28 - 服务端 TowerWarp 纠正时立即回退到服务端位置并停止，手动同步按钮强制回退服务端坐标
+> 2026-12-28 - 服务端 TowerLost 要求补路径时也回退到服务端坐标并停止，避免本地继续远离服务端
 
 **使用方法:** 进塔后执行；单击“开始 / 暂停”开始或暂停爬塔，长按开关可收藏到快捷面板，顶部胶囊显示本地/服务端/偏差/上传/状态
 
