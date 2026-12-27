@@ -930,7 +930,7 @@ local function climb(limit)
         local attempts = 0
         while STATE.running and STATE.runId == runId and attempts < CONFIG.serverRetries do
             if STATE.abortReason then
-                if STATE.server and STATE.server.x ~= nil and STATE.server.y ~= nil then
+                if STATE.server and (STATE.server.step ~= nil or STATE.server.x ~= nil) then
                     warpToServer(STATE.tower)
                     log(("已回退到服务端 %s 层"):format(tostring(serverStep())))
                 end
@@ -941,7 +941,7 @@ local function climb(limit)
             local token = STATE.warpSeq
             landed = landed + runSegment(from, top, token, runId)
             if STATE.abortReason then
-                if STATE.server and STATE.server.x ~= nil and STATE.server.y ~= nil then
+                if STATE.server and (STATE.server.step ~= nil or STATE.server.x ~= nil) then
                     warpToServer(STATE.tower)
                     log(("已回退到服务端 %s 层"):format(tostring(serverStep())))
                 end
@@ -1153,6 +1153,7 @@ if type(originalOnEvent) == "function" then
                 point.best = math.max(tonumber(point.best) or 0, tonumber(payload.best) or 0)
                 if point.best > (tonumber(point.step) or 0) then
                     point.step = math.min(currentStep(self), point.best)
+                    point.x, point.y = nil, nil
                 end
                 STATE.events.best = STATE.events.best + 1
                 log(("服务端 best=%d"):format(point.best))
@@ -1162,6 +1163,7 @@ if type(originalOnEvent) == "function" then
                 point.gifts[step or 0] = true
                 if step and step > (tonumber(point.step) or 0) then
                     point.step = step
+                    point.x, point.y = nil, nil
                 end
                 STATE.events.gift = STATE.events.gift + 1
                 log(("服务端奖励 step=%s"):format(tostring(step)))
@@ -1333,8 +1335,7 @@ local function syncToServer()
     stopClimb()
     waitIdle(1)
     if STATE.server and type(STATE.server.step) == "number"
-        and (serverMismatch(tower) or STATE.server.step ~= currentStep(tower))
-        and STATE.server.x ~= nil and STATE.server.y ~= nil then
+        and (serverMismatch(tower) or STATE.server.step ~= currentStep(tower)) then
         notify(warpToServer(tower) and "已同步到服务端位置" or "同步失败", false)
         return
     end
