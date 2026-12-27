@@ -11,7 +11,7 @@
     · MiniBlock GitHub 重试，网络失败回退本地；新增屏蔽游戏震动
 ]]
 
-local VERSION = "2.4.2"
+local VERSION = "2.4.3"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
