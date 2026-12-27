@@ -138,23 +138,23 @@
       "scriptName": "像素僵尸竞技场｜(Pixel Zombie Arena) · 塔",
       "description": "自动爬塔、逐格传送、检查点/里程碑、无限跳和屏蔽雪球与风；适配 26-12 行式地图并捕捉服务端/上传数据校对",
       "author": "inltree",
-      "version": "20261228-7",
+      "version": "20261228-8",
       "updatedAt": "2026-12-28",
-      "update": "按源码保留 TowerLost→TowerPath 自动补路径，改用只读 namecall 捕捉上传，不替换远程对象",
+      "update": "默认改为真实按键移动与正常物理速度跳跃，替代逐格传送，保持与服务端同步",
       "url": "https://raw.githubusercontent.com/inltree/ROBLOX-SCRIPT_inl/main/Game_Script/Pixel_Zombie_Arena.luau",
       "channels": {
         "stable": {
-          "version": "20261228-7",
-          "update": "按源码保留 TowerLost→TowerPath 自动补路径，改用只读 namecall 捕捉上传，不替换远程对象"
+          "version": "20261228-8",
+          "update": "默认改为真实按键移动与正常物理速度跳跃，替代逐格传送，保持与服务端同步"
         },
         "test": {
-          "version": "20261228-7",
-          "update": "按源码保留 TowerLost→TowerPath 自动补路径，改用只读 namecall 捕捉上传，不替换远程对象",
+          "version": "20261228-8",
+          "update": "默认改为真实按键移动与正常物理速度跳跃，替代逐格传送，保持与服务端同步",
           "note": "暂无独立测试构建，与正式版同步"
         },
         "dev": {
-          "version": "20261228-7",
-          "update": "按源码保留 TowerLost→TowerPath 自动补路径，改用只读 namecall 捕捉上传，不替换远程对象",
+          "version": "20261228-8",
+          "update": "默认改为真实按键移动与正常物理速度跳跃，替代逐格传送，保持与服务端同步",
           "note": "暂无独立开发构建，与正式版同步"
         }
       },
